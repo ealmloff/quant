@@ -30,6 +30,16 @@ pre{font:12px/1.4 var(--mono);white-space:pre-wrap;margin:0;background:var(--bg)
 <section class="card full"><h2>Lowest loss under a weight budget</h2>
 <p class="muted">Each cell shows the best measured run that fits, scored on the same 1,280 validation windows after 3,200 updates at batch 128. Loss is in nats per character. Sizes cover weights only. The float column uses the selected storage precision and measured float32 loss. An empty cell means no qualifying checkpoint was scored.</p>
 <table id="byteFrontier"></table></section>
+<section class="card full" id="optimizerPanel" hidden>
+<div class="controls"><h2 style="margin:0">Binary optimizer experiments</h2><label>Training budget <select id="optBudget"><option value="600">600 steps × 64 sequences</option><option value="3200">3,200 steps × 128 sequences</option></select></label></div>
+<p class="muted">Width 256, one block, 32 characters per sequence. Each comparison uses identical validation targets. Entries give loss in nats per character for each seed. Extra optimizer state is used only during training.</p>
+<div style="overflow-x:auto"><table id="optRows"></table></div>
+<details style="margin-top:8px"><summary>How a floating-point step becomes a binary update</summary>
+<p>Flipping mask F changes the weight matrix by ΔW = −2W ⊙ F. With a cap of k flips, the exact linear update takes the k largest positive signed momentum scores W ⊙ M.</p>
+<p>For a diagonal proximal metric h, a flip earns 2WᵢMᵢ and costs 2hᵢ/η. Rank the positive differences. For a dense metric the quadratic cost couples pairs of flips. The factored experiments estimate the diagonal from row and column gradient moments. <a href="https://arxiv.org/abs/2409.11321">SOAP</a></p>
+<p>An update with at most r flips per row and c per column has spectral norm at most 2√(rc). The degree-capped experiments enforce these bounds greedily. The polar experiment uses five fixed-point polynomial iterations per tile. <a href="https://kellerjordan.github.io/posts/muon/">Muon</a></p>
+<p>Each flip contributes four to the squared Frobenius norm. Scaling step length by a noise estimate α therefore scales the allowed flip count by α². <a href="https://arxiv.org/abs/2602.17080">NAMO</a></p>
+</details></section>
 <section class="card"><h2>Training step time</h2><p class="muted">Width 512, one block, batch 128. Each measurement covers 32 steps on the same batch sequence with CPU affinity pinned. The vote kernels produced byte-identical checkpoints and validation loss 2.52287.</p><table id="kernelTimes"></table></section>
 <section class="card"><h2>Inference through logits</h2><p class="muted">Single-core prefill of one 32-character context, including the readout and vocabulary head. Float timings use CPU PyTorch at float32 precision.</p><table id="prefillTimes"></table></section>
 <section class="card full" id="contextPanel" hidden>
@@ -147,8 +157,39 @@ function drawByteFrontier(runs) {
         return r ? '<td><b>'+r.paired_float_val.toFixed(3)+'</b> · '+size(r.bits/8)+' bytes<br><code>'+r.name+'</code></td>' : '<td>—</td>';
       }).join('')+'</tr>').join('');
 }
+function drawOptimizers() {
+  const steps = Number(optBudget.value);
+  const batch = steps === 600 ? 64 : 128;
+  const labels = {
+    rank:'Sampled rank (baseline)', quota:'Exact flip quota', keep:'Exact quota, retain votes',
+    balanced:'Row and column caps', balanced2:'Double row and column caps',
+    kron:'Factored normalization', kron_balanced:'Factored normalization + degree caps',
+    polar16:'Tile polar direction', prox4:'Proximal penalty ×4', prox16:'Proximal penalty ×16',
+    prox64:'Proximal penalty ×64', radius1:'Adaptive radius ×1', radius16:'Adaptive radius ×16'
+  };
+  const methods = new Map();
+  for (const r of raw) {
+    if (!r.done || r.batch !== batch || last(r.steps) !== steps || !Number.isFinite(r.paired_float_val)) continue;
+    const match = /^(?:geometry|proximal|repeat|long|adaptive|q15)_(.+)_hist([14])_s\d+$/.exec(r.name);
+    const baseline = r.name === 'fourgram_long_d256';
+    if (!match && !baseline) continue;
+    const variant = baseline ? 'rank' : match[1];
+    const history = baseline ? '4' : match[2];
+    const group = methods.get(variant) || { '1':[], '4':[] };
+    group[history].push(r);
+    methods.set(variant, group);
+  }
+  const cell = runs => runs.length ? runs.sort((a,b) => a.seed-b.seed).map(r =>
+    `${r.paired_float_val.toFixed(3)} (s${r.seed}, ${r.ms_step.toFixed(0)} ms/step)`).join('<br>') : '—';
+  optimizerPanel.hidden = !methods.size;
+  optRows.innerHTML = '<tr><th>Update rule</th><th>Current character embedding</th><th>Four-character embeddings</th></tr>' +
+    Object.entries(labels).filter(([v]) => methods.has(v)).map(([v,label]) =>
+      `<tr><td>${label}</td><td>${cell(methods.get(v)['1'])}</td><td>${cell(methods.get(v)['4'])}</td></tr>`).join('');
+}
+optBudget.onchange = drawOptimizers;
 function drawExp(){
   drawContext();
+  drawOptimizers();
   ex=raw.map(r=>r.kind=='float'?{...r,bits:r.bits/32*fbits,args:`float32 AdamW, batch ${r.batch}, weights displayed at ${fbits} bits`}:r);
   drawByteFrontier(ex);
   const done = ex.filter(r => r.done && !/tern=/.test(r.args) && (!+budget.value || last(r.steps) === +budget.value));

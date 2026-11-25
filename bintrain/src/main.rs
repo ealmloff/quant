@@ -13,6 +13,7 @@ mod majority;
 mod head;
 mod local_code;
 mod context_probe;
+mod optimizer;
 use fearless_simd::{dispatch, Level};
 
 const L: usize = envn(option_env!("BL"), 4);
@@ -813,6 +814,11 @@ fn main() {
         return;
     }
     let mut acc = m.grad(); let ntens = acc.len();
+    let mut optimizer = optimizer::Optimizer::new(&kv, ntens);
+    let mut previous_votes: Vec<_> = acc.iter().enumerate().map(|(id, a)| {
+        optimizer.as_ref().filter(|o| o.needs_metric() && o.applies(id) && m.bits(id).is_some())
+            .map(|_| vec![0; a.len()])
+    }).collect();
     let weight_bits: usize = (0..ntens).filter_map(|id| m.bits(id).map(|b| 64 * (b.w.len() + b.m.len()))).sum();
     let hyst_p = f("hyst", 1.0) as usize; let rown = f("rown", 0.0) as usize; let ldec = f("ldec", 1.0); let mut conf: Vec<Vec<u8>> = acc.iter().map(|a| vec![1u8; a.len()]).collect();
     let (ver, vg, vtol, vmin) = (f("ver", 0.0) as usize, f("vg", 1.0) as usize, f("vtol", 0.0), f("vmin", 3.0) as usize); let (mut vacc, mut vrej) = (0usize, 0usize);
@@ -854,6 +860,9 @@ fn main() {
             if step == steps { break }
         }
         let ts = Instant::now();
+        for (previous, a) in previous_votes.iter_mut().zip(&acc) {
+            if let Some(buffer) = previous { buffer.copy_from_slice(a); }
+        }
         let starts: Vec<usize> = (0..bsz).map(|_| rng.below(tr.len() - T - 1)).collect();
         let chunk = (bsz + threads - 1) / threads; let mr = &m;
         let defer = m.deferred(); let isdef: Vec<bool> = (0..ntens).map(|i| defer.iter().any(|d| d.0 == i)).collect(); let isd = &isdef;
@@ -886,6 +895,11 @@ fn main() {
             if let Some(b) = m.bits(id) {
                 let lf = if id >= 3 && id < 3 + 9 * L { ldec.powi((L - (id - 3) / 9 - 1) as i32) } else { 1.0 };
                 let k = ((a.len() as f64 * r0 * sched * lf).ceil() as usize).max(1);
+                if let Some(opt) = optimizer.as_mut().filter(|o| o.applies(id)) {
+                    if let Some(previous) = &previous_votes[id] { opt.observe(id, a, previous, dec, b.nb()); }
+                    nflip += opt.update(id, b, a, k) as u64;
+                    continue;
+                }
                 let sub = if a.len() > 1 << 14 { 8 } else { 1 }; let k = (k / sub).max(1); // threshold from a subsample of the votes
                 // optional per-row normalisation: score each vote relative to its row's mean vote size, so quiet neurons also learn
                 let nb = b.nb();

@@ -49,6 +49,88 @@ Offsets index the final tenth of the corpus. They are the ten consecutive batche
 
 At a 2,004,608-byte weight cap, the best scored binary checkpoint gives 1.656 on those windows, while the 1,589,504-byte float reference gives 1.596 under the four-bit storage assumption. At a 401,536-byte cap, binary gives 1.709 using 238,208 bytes with zero blocks, and float gives 1.629 using the full cap. These are one-seed results. An exact-byte binary ablation at width 512 and seven-character histories allocated 2,004,608 bytes each to zero and one block by adjusting hash-table capacity. It gave 1.803 and 1.818, respectively. Both were worse than the four-character configurations.
 
+## Deriving binary updates from floating-point optimizers
+
+Muon chooses a matrix-aware steepest-descent direction. SOAP applies Adam in the eigenbasis of accumulated gradient Gram matrices. More recent adaptive Muon work separates matrix geometry from stochastic noise adaptation. These supply objectives and metrics for a discrete optimizer. Their floating-point convergence results depend on assumptions that have not been established for this trainer's hard thresholds and approximate backward signal. [Muon](https://kellerjordan.github.io/posts/muon/) · [SOAP](https://arxiv.org/abs/2409.11321) · [Scion](https://proceedings.mlr.press/v267/pethick25a.html) · [NAMO, February 2026](https://arxiv.org/abs/2602.17080) · [DGA-Muon, October 2026](https://arxiv.org/abs/2610.06578)
+
+### The feasible update
+
+For binary weights \(W\), a binary flip mask \(F\), and a gradient or momentum estimate \(M\),
+
+\[
+W^+=W\odot(1-2F),\qquad \Delta W=-2W\odot F,
+\qquad \langle M,\Delta W\rangle=-2\langle W\odot M,F\rangle.
+\]
+
+With only a Hamming budget \(\sum F\le k\), the exact linear oracle selects the largest positive entries of \(W\odot M\). This explains our existing magnitude-ranked vote rule. `opt=quota` implements the exact cap with deterministic ties. The older `opt=rank` estimates a threshold from every eighth entry of large tensors and can exceed its nominal cap when scores tie.
+
+### A discrete proximal step
+
+Let \(w,m,f\) denote vectorized matrices and \(D_w=\operatorname{diag}(w)\). A positive-definite metric \(H\) gives
+
+\[
+\min_{f\in\{0,1\}^N,\;\mathbf1^Tf\le k}
+ -2(w\odot m)^Tf+\frac{2}{\eta}f^TD_wHD_wf.
+\]
+
+For diagonal \(H=\operatorname{diag}(h)\), use \(f_i^2=f_i\). The optimal mask takes the largest positive values of
+
+\[
+s_i=w_im_i-h_i/\eta.
+\]
+
+This is also obtained by projecting \(w-\eta H^{-1}m\) onto binary weights in the \(H\)-weighted distance. A diagonal Adam metric uses \(h_i=\sqrt{v_i}+\epsilon\). A fixed bit flip has magnitude two, so its cost must pass a threshold even when its direction agrees with descent. Ranking \(w_im_i/h_i\) at fixed \(k\) instead projects the preconditioned direction in Euclidean distance with an adaptive threshold. That is a separate experiment, `opt=kron`.
+
+For Shampoo's metric, let \(L=\operatorname{EMA}(GG^T)\) and \(R=\operatorname{EMA}(G^TG)\). The original inverse-fourth-root direction is \(L^{-1/4}MR^{-1/4}\), corresponding to \(H=R^{1/4}\otimes L^{1/4}\). Full Gram matrices introduce interactions between flip decisions through \(D_wHD_w\), yielding a binary quadratic optimization problem. The initial implementation keeps only the diagonal factors, with row and column mean-square gradient EMAs \(\ell_i,r_j\) and \(h_{ij}=\ell_i^{1/4}r_j^{1/4}\). Dimension-dependent constants are absorbed into the learning rate. `opt=prox opt_prox=c` ranks \(W_{ij}M_{ij}-c h_{ij}\). It approximates a diagonal Shampoo metric. SOAP's rotating-basis covariance tracking remains a further extension.
+
+The implementation recovers fresh batch gradients before resetting any momentum. Its EMA uses integer shifts and its fourth roots use integer square roots twice. Small moments therefore have coarse resolution. Momentum is the existing unnormalized decayed vote sum. `opt_prox` absorbs that scale, and moments have no bias correction. State adds eight bytes per row and per column of each selected tensor to the existing four-byte-per-weight vote buffer. Scratch directions and selection lists also consume memory. These counts exclude model replicas, backward buffers, thresholds and other trainer allocations.
+
+For a frozen SOAP basis \(U=Q_R\otimes Q_L\), let \(h_a=\sqrt{v_a}+\epsilon\) in the rotated gradient coordinates. The corresponding metric in bit coordinates is \(H=U\operatorname{diag}(h)U^T\). After selecting a mask with support \(S\), the marginal *predicted reduction* for one additional bit is
+
+\[
+2w_i m_i-\frac{2}{\eta}\left(H_{ii}+2w_i\sum_{j\in S}H_{ij}w_j\right).
+\]
+
+This supplies an incremental selection rule and explains why independent flip scores can miss a useful joint move. For instance, choose \(w=(1,1)\), \(m=(0.6,0.6)\), \(\eta=1\), and a metric with diagonal entries 1 and both off-diagonals −0.8. Flipping either bit alone increases the quadratic proxy by 0.8. Flipping both decreases it by 1.6. The metric has positive eigenvalues 0.2 and 1.8. Even greedy selection from an empty mask misses this move. An experiment with two-coordinate blocks could enumerate all four local masks before allocating the global budget. The result above is exact for the chosen quadratic proxy. Whether gradient covariance approximates true paired loss changes across hard gates remains unmeasured.
+
+### A binary operator-norm trust region
+
+Muon's continuous spectral-norm oracle has direction \(-UV^T\), where \(M=U\Sigma V^T\). Applying a binary mask to this direction generally destroys its orthogonality. An actual binary update can instead be constrained directly. If each row has at most \(r\) flips and each column at most \(c\),
+
+\[
+\|\Delta W\|_2\le\sqrt{\|\Delta W\|_1\|\Delta W\|_\infty}
+\le 2\sqrt{rc}.
+\]
+
+`opt=balanced` maximizes the linear scores approximately under both degree caps and the total flip cap. It greedily selects from the best \(16k\) candidates. The row cap is \(\lceil k/n_{rows}\rceil\), and the column cap is \(\lceil k/n_{cols}\rceil\). `opt_balance=2` doubles both. This sufficient spectral bound holds for the selected mask. The greedy shortlist can leave budget unused and does not solve the capacitated matching problem exactly. `opt=kron_balanced` combines the degree caps with factored scores. Threshold nonlinearities still prevent translating a preactivation norm bound directly into a loss bound.
+
+`opt=polar opt_tile=16` provides a comparison using Muon's five-step polynomial in Q15 integer arithmetic on 16-by-16 tiles. It ranks sign-compatible transformed scores and checks the original momentum sign. Independent tiles approximate a blockwise polar direction. They discard cross-tile matrix geometry. They also add CPU overhead, and the selected mask has no orthogonality guarantee. Tests compare the fixed-point polynomial with a floating-point reference and cover very small integer gradients, zero tiles and extreme values.
+
+### What survives projection
+
+NAMO motivates adapting update magnitude to gradient noise. A single positive scalar multiplying every score in a tensor leaves a fixed top-\(k\) mask identical. For binary training that scalar must affect the flip budget, a proximal threshold, or flip probabilities to change learning. Coordinate or neuron-wise scaling can change the chosen bits. DGA-Muon additionally motivates estimating this scaling from raw gradients separately from the polar transform. These observations follow from the binary constraint and narrow which float-optimizer mechanisms can affect this trainer. [NAMO](https://arxiv.org/abs/2602.17080) · [DGA-Muon](https://arxiv.org/abs/2610.06578)
+
+For NAMO's scalar, write \(\alpha_t=\|\hat M_t\|_F/\sqrt{\hat v_t}\), where \(v_t\) averages squared batch gradient norms and hats denote bias correction. A mask with \(k\) flips has exactly \(\|\Delta W\|_F^2=4k\). Hence multiplying a desired step norm by \(\alpha_t\) scales the Hamming budget by **its square**. `opt=radius` sets \(k_t=\operatorname{round}(k_{\max}\min(1, g\alpha_t^2))\), then solves the ordinary top-positive-gain oracle. `opt_gain` sets \(g\). The experiment uses persistent integer momentum, matched decay for both moments, and three fixed-size integer statistics per tensor. Zero estimated energy gives zero flips. `opt=quota opt_keep=1` controls for persistent momentum. A scalar-radius test uses the exact bit-space norm identity without paying for matrix orthogonalization. The radius controls feasible motion even if fewer than \(k_t\) flips have positive score.
+
+A stochastic alternative would assign \(p_i=\min(1,\eta[w_i d_i]_+/2)\) to a direction \(d\) and sample flips. It realizes \(\mathbb E[\Delta w_i]=-2w_ip_i\) and variance \(4p_i(1-p_i)\). This matches the feasible part of \(-\eta d\) before clipping. It introduces sampling noise whose effect requires measurement. This rule is derived here for future testing.
+
+Ordinary L2 weight regularization is constant on the binary cube, since \(\|W\|_F^2=N\). A float-style shrink followed by sign projection can change the flip threshold, while an exact binary L2 penalty contributes no preference between candidate weights.
+
+### Reproducing the experiments
+
+By default, experimental rules affect the block matrices and wide readout. Embeddings, the vocabulary head, and integer thresholds retain their existing updates. `opt_scope=blocks`, `readout`, or `all` selects other scopes. `opt_keep=1` retains momentum after a flip. `opt_second=6` sets the second-moment EMA shift. Checkpoints contain inference weights and thresholds. They do not support resuming optimizer state.
+
+```sh
+BMH=1 BL=1 BH=8 CARGO_TARGET_DIR=bt-opt-next RUSTFLAGS="-C target-cpu=native" \
+  cargo build --release --manifest-path bintrain/Cargo.toml
+python3 eval/optimizer_sweep.py --variants rank quota balanced2 kron polar16 \
+  --histories 1 4 --seeds 0 --steps 600 --batch 64
+python3 eval/optimizer_sweep.py --variants quota prox4 prox16 prox64 \
+  --histories 1 4 --seeds 0 --steps 600 --batch 64 --prefix proximal
+```
+
+The harness refuses to overwrite existing runs. Each comparison uses width 256, one block, eight heads, 600 updates, batch 64, identical training windows within a seed, and the shared 1,280-window validation manifest. Histories of one and four characters test both the context-dependent block and the lookup-heavy architecture. Runs use disjoint CPU groups with four threads each on the eight-CPU test machine. Timings remain susceptible to shared cache, memory-bandwidth and frequency effects. The dashboard shows completed results as they arrive.
+
 ## SIMD kernels and training signals
 
 At batch sizes of 128 and above, the default `vk=lookup` kernel groups four token activations into a four-bit index. For each row it computes the 16 possible signed sums once and uses `fearless_simd` byte shuffles to update 32 weight votes at a time. It widens the partial sums before they can overflow. `vk=avx2` selects the AVX2 vote kernel used by default for smaller batches, and `vk=planes` evaluates the integer signals as signed bit planes. Dense forward layers also use `fearless_simd` to pack threshold decisions and backward windows. The trainer still requires x86-64 with AVX2 and POPCNT. [fearless_simd documentation](https://docs.rs/fearless_simd/1.3.0/fearless_simd/)
