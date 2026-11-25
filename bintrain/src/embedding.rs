@@ -12,7 +12,7 @@ pub struct Layout {
 impl Layout {
     pub fn new(words: usize, vocabulary: usize, max_order: usize, buckets: usize) -> Self {
         let bank_words = (words / 8).max(1);
-        assert!((1..=4).contains(&max_order) && (max_order - 1) * bank_words < words);
+        assert!((1..=crate::T).contains(&max_order) && (max_order - 1) * bank_words < words);
         assert!(max_order == 1 || buckets > 0);
         Self {
             lags: vec![0; words],
@@ -42,10 +42,10 @@ impl Layout {
         let bank = (word - character_words) / self.bank_words;
         let mut key = 0usize;
         for offset in (0..bank + 2).rev() {
-            key = key.wrapping_mul(self.vocabulary + 1)
-                + position
-                    .checked_sub(offset)
-                    .map_or(0, |p| 1 + tokens[p] as usize);
+            let symbol = position
+                .checked_sub(offset)
+                .map_or(0, |p| 1 + tokens[p] as usize);
+            key = key.wrapping_mul(self.vocabulary + 1).wrapping_add(symbol);
         }
         self.vocabulary * character_words
             + (bank * self.buckets + key % self.buckets) * self.bank_words

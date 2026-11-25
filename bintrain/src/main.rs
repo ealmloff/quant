@@ -10,6 +10,7 @@ mod packed;
 mod embedding;
 mod checkpoint;
 mod majority;
+mod head;
 use fearless_simd::{dispatch, Level};
 
 const L: usize = envn(option_env!("BL"), 4);
@@ -498,16 +499,30 @@ impl Model {
             let mut rb = [0u64; 64]; let x = self.readin(&tp.xs, lvl, p, &mut rb); let xl = x.len(); let dr = xl > w;
             if dr { tp.xc[p * xl..(p + 1) * xl].copy_from_slice(x) }
             let (mut ex, mut wn) = ([0u64; 128], [0u64; 128]); self.logits_ex(x, lg, &mut ex, &mut wn);
-            let m = lg.iter().cloned().fold(f64::MIN, f64::max); let z: f64 = lg.iter().map(|x| (x - m).exp()).sum();
-            tot += m + z.ln() - lg[tgt[p] as usize];
+            let target = tgt[p] as usize;
+            let target_logit = lg[target];
+            let m = lg.iter().cloned().fold(f64::MIN, f64::max);
+            for x in lg.iter_mut() { *x = (*x - m).exp(); }
+            let z: f64 = lg.iter().sum();
+            tot += m + z.ln() - target_logit;
             if let Some(gr) = gr.as_deref_mut() {
-                let hd = self.hw * 64; unpack(&ex[..self.hw], &mut tp.xb[..hd]); tp.tmp[..hd].fill(0);
-                for c in 0..self.v {
-                    let e = ((((lg[c] - m).exp() / z) - (c == tgt[p] as usize) as i32 as f64) * 1024.0).round() as i32;
-                    if e == 0 { continue }
-                    gr[2][c] += e;
-                    for (g, &x) in gr[1][c * hd..(c + 1) * hd].iter_mut().zip(&tp.xb[..hd]) { *g += e * x }
-                    for (g, &s) in tp.tmp[..hd].iter_mut().zip(&self.head.s[c * hd..(c + 1) * hd]) { *g += e * s as i32 }
+                let hd = self.hw * 64;
+                let mut errors = [0; 256];
+                for (c, err) in errors[..self.v].iter_mut().enumerate() {
+                    *err = ((lg[c] / z - f64::from(c == target)) * 1024.0).round() as i16;
+                }
+                if head::packed_votes() {
+                    self.head.head_back(&ex[..self.hw], &errors[..self.v], &mut tp.tmp[..hd]);
+                } else {
+                    unpack(&ex[..self.hw], &mut tp.xb[..hd]);
+                    tp.tmp[..hd].fill(0);
+                    for c in 0..self.v {
+                        let e = i32::from(errors[c]);
+                        if e == 0 { continue }
+                        gr[2][c] += e;
+                        for (g, &x) in gr[1][c * hd..(c + 1) * hd].iter_mut().zip(&tp.xb[..hd]) { *g += e * x }
+                        for (g, &s) in tp.tmp[..hd].iter_mut().zip(&self.head.s[c * hd..(c + 1) * hd]) { *g += e * s as i32 }
+                    }
                 }
                 if self.fin.is_some() {
                     let z = &mut tp.zf[p * hd..(p + 1) * hd];
@@ -622,9 +637,9 @@ impl Model {
     fn train_seq(&self, toks: &[u8], tp: &mut Tape, gr: &mut Grad, loc: usize) -> f64 {
         let mut fl = [0u64; 2 * L]; let d = self.d;
         { let _t = Tm(0, Instant::now()); self.forward(toks, tp, 0.0, &mut Rng(0), &mut fl); }
-        let _t = Tm(3, Instant::now()); tp.g.fill(0); tp.gs.fill(0); let mut loss = 0.0; let nd = T * d;
+        let _t = Tm(3, Instant::now()); tp.g.fill(0); tp.gs.fill(0); let loss = self.head_loss(tp, L, &toks[1..], Some(gr)); let nd = T * d;
         for l in (0..L).rev() {
-            if l == L - 1 || loc > 0 { let x = self.head_loss(tp, l + 1, &toks[1..], Some(gr)); if l == L - 1 { loss = x } }
+            if l + 1 < L && loc > 0 { self.head_loss(tp, l + 1, &toks[1..], Some(gr)); }
             for i in 0..nd { tp.g[i] += tp.gs[(l + 1) * nd + i] }
             self.block_back(l, tp, gr);
             if DBG.load(std::sync::atomic::Ordering::Relaxed) > 0 { let (mut sm, mut nzc, mut sat) = (0u64, 0u64, 0u64); for &x in tp.g.iter() { sm += x.unsigned_abs() as u64; nzc += (x != 0) as u64; sat += (x.abs() >= GC) as u64 } GS[l * 3].fetch_add(sm, std::sync::atomic::Ordering::Relaxed); GS[l * 3 + 1].fetch_add(nzc, std::sync::atomic::Ordering::Relaxed); GS[l * 3 + 2].fetch_add(sat, std::sync::atomic::Ordering::Relaxed); }
@@ -642,6 +657,9 @@ impl Model {
     }
     fn deferred(&self) -> Vec<(usize, usize, usize, usize, usize)> {
         let mut v = vec![]; if FAST.load(std::sync::atomic::Ordering::Relaxed) == 0 || ZQ.load(std::sync::atomic::Ordering::Relaxed) > 0 { return v }
+        if head::packed_votes() {
+            v.push((1, 2, &self.head as *const BitT as usize, self.v, self.hw * 64));
+        }
         let mut add = |l: &Lin, wid: usize, tid: usize| if l.b.nb() == l.xin * 64 && l.b.nb() % 16 == 0 { v.push((wid, tid, l as *const Lin as usize, l.b.rows, l.b.nb())) };
         for (li, ly) in self.layers.iter().enumerate() { for (j, l) in [&ly.qkv, &ly.ao, &ly.m1, &ly.m2].into_iter().enumerate() { add(l, 3 + 9 * li + j, 3 + 9 * li + 4 + j) } }
         if let Some(f) = &self.fin { add(f, 3 + 9 * L, 3 + 9 * L + 1) }
@@ -728,14 +746,14 @@ fn main() {
     let mut vr = Rng(1234); let nval = 256;
     let val: Vec<usize> = (0..nval).map(|_| vr.below(va.len() - T - 1)).collect();
     if let Some(path) = kv.get("load") { m.load_weights(path.as_ref(), &chars).expect("load model weights"); }
+    let full_windows = match kv.get("eval").map(String::as_str) {
+        Some("full") => Some((0..va.len() - T).step_by(T).collect::<Vec<_>>()),
+        None | Some("sample") => None,
+        _ => panic!("eval must be sample or full"),
+    };
     if let Some(reps) = kv.get("infer") {
         let mut tape = m.tape();
-        let eval_starts = match kv.get("eval").map(String::as_str) {
-            Some("full") => (0..va.len() - T).step_by(T).collect::<Vec<_>>(),
-            None | Some("sample") => val.clone(),
-            _ => panic!("eval must be sample or full"),
-        };
-        let loss = vloss(&m, std::slice::from_mut(&mut tape), va, &eval_starts);
+        let loss = vloss(&m, std::slice::from_mut(&mut tape), va, full_windows.as_deref().unwrap_or(&val));
         let time = inference_time(&m, &mut tape, va, &val, reps.parse().unwrap());
         println!("validation {loss:.5} logits_us_tok {time:.3}");
         return;
@@ -812,7 +830,7 @@ fn main() {
             let upd = |off: usize, ac: &mut [i32]| { if isdef[id] { return } for x in ac.iter_mut() { *x -= *x >> dec } for g in gs { for (x, &y) in ac.iter_mut().zip(&g[id][off..]) { *x = x.wrapping_add(y) } } };
             if big { std::thread::scope(|sc| { for (ci, ac) in a.chunks_mut(pc).enumerate() { let upd = &upd; sc.spawn(move || upd(ci * pc, ac)); } }) } else { upd(0, a) }
             if let Some(b) = m.bits(id) {
-                let lf = if id >= 3 && id < 3 + 9 * L { ldec.powi((L - 1 - (id - 3) / 9) as i32) } else { 1.0 };
+                let lf = if id >= 3 && id < 3 + 9 * L { ldec.powi((L - (id - 3) / 9 - 1) as i32) } else { 1.0 };
                 let k = ((a.len() as f64 * r0 * sched * lf).ceil() as usize).max(1);
                 let sub = if a.len() > 1 << 14 { 8 } else { 1 }; let k = (k / sub).max(1); // threshold from a subsample of the votes
                 // optional per-row normalisation: score each vote relative to its row's mean vote size, so quiet neurons also learn
@@ -906,6 +924,10 @@ fn main() {
     }
     let esc: String = sample.chars().map(|c| match c { '"' => "\\\"".to_string(), '\\' => "\\\\".to_string(), '\n' => "\\n".to_string(), c => c.to_string() }).collect();
     let extra = format!(",\"noise_p\":{:?},\"noise_loss\":{:?},\"sample\":\"{}\",\"secs\":{:.1},\"ms_step\":{:.2},\"logits_us_tok\":{:.2}", ps, nl, esc, t0.elapsed().as_secs_f64(), train_secs * 1e3 / steps as f64, us_tok);
+    let extra = match full_windows {
+        Some(starts) => format!("{extra},\"full_val\":{:.5}", vloss(&m, &mut tapes, va, &starts)),
+        None => extra,
+    };
     write(&st_log, &train, &vals, &secs_at, &flips_out, &extra, true);
     eprintln!("vote z density {:.3}", NZ[0].load(std::sync::atomic::Ordering::Relaxed) as f64 / NZ[1].load(std::sync::atomic::Ordering::Relaxed).max(1) as f64);
     eprintln!("ms/step (summed over threads): forward {:.1} train_seq-total {:.1} [back {:.1} vote-record {:.1}] | wall: row_votes {:.1} update+flip {:.1}", TM[0].load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e6 / steps as f64, (TM[0].load(std::sync::atomic::Ordering::Relaxed) + TM[3].load(std::sync::atomic::Ordering::Relaxed)) as f64 / 1e6 / steps as f64, TM[1].load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e6 / steps as f64, TM[2].load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e6 / steps as f64, TM[4].load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e6 / steps as f64, TM[5].load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e6 / steps as f64);

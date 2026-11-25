@@ -19,7 +19,7 @@ impl Model {
             self.hw,
             DR.load(Relaxed),
             LSC.load(Relaxed),
-            self.layers[0].qkv.b.wi,
+            self.layers.first().map_or(0, |layer| layer.qkv.b.wi),
             self.embedding,
             vocabulary
         )

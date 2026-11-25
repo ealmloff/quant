@@ -21,7 +21,7 @@ def exps():
         read_width = d * (int(cfg.get('layers', 4)) + 1 if cfg.get('dr') == '1' else 1)
         estimated_bits = block_bits + 65 * d + 65 * (hx or 1) * d + hx * d * read_width
         out.append(dict(kind='binary', name=name, args=args, tuned=fam, d=d, seed=r['seed'], rule=r['rule'], bits=r.get('weight_bits', estimated_bits),
-                        steps=r['steps'], val=r['val'], train=r['train'], secs_at=r['secs_at'], done=r.get('done', False), threads=r.get('threads') or int(cfg.get('threads', 8)), batch=r.get('batch', int(cfg['bsz'])), logits_us_tok=r.get('logits_us_tok'), ms_step=r.get('ms_step'), sample=r.get('sample')))
+                        steps=r['steps'], val=r['val'], train=r['train'], secs_at=r['secs_at'], done=r.get('done', False), threads=r.get('threads') or int(cfg.get('threads', 8)), batch=r.get('batch', int(cfg['bsz'])), full_val=r.get('full_val'), logits_us_tok=r.get('logits_us_tok'), ms_step=r.get('ms_step'), sample=r.get('sample')))
     for f in sorted(glob.glob(os.path.join(ROOT, 'diag', 'float*', 'float_sum_*.json'))):
         try: r = json.load(open(f))
         except Exception: continue
