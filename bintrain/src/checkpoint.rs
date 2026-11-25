@@ -12,8 +12,9 @@ impl Model {
     }
 
     fn header(&self, vocabulary: &[u8]) -> Vec<u8> {
+        let attention = if self.attention_fallback { " best-key" } else { "" };
         format!(
-            "BGATES1\n{} {L} {H} {MH} {T} {} {} {} {} {} {:?} {:?}\n",
+            "BGATES1\n{} {L} {H} {MH} {T} {} {} {} {} {} {:?} {:?}{attention}\n",
             self.d,
             self.rule as u8,
             self.hw,

@@ -46,6 +46,10 @@ At batch sizes of 128 and above, the default `vk=lookup` kernel groups four toke
 
 Set `BL=0` at compile time to train the causal embeddings and vocabulary readout without any transformer blocks. At width 256, batch 64 and 600 updates, the four-character models with one block scored 1.770 and 1.765 nats per character on the full validation split across two seeds. Removing the block gave 1.767 and 1.761.
 
+Use `contextprobe=1 load=...` to score the next character of each eligible non-overlapping validation window, then rescore the same target with four random donor contexts ending in the same four characters. Donors are sampled with replacement and exclude windows touching the original window or target. `suffix=1` preserves only the final character. The probe reports paired loss differences, approximate 95% intervals clustered by 1,024-character stretches of the validation text, how often swapping the context changes any logit, and how often a head selects no key at the original prediction position. The dashboard shows both suffix lengths. These intervals describe text sampling within one checkpoint. Seed-to-seed variation is separate.
+
+`attfallback=1` makes a head that would otherwise select no key retrieve its highest-scoring causal key. Ties select the most recent key. The default empty head emits all one bits. `localcode=N` adds an auxiliary Hamming loss to Q and the MLP hidden activations for predicting a fixed binary code for the next character, and to K and V for encoding the current character. The default is zero.
+
 Completed training runs write a `.weights` file alongside the JSON. It holds the packed weights, integer thresholds, biases and architecture signature. Reload it with the same corpus vocabulary, compiled architecture and forward settings. `infer` sets the number of 32-character sequences timed on a single thread. `eval=full` separately scores non-overlapping windows across the validation split. Passing that same option during training records the final full-split score in the run JSON. Reloading weights for additional training starts fresh vote counters and a new learning schedule.
 
 ```sh

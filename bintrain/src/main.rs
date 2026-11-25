@@ -11,6 +11,8 @@ mod embedding;
 mod checkpoint;
 mod majority;
 mod head;
+mod local_code;
+mod context_probe;
 use fearless_simd::{dispatch, Level};
 
 const L: usize = envn(option_env!("BL"), 4);
@@ -178,6 +180,7 @@ static HZ: [std::sync::atomic::AtomicU64; 16] = [const { std::sync::atomic::Atom
 static FAST: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
 static VOTE_KERNEL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 static MARGIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static LOCAL_CODE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 static EXACT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 
 fn bitserial_votes(xs: &[&[i8]], zs: &[&[i16]], rows: usize, nb: usize, acc: &mut [i32], dec: u32, threads: usize) -> Vec<i32> {
@@ -361,7 +364,7 @@ impl Lin {
     }
 }
 struct Layer { qkv: Lin, ao: Lin, m1: Lin, m2: Lin, att: Vec<i32> } // att = H thresholds then H*T relative biases
-struct Model { d: usize, w: usize, v: usize, rule: Rule, emb: BitT, layers: Vec<Layer>, head: BitT, hb: Vec<i32>, wa: i32, fin: Option<Lin>, hw: usize, embedding: embedding::Layout }
+struct Model { attention_fallback: bool, d: usize, w: usize, v: usize, rule: Rule, emb: BitT, layers: Vec<Layer>, head: BitT, hb: Vec<i32>, wa: i32, fin: Option<Lin>, hw: usize, embedding: embedding::Layout }
 
 struct LT { q: Vec<u64>, qwin: Vec<u64>, y: Vec<u64>, raw1: Vec<u64>, win1: Vec<u64>, mid: Vec<u64>, h: Vec<u64>, hwin: Vec<u64>, raw2: Vec<u64>, win2: Vec<u64>, sel: Vec<u32>, near: Vec<u32>, margins: Vec<majority::Margin> }
 struct Tape { gs: Vec<i32>, xc: Vec<u64>, zf: Vec<i32>, xs: Vec<u64>, l: Vec<LT>, g: Vec<i32>, gmid: Vec<i32>, gy: Vec<i32>, gq: Vec<i32>, zq: Vec<i32>, za: Vec<i32>, z1: Vec<i32>, z2: Vec<i32>, xb: Vec<i32>, tmp: Vec<i32>, gb: Vec<i32> }
@@ -392,7 +395,7 @@ impl Model {
         let hx = HX.load(std::sync::atomic::Ordering::Relaxed);
         // optional wide readout: the head reads hx*d thresholded features of the final stream instead of the stream itself
         let (fin, hw) = if hx > 0 { TERN.store(1f64.to_bits(), std::sync::atomic::Ordering::Relaxed); FAND.store(1, std::sync::atomic::Ordering::Relaxed); (Some(Lin::new(if DR.load(std::sync::atomic::Ordering::Relaxed) > 0 { (L + 1) * w } else { w }, hx * d, wmul, rng)), hx * w) } else { (None, w) };
-        Model { d, w, v, rule, emb: BitT::new(embedding.storage_rows(), w, rng), layers, head: BitT::new(v, hw, rng), hb: vec![0; v], wa: ((d / H) as f64).sqrt().round() as i32, fin, hw, embedding }
+        Model { attention_fallback: false, d, w, v, rule, emb: BitT::new(embedding.storage_rows(), w, rng), layers, head: BitT::new(v, hw, rng), hb: vec![0; v], wa: ((d / H) as f64).sqrt().round() as i32, fin, hw, embedding }
     }
     fn tape(&self) -> Tape {
         let (w, d) = (self.w, self.d);
@@ -428,15 +431,23 @@ impl Model {
             for h in 0..H {
                 let (qh, th) = (self.part(qp, 0, h), ly.att[h]);
                 let (mut pl, mut cnt, mut sel, mut near) = ([0u64; 8], 0u32, 0u32, 0u32); // bit-sliced per-channel counters
+                let mut best = (i32::MIN, 0);
                 for j in 0..=p {
                     let kj = &t.q[j * 3 * w..(j + 1) * 3 * w];
                     let score = dh as i32 - 2 * (qh ^ self.part(kj, 1, h)).count_ones() as i32 + ly.att[H + h * T + (p - j)] - th;
+                    if self.attention_fallback && score >= best.0 { best = (score, j) }
                     if score.abs() <= self.wa { near |= 1 << j }
                     if score > 0 {
                         sel |= 1 << j; cnt += 1;
                         let mut c = self.part(kj, 2, h);
                         for b in pl.iter_mut() { let nc = *b & c; *b ^= c; c = nc; if c == 0 { break } }
                     }
+                }
+                if self.attention_fallback && cnt == 0 {
+                    let j = best.1;
+                    sel = 1 << j;
+                    pl[0] = self.part(&t.q[j * 3 * w..(j + 1) * 3 * w], 2, h);
+                    cnt = 1;
                 }
                 t.sel[p * H + h] = sel; t.near[p * H + h] = near;
                 let need = (cnt + 1) / 2; // majority: ones >= ceil(n/2)
@@ -549,7 +560,7 @@ impl Model {
         if let Some(gb) = gb { for c in 0..64 { gb[c] = if (wb >> c) & 1 == 1 { f(b1, b0, c, g[c]) } else { 0 } } }
     }
     /// Backward one block. tp.g holds the signal on the block's output stream and is replaced by the signal on its input.
-    fn block_back(&self, li: usize, tp: &mut Tape, gr: &mut Grad) {
+    fn block_back(&self, li: usize, tp: &mut Tape, gr: &mut Grad, tokens: &[u8]) {
         let (w, d, ly, dh, k, n) = (self.w, self.d, &self.layers[li], self.d / H, self.rule.k(), T * self.w);
         let base = 3 + 9 * li;
         let Tape { xs, l, g, gmid, gy, gq, zq, za, z1, z2, xb, gb, .. } = tp; let kd = k * d;
@@ -570,6 +581,13 @@ impl Model {
             }
         } else { ly.m2.back_batch(&z2[..T * kd], T, gb); }
         for p in 0..T { let zp = &mut z1[p * MH * d..(p + 1) * MH * d]; for r in 0..MH * d { zp[r] = if bit(&t.hwin[p * MH * w..], r) { gb[p * MH * d + r] } else { 0 } } }
+        let local = LOCAL_CODE.load(std::sync::atomic::Ordering::Relaxed);
+        if local > 0 {
+            for p in 0..T {
+                let words = p * MH * w..(p + 1) * MH * w;
+                local_code::supervise(&t.h[words.clone()], &t.hwin[words], &mut z1[p * MH * d..(p + 1) * MH * d], tokens[p + 1], local);
+            }
+        }
         ly.m1.back_batch(z1, T, gb);
         for i in 0..T * d { gmid[i] = (gmid[i] + gb[i]).clamp(-GC, GC) }
         for p in 0..T {
@@ -626,6 +644,15 @@ impl Model {
             let z = &mut zq[p * 3 * d..(p + 1) * 3 * d];
             for r in 0..3 * d { z[r] = if bit(&t.qwin[p * 3 * w..], r) { gq[p * 3 * d + r].clamp(-GC, GC) } else { 0 } }
         }
+        if local > 0 {
+            for p in 0..T {
+                for (branch, target) in [tokens[p + 1], tokens[p], tokens[p]].into_iter().enumerate() {
+                    let row = 3 * p + branch;
+                    let words = row * w..(row + 1) * w;
+                    local_code::supervise(&t.q[words.clone()], &t.qwin[words], &mut zq[row * d..(row + 1) * d], target, local);
+                }
+            }
+        }
         ly.qkv.back_batch(zq, T, gb);
         for i in 0..T * d { g[i] = (g[i] + gb[i]).clamp(-GC, GC) }
         ly.qkv.votes(inp, zq, &mut gw[0], &mut gt[0], xb);
@@ -641,7 +668,7 @@ impl Model {
         for l in (0..L).rev() {
             if l + 1 < L && loc > 0 { self.head_loss(tp, l + 1, &toks[1..], Some(gr)); }
             for i in 0..nd { tp.g[i] += tp.gs[(l + 1) * nd + i] }
-            self.block_back(l, tp, gr);
+            self.block_back(l, tp, gr, toks);
             if DBG.load(std::sync::atomic::Ordering::Relaxed) > 0 { let (mut sm, mut nzc, mut sat) = (0u64, 0u64, 0u64); for &x in tp.g.iter() { sm += x.unsigned_abs() as u64; nzc += (x != 0) as u64; sat += (x.abs() >= GC) as u64 } GS[l * 3].fetch_add(sm, std::sync::atomic::Ordering::Relaxed); GS[l * 3 + 1].fetch_add(nzc, std::sync::atomic::Ordering::Relaxed); GS[l * 3 + 2].fetch_add(sat, std::sync::atomic::Ordering::Relaxed); }
             if loc == 2 && l > 0 { tp.g.fill(0) }
         }
@@ -729,6 +756,9 @@ fn main() {
     ZS.store(f("zs", 0.0) as usize, std::sync::atomic::Ordering::Relaxed); ZB.store(f("zb", 0.0) as usize, std::sync::atomic::Ordering::Relaxed);
     FAND.store(f("fan", 1.0) as usize, std::sync::atomic::Ordering::Relaxed);
     MARGIN.store(f("margin", 0.0) != 0.0, std::sync::atomic::Ordering::Relaxed);
+    let local = f("localcode", 0.0) as i32;
+    assert!((0..=GC).contains(&local));
+    LOCAL_CODE.store(local, std::sync::atomic::Ordering::Relaxed);
     let exact = f("exact", 0.0) as i32;
     assert!(exact == 0 || ((1..=32).contains(&exact) && f("fan", 1.0) == 1.0 && f("tern", 1.0) == 1.0));
     EXACT.store(exact, std::sync::atomic::Ordering::Relaxed);
@@ -741,11 +771,21 @@ fn main() {
         for (word, lag) in embedding.lags.iter_mut().enumerate() { *lag = lags[word * lags.len() / words]; }
     }
     let mut m = Model::new(d, v, rule, wmul, f("pinit", 0.0) as usize, embedding, &mut rng);
+    m.attention_fallback = match kv.get("attfallback").map(String::as_str) {
+        None | Some("0") => false,
+        Some("1") => true,
+        _ => panic!("attfallback must be 0 or 1"),
+    };
     { let (fw, bw, qw) = (f("fw", 1.0), f("bw", 1.0), f("qw", 1.0)); let sc = |l: &mut Lin, x: f64| l.wnd = ((l.wnd as f64 * x).round() as i32).max(1);
       if let Some(l) = m.fin.as_mut() { sc(l, fw) } for ly in m.layers.iter_mut() { sc(&mut ly.m2, bw); sc(&mut ly.ao, bw); sc(&mut ly.m1, qw); sc(&mut ly.qkv, qw) } }
     let mut vr = Rng(1234); let nval = 256;
     let val: Vec<usize> = (0..nval).map(|_| vr.below(va.len() - T - 1)).collect();
     if let Some(path) = kv.get("load") { m.load_weights(path.as_ref(), &chars).expect("load model weights"); }
+    if kv.get("contextprobe").is_some_and(|v| v == "1") {
+        assert!(kv.contains_key("load"), "contextprobe requires a trained checkpoint");
+        context_probe::run(&m, va, kv.get("suffix").map_or(4, |s| s.parse().expect("suffix must be an integer")));
+        return;
+    }
     let full_windows = match kv.get("eval").map(String::as_str) {
         Some("full") => Some((0..va.len() - T).step_by(T).collect::<Vec<_>>()),
         None | Some("sample") => None,
