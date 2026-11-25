@@ -36,6 +36,17 @@ NL=4 BS=128 OMP_NUM_THREADS=1 RUNS=diag/floatL4_128_b128 \
 
 Stored experiment curves and settings are included. `bintrain-fast/` and `bintrain-pw/` preserve earlier trainer variants.
 
+The dashboard's weight-budget table compares completed 3,200-step runs at batch 128 (13,107,200 training characters). Each cell selects the lowest loss among scored checkpoints that fit the column's assumptions and the row's byte cap. Float32 reference models are charged four bits per matrix or embedding weight by default. Both families exclude biases and other auxiliary parameters from weight size. The unquantized float models and binary checkpoints use different default validation samplers. The table evaluates both on the float sampler's 1,280 windows, scoring all 32 next-character targets in each window. Older binaries without shared-window scores are excluded. These are observed minima within the tested configurations.
+
+To reproduce the binary score, use the compiled architecture and arguments for the saved run:
+
+```sh
+./bintrain/target/release/bintrain $args load=sw/binwa_gate_256_0_example.weights \
+  infer=1 eval=sample windows=eval/float-b128-windows.txt
+```
+
+Offsets index the final tenth of the corpus. They are the ten consecutive batches of 128 drawn by the float trainer with `torch.Generator().manual_seed(1234)`. The timing printed by this command still uses the trainer's ordinary inference sampler.
+
 ## SIMD kernels and training signals
 
 At batch sizes of 128 and above, the default `vk=lookup` kernel groups four token activations into a four-bit index. For each row it computes the 16 possible signed sums once and uses `fearless_simd` byte shuffles to update 32 weight votes at a time. It widens the partial sums before they can overflow. `vk=avx2` selects the AVX2 vote kernel used by default for smaller batches, and `vk=planes` evaluates the integer signals as signed bit planes. Dense forward layers also use `fearless_simd` to pack threshold decisions and backward windows. The trainer still requires x86-64 with AVX2 and POPCNT. [fearless_simd documentation](https://docs.rs/fearless_simd/1.3.0/fearless_simd/)

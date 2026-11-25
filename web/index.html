@@ -27,6 +27,9 @@ pre{font:12px/1.4 var(--mono);white-space:pre-wrap;margin:0;background:var(--bg)
 <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px"><div><div class="muted">Final validation loss against stored model size. Each dot is one run; each line joins the runs that beat every smaller model of their kind.</div><div class="chart" style="height:320px"><canvas id="cs"></canvas></div></div>
 <div><div class="controls" style="margin:0"><span class="muted">Validation loss during training, against</span><button id="st_c" class="on">core-seconds</button><button id="st_s">steps</button></div><div class="chart" style="height:320px"><canvas id="ct"></canvas></div></div></div>
 <p class="muted" style="margin:8px 0 0">Size counts binary weights and excludes integer thresholds and biases. Float loss is measured in float32. The selector changes assumed storage per float weight. Each size point is a completed run at the chosen step budget. The time chart shows the lowest final validation loss at each width and kind. Core-seconds multiply elapsed wall time by training threads, including time spent sharing the machine. The width-256, four-layer float run at batch 128 includes a suspended session and is omitted from the time chart.</p></section>
+<section class="card full"><h2>Lowest loss under a weight budget</h2>
+<p class="muted">Each cell shows the best measured run that fits, scored on the same 1,280 validation windows after 3,200 updates at batch 128. Loss is in nats per character. Sizes cover weights only. The float column uses the selected storage precision and measured float32 loss. An empty cell means no qualifying checkpoint was scored.</p>
+<table id="byteFrontier"></table></section>
 <section class="card"><h2>Training step time</h2><p class="muted">Width 512, one block, batch 128. Each measurement covers 32 steps on the same batch sequence with CPU affinity pinned. The vote kernels produced byte-identical checkpoints and validation loss 2.52287.</p><table id="kernelTimes"></table></section>
 <section class="card"><h2>Inference through logits</h2><p class="muted">Single-core prefill of one 32-character context, including the readout and vocabulary head. Float timings use CPU PyTorch at float32 precision.</p><table id="prefillTimes"></table></section>
 <section class="card full" id="contextPanel" hidden>
@@ -132,9 +135,22 @@ function drawContext() {
     }).join('');
 }
 probeSuffix.onchange = drawContext;
+function drawByteFrontier(runs) {
+  const eligible = runs.filter(r => r.done && r.batch === 128 && last(r.steps) === 3200 &&
+    Number.isFinite(r.paired_float_val)).sort((a,b) => a.paired_float_val - b.paired_float_val || a.bits - b.bits);
+  const groups = [r => r.kind === 'binary' && r.layers === 0, r => r.kind === 'binary' && r.layers > 0, r => r.kind === 'float'];
+  const size = bytes => bytes.toLocaleString('en-US');
+  byteFrontier.innerHTML = '<tr><th>Weight budget (bytes)</th><th>Binary, zero blocks</th><th>Binary, with blocks</th><th>Float at '+fbits+' bits/weight</th></tr>' +
+    [108704,238208,401536,1589504,2004608].map(cap =>
+      '<tr><td>'+size(cap)+'</td>'+groups.map(matches => {
+        const r = eligible.find(r => r.bits / 8 <= cap && matches(r));
+        return r ? '<td><b>'+r.paired_float_val.toFixed(3)+'</b> · '+size(r.bits/8)+' bytes<br><code>'+r.name+'</code></td>' : '<td>—</td>';
+      }).join('')+'</tr>').join('');
+}
 function drawExp(){
   drawContext();
   ex=raw.map(r=>r.kind=='float'?{...r,bits:r.bits/32*fbits,args:`float32 AdamW, batch ${r.batch}, weights displayed at ${fbits} bits`}:r);
+  drawByteFrontier(ex);
   const done = ex.filter(r => r.done && !/tern=/.test(r.args) && (!+budget.value || last(r.steps) === +budget.value));
   const ser=(kind,col)=>{const rs=done.filter(r=>r.kind==kind);
     let best=Infinity;

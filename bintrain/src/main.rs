@@ -791,9 +791,23 @@ fn main() {
         None | Some("sample") => None,
         _ => panic!("eval must be sample or full"),
     };
+    assert!(!kv.contains_key("windows") || kv.contains_key("infer"), "windows requires infer");
     if let Some(reps) = kv.get("infer") {
         let mut tape = m.tape();
-        let loss = vloss(&m, std::slice::from_mut(&mut tape), va, full_windows.as_deref().unwrap_or(&val));
+        let starts = match kv.get("windows") {
+            Some(path) => {
+                assert!(full_windows.is_none(), "choose either eval=full or windows");
+                let entries = fs::read_to_string(path).expect("read validation window offsets");
+                let indices: Vec<usize> = entries
+                    .split_whitespace()
+                    .map(|s| s.parse().expect("invalid validation offset"))
+                    .collect();
+                assert!(!indices.is_empty() && indices.iter().all(|&i| i < va.len() - T));
+                indices
+            }
+            None => full_windows.unwrap_or_else(|| val.clone()),
+        };
+        let loss = vloss(&m, std::slice::from_mut(&mut tape), va, &starts);
         let time = inference_time(&m, &mut tape, va, &val, reps.parse().unwrap());
         println!("validation {loss:.5} logits_us_tok {time:.3}");
         return;
