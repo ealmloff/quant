@@ -3,105 +3,91 @@
     {
       "threads": 8,
       "repeat": 0,
-      "ms_step": 228.92,
-      "val": 2.52287,
-      "kernel": "Reference commit 9cf5e76"
+      "kernel": "AVX2 votes",
+      "ms_step": 176.16,
+      "val": 2.52287
     },
     {
       "threads": 8,
       "repeat": 0,
-      "ms_step": 133.83,
-      "val": 2.52287,
-      "kernel": "Packed lookup"
+      "kernel": "Packed lookup",
+      "ms_step": 138.35,
+      "val": 2.52287
     },
     {
       "threads": 8,
       "repeat": 0,
-      "ms_step": 137.18,
-      "val": 2.52287,
-      "kernel": "AVX2 votes"
+      "kernel": "Packed lookup including head",
+      "ms_step": 121.19,
+      "val": 2.52287
     },
     {
       "threads": 8,
       "repeat": 0,
-      "ms_step": 169.21,
-      "val": 2.52287,
-      "kernel": "Bit planes"
-    },
-    {
-      "threads": 1,
-      "repeat": 0,
-      "ms_step": 811.87,
-      "val": 2.52287,
-      "kernel": "Reference commit 9cf5e76"
-    },
-    {
-      "threads": 1,
-      "repeat": 0,
-      "ms_step": 621.23,
-      "val": 2.52287,
-      "kernel": "Packed lookup"
-    },
-    {
-      "threads": 1,
-      "repeat": 0,
-      "ms_step": 814.35,
-      "val": 2.52287,
-      "kernel": "AVX2 votes"
-    },
-    {
-      "threads": 1,
-      "repeat": 0,
-      "ms_step": 1073.76,
-      "val": 2.52287,
-      "kernel": "Bit planes"
+      "kernel": "Bit planes",
+      "ms_step": 223.2,
+      "val": 2.52287
     },
     {
       "threads": 8,
       "repeat": 1,
-      "ms_step": 189.25,
-      "val": 2.52287,
-      "kernel": "Bit planes"
+      "kernel": "Bit planes",
+      "ms_step": 223.27,
+      "val": 2.52287
     },
     {
       "threads": 8,
       "repeat": 1,
-      "ms_step": 143.15,
-      "val": 2.52287,
-      "kernel": "AVX2 votes"
+      "kernel": "Packed lookup including head",
+      "ms_step": 122.44,
+      "val": 2.52287
     },
     {
       "threads": 8,
       "repeat": 1,
-      "ms_step": 114.18,
-      "val": 2.52287,
-      "kernel": "Packed lookup"
+      "kernel": "Packed lookup",
+      "ms_step": 143.47,
+      "val": 2.52287
     },
     {
       "threads": 8,
       "repeat": 1,
-      "ms_step": 137.86,
-      "val": 2.52287,
-      "kernel": "Reference commit 9cf5e76"
+      "kernel": "AVX2 votes",
+      "ms_step": 159.97,
+      "val": 2.52287
     },
     {
       "threads": 1,
-      "repeat": 1,
-      "ms_step": 657.32,
-      "val": 2.52287,
-      "kernel": "Packed lookup"
+      "repeat": 0,
+      "kernel": "AVX2 votes",
+      "ms_step": 846.07,
+      "val": 2.52287
     },
     {
       "threads": 1,
-      "repeat": 1,
-      "ms_step": 944.84,
-      "val": 2.52287,
-      "kernel": "Reference commit 9cf5e76"
+      "repeat": 0,
+      "kernel": "Packed lookup including head",
+      "ms_step": 615.35,
+      "val": 2.52287
+    },
+    {
+      "threads": 1,
+      "repeat": 0,
+      "kernel": "Packed lookup",
+      "ms_step": 718.68,
+      "val": 2.52287
+    },
+    {
+      "threads": 1,
+      "repeat": 0,
+      "kernel": "Bit planes",
+      "ms_step": 1150.0,
+      "val": 2.52287
     }
   ],
   "prefill": [
     {
-      "kind": "Binary",
+      "kind": "Binary, four-character history",
       "width": 256,
       "layers": 1,
       "heads": 8,
@@ -110,8 +96,54 @@
       "context": 32,
       "reps": 1200,
       "us_tok": [
-        6.603,
-        6.627
+        6.86,
+        6.051,
+        6.174
+      ]
+    },
+    {
+      "kind": "Binary, four-character history",
+      "width": 1024,
+      "layers": 1,
+      "heads": 16,
+      "batch": 1,
+      "threads": 1,
+      "context": 32,
+      "reps": 1200,
+      "us_tok": [
+        57.463,
+        54.685,
+        56.036
+      ]
+    },
+    {
+      "kind": "Binary, four-character history",
+      "width": 256,
+      "layers": 0,
+      "heads": 8,
+      "batch": 1,
+      "threads": 1,
+      "context": 32,
+      "reps": 1200,
+      "us_tok": [
+        2.478,
+        2.629,
+        2.559
+      ]
+    },
+    {
+      "kind": "Binary, four-character history",
+      "width": 1024,
+      "layers": 0,
+      "heads": 16,
+      "batch": 1,
+      "threads": 1,
+      "context": 32,
+      "reps": 1200,
+      "us_tok": [
+        18.7,
+        18.476,
+        23.619
       ]
     },
     {
@@ -124,22 +156,9 @@
       "context": 32,
       "reps": 1200,
       "us_tok": [
-        50.09,
-        30.41
-      ]
-    },
-    {
-      "kind": "Binary",
-      "width": 1024,
-      "layers": 1,
-      "heads": 16,
-      "batch": 1,
-      "threads": 1,
-      "context": 32,
-      "reps": 1200,
-      "us_tok": [
-        53.71,
-        55.253
+        30.94,
+        29.62,
+        37.44
       ]
     },
     {
@@ -152,9 +171,171 @@
       "context": 32,
       "reps": 1200,
       "us_tok": [
-        113.89,
-        164.91
+        111.91,
+        108.88,
+        110.41
       ]
     }
-  ]
+  ],
+  "checkpoint_sha256": "1f0a852617be41b667f093c83b516eae7ead0d128d45048bcd3b7884c3c8aeaa",
+  "previous_measurements": {
+    "training": [
+      {
+        "threads": 8,
+        "repeat": 0,
+        "ms_step": 228.92,
+        "val": 2.52287,
+        "kernel": "Reference commit 9cf5e76"
+      },
+      {
+        "threads": 8,
+        "repeat": 0,
+        "ms_step": 133.83,
+        "val": 2.52287,
+        "kernel": "Packed lookup"
+      },
+      {
+        "threads": 8,
+        "repeat": 0,
+        "ms_step": 137.18,
+        "val": 2.52287,
+        "kernel": "AVX2 votes"
+      },
+      {
+        "threads": 8,
+        "repeat": 0,
+        "ms_step": 169.21,
+        "val": 2.52287,
+        "kernel": "Bit planes"
+      },
+      {
+        "threads": 1,
+        "repeat": 0,
+        "ms_step": 811.87,
+        "val": 2.52287,
+        "kernel": "Reference commit 9cf5e76"
+      },
+      {
+        "threads": 1,
+        "repeat": 0,
+        "ms_step": 621.23,
+        "val": 2.52287,
+        "kernel": "Packed lookup"
+      },
+      {
+        "threads": 1,
+        "repeat": 0,
+        "ms_step": 814.35,
+        "val": 2.52287,
+        "kernel": "AVX2 votes"
+      },
+      {
+        "threads": 1,
+        "repeat": 0,
+        "ms_step": 1073.76,
+        "val": 2.52287,
+        "kernel": "Bit planes"
+      },
+      {
+        "threads": 8,
+        "repeat": 1,
+        "ms_step": 189.25,
+        "val": 2.52287,
+        "kernel": "Bit planes"
+      },
+      {
+        "threads": 8,
+        "repeat": 1,
+        "ms_step": 143.15,
+        "val": 2.52287,
+        "kernel": "AVX2 votes"
+      },
+      {
+        "threads": 8,
+        "repeat": 1,
+        "ms_step": 114.18,
+        "val": 2.52287,
+        "kernel": "Packed lookup"
+      },
+      {
+        "threads": 8,
+        "repeat": 1,
+        "ms_step": 137.86,
+        "val": 2.52287,
+        "kernel": "Reference commit 9cf5e76"
+      },
+      {
+        "threads": 1,
+        "repeat": 1,
+        "ms_step": 657.32,
+        "val": 2.52287,
+        "kernel": "Packed lookup"
+      },
+      {
+        "threads": 1,
+        "repeat": 1,
+        "ms_step": 944.84,
+        "val": 2.52287,
+        "kernel": "Reference commit 9cf5e76"
+      }
+    ],
+    "prefill": [
+      {
+        "kind": "Binary",
+        "width": 256,
+        "layers": 1,
+        "heads": 8,
+        "batch": 1,
+        "threads": 1,
+        "context": 32,
+        "reps": 1200,
+        "us_tok": [
+          6.603,
+          6.627
+        ]
+      },
+      {
+        "kind": "Float32",
+        "width": 256,
+        "layers": 1,
+        "heads": 8,
+        "batch": 1,
+        "threads": 1,
+        "context": 32,
+        "reps": 1200,
+        "us_tok": [
+          50.09,
+          30.41
+        ]
+      },
+      {
+        "kind": "Binary",
+        "width": 1024,
+        "layers": 1,
+        "heads": 16,
+        "batch": 1,
+        "threads": 1,
+        "context": 32,
+        "reps": 1200,
+        "us_tok": [
+          53.71,
+          55.253
+        ]
+      },
+      {
+        "kind": "Float32",
+        "width": 256,
+        "layers": 4,
+        "heads": 4,
+        "batch": 1,
+        "threads": 1,
+        "context": 32,
+        "reps": 1200,
+        "us_tok": [
+          113.89,
+          164.91
+        ]
+      }
+    ]
+  }
 }
