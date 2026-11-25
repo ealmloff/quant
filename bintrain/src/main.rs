@@ -705,7 +705,7 @@ fn main() {
     DR.store(f("dr", 0.0) as usize, std::sync::atomic::Ordering::Relaxed);
     ZQ.store(f("zq", 0.0) as usize, std::sync::atomic::Ordering::Relaxed);
     FAST.store(f("fast", 1.0) as usize, std::sync::atomic::Ordering::Relaxed);
-    let vote_kernel = kv.get("vk").map(String::as_str).unwrap_or("lookup");
+    let vote_kernel = kv.get("vk").map(String::as_str).unwrap_or(if bsz >= 128 { "lookup" } else { "avx2" });
     VOTE_KERNEL.store(match vote_kernel { "avx2" | "0" => 0, "planes" | "1" => 1, "lookup" | "3" => 3,
         _ => panic!("vk must be avx2, planes, or lookup") }, std::sync::atomic::Ordering::Relaxed);
     ZS.store(f("zs", 0.0) as usize, std::sync::atomic::Ordering::Relaxed); ZB.store(f("zb", 0.0) as usize, std::sync::atomic::Ordering::Relaxed);
