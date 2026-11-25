@@ -21,6 +21,7 @@ def exps():
         read_width = d * (int(cfg.get('layers', 4)) + 1 if cfg.get('dr') == '1' else 1)
         estimated_bits = block_bits + 65 * d + 65 * (hx or 1) * d + hx * d * read_width
         out.append(dict(kind='binary', name=name, args=args, tuned=fam, d=d, seed=r['seed'], rule=r['rule'], bits=r.get('weight_bits', estimated_bits),
+                        optimizer_variant=r.get('optimizer_variant'), history_order=r.get('history_order'),
                         layers=r.get('layers', int(cfg.get('layers', 4))), context_probe=r.get('context_probe'), context_probe_one=r.get('context_probe_one'), paired_float_val=r.get('paired_float_val'),
                         steps=r['steps'], val=r['val'], train=r['train'], secs_at=r['secs_at'], done=r.get('done', False), threads=r.get('threads') or int(cfg.get('threads', 8)), batch=r.get('batch', int(cfg['bsz'])), full_val=r.get('full_val'), logits_us_tok=r.get('logits_us_tok'), ms_step=r.get('ms_step'), sample=r.get('sample')))
     for f in sorted(glob.glob(os.path.join(ROOT, 'diag', 'float*', 'float_sum_*.json'))):

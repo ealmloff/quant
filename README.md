@@ -47,7 +47,7 @@ To reproduce the binary score, use the compiled architecture and arguments for t
 
 Offsets index the final tenth of the corpus. They are the ten consecutive batches of 128 drawn by the float trainer with `torch.Generator().manual_seed(1234)`. The timing printed by this command still uses the trainer's ordinary inference sampler.
 
-At a 2,004,608-byte weight cap, the best scored binary checkpoint gives 1.656 on those windows, while the 1,589,504-byte float reference gives 1.596 under the four-bit storage assumption. At a 401,536-byte cap, binary gives 1.709 using 238,208 bytes with zero blocks, and float gives 1.629 using the full cap. These are one-seed results. An exact-byte binary ablation at width 512 and seven-character histories allocated 2,004,608 bytes each to zero and one block by adjusting hash-table capacity. It gave 1.803 and 1.818, respectively. Both were worse than the four-character configurations.
+At a 2,004,608-byte weight cap, the best scored binary checkpoint gives 1.656 on those windows, while the 1,589,504-byte float reference gives 1.596 under the four-bit storage assumption. At a 401,536-byte cap, the 303,744-byte factored optimizer runs give 1.698 and 1.694 across two seeds. Float gives 1.629 using the full cap. At 238,208 bytes the zero-block binary model gives 1.709 and the best float reference that fits gives 1.682. The float references use one seed. An exact-byte binary ablation at width 512 and seven-character histories allocated 2,004,608 bytes each to zero and one block by adjusting hash-table capacity. It gave 1.803 and 1.818, respectively. Both were worse than the four-character configurations.
 
 ## Deriving binary updates from floating-point optimizers
 
@@ -112,9 +112,25 @@ NAMO motivates adapting update magnitude to gradient noise. A single positive sc
 
 For NAMO's scalar, write \(\alpha_t=\|\hat M_t\|_F/\sqrt{\hat v_t}\), where \(v_t\) averages squared batch gradient norms and hats denote bias correction. A mask with \(k\) flips has exactly \(\|\Delta W\|_F^2=4k\). Hence multiplying a desired step norm by \(\alpha_t\) scales the Hamming budget by **its square**. `opt=radius` sets \(k_t=\operatorname{round}(k_{\max}\min(1, g\alpha_t^2))\), then solves the ordinary top-positive-gain oracle. `opt_gain` sets \(g\). The experiment uses persistent integer momentum, matched decay for both moments, and three fixed-size integer statistics per tensor. Zero estimated energy gives zero flips. `opt=quota opt_keep=1` controls for persistent momentum. A scalar-radius test uses the exact bit-space norm identity without paying for matrix orthogonalization. The radius controls feasible motion even if fewer than \(k_t\) flips have positive score.
 
+Muon² estimates second moments of raw gradients before the polar transform. AdaMuon estimates them on the orthogonalized direction. The order matters for binary training too. With elementwise preconditioner \(P\), projecting \(\mathrm{polar}(P\odot M)\) and projecting \(P\odot\mathrm{polar}(M)\) can rank different bits. Neither is the same as estimating moments *after the bit flip*. [Muon²](https://arxiv.org/abs/2604.09967) · [AdaMuon](https://arxiv.org/abs/2507.11005)
+
+For the executed update, \((\Delta w_{t,i})^2=4F_{t,i}\). Its second moment is exactly four times the EMA of recent flip indicators, \(p_{t,i}\). An AdaMuon-inspired discrete experiment, `opt=frequency`, ranks positive scores \(w_i m_i/\sqrt{p_{t-1,i}+1/64}\) under the exact flip quota. It then updates \(p\) from the selected mask. The floor keeps an untouched bit's score finite. The Q15 estimate uses two training bytes per selected weight and `opt_second` sets its decay shift (default 6). This measures past movement, including the optimizer's own selection bias. It cannot estimate raw gradient noise. The exact-quota control uses the same momentum reset, candidate eligibility and flip budget.
+
 A stochastic alternative would assign \(p_i=\min(1,\eta[w_i d_i]_+/2)\) to a direction \(d\) and sample flips. It realizes \(\mathbb E[\Delta w_i]=-2w_ip_i\) and variance \(4p_i(1-p_i)\). This matches the feasible part of \(-\eta d\) before clipping. It introduces sampling noise whose effect requires measurement. This rule is derived here for future testing.
 
 Ordinary L2 weight regularization is constant on the binary cube, since \(\|W\|_F^2=N\). A float-style shrink followed by sign projection can change the flip threshold, while an exact binary L2 penalty contributes no preference between candidate weights.
+
+### Matched optimizer results
+
+At width 256 with four-character embeddings and 13,107,200 training characters, the sampled-rank baseline scored 1.70881 and 1.70915 on seeds 0 and 1. Factored normalization plus degree caps scored 1.69821 and 1.69402 on the same windows. The corresponding full-split scores changed from 1.70174 to 1.69412 and from 1.70155 to 1.68714. Paired approximate 95% intervals for the shared-window loss differences were −0.0106 ± 0.0062 and −0.0151 ± 0.0073. These intervals cluster the 1,280 windows by their starting position in 55 consecutive 2,048-character stretches and describe validation-text sampling for each fixed checkpoint pair. Two training seeds do not establish the distribution over initializations.
+
+The five preconditioned matrices at this width have 786,432 weights, 3,072 rows and 1,280 columns in total. They require 34,816 bytes for moments and 3,145,728 bytes for the previous votes during training, plus transient ranking buffers. The 303,744 packed inference weight bytes are identical across optimizer choices. On the four-thread seed-1 run, training time per update increased from 79.8 to 94.6 ms. The observed loss gain is at equal training tokens.
+
+At width 512 and 600 updates, the same rule moved shared-window loss from 1.77870 to 1.76527 on seed 0 and from 1.77287 to 1.77899 on seed 1. The direction of the effect varied with initialization. All four runs used batch 64, four training threads and 609,088 packed weight bytes.
+
+For a wall-time control on width 512, seed 0, the ratio of the original step times suggested a 780-update baseline. It took 99.3 seconds and reached 1.76553. The 600-update factored and capped run took 100.9 seconds and reached 1.76527. Both times include the scheduled in-training validation passes. The baseline processed 30% more training characters. This single-seed comparison found closely matched quality per second.
+
+The short width-256 experiments also distinguish the geometric proposals. On the four-character inputs, normalizing by past flip frequency changed exact-quota loss from 1.77488 to 1.76749 on seed 0 and from 1.77022 to 1.77523 on seed 1. For seed 0, row and column caps alone reached 1.75544 and factored normalization alone reached 1.76658, compared with 1.75349 together. The fixed-point tile polar direction gave 1.76999 in 201 ms per update. The adaptive-radius gains of 1 and 16 gave 1.81694 and 1.78606. On current-character inputs, factored normalization alone gave 1.97706, while the combined rule gave 1.99442. These measurements leave the effect of full-matrix preconditioning open.
 
 ### Reproducing the experiments
 
@@ -123,13 +139,13 @@ By default, experimental rules affect the block matrices and wide readout. Embed
 ```sh
 BMH=1 BL=1 BH=8 CARGO_TARGET_DIR=bt-opt-next RUSTFLAGS="-C target-cpu=native" \
   cargo build --release --manifest-path bintrain/Cargo.toml
-python3 eval/optimizer_sweep.py --variants rank quota balanced2 kron polar16 \
-  --histories 1 4 --seeds 0 --steps 600 --batch 64
-python3 eval/optimizer_sweep.py --variants quota prox4 prox16 prox64 \
-  --histories 1 4 --seeds 0 --steps 600 --batch 64 --prefix proximal
+python3 eval/optimizer_sweep.py --variants quota balanced kron polar16 frequency \
+  --histories 1 4 --seeds 0 --steps 600 --batch 64 --prefix reproduction
+python3 eval/optimizer_sweep.py --variants rank kron_balanced --histories 4 --seeds 0 1 \
+  --steps 3200 --batch 128 --width 256 --prefix reproduction_long
 ```
 
-The harness refuses to overwrite existing runs. Each comparison uses width 256, one block, eight heads, 600 updates, batch 64, identical training windows within a seed, and the shared 1,280-window validation manifest. Histories of one and four characters test both the context-dependent block and the lookup-heavy architecture. Runs use disjoint CPU groups with four threads each on the eight-CPU test machine. Timings remain susceptible to shared cache, memory-bandwidth and frequency effects. The dashboard shows completed results as they arrive.
+The harness refuses to overwrite existing runs. The short comparisons use 600 updates at batch 64 and the long comparisons use 3,200 updates at batch 128. All use one block, eight heads, identical training windows within a width and seed, and the shared 1,280-window validation manifest. Histories of one and four characters test both the context-dependent block and the lookup-heavy architecture. Run times depend on CPU affinity, shared cache, memory bandwidth and frequency. The dashboard shows completed results as they arrive.
 
 ## SIMD kernels and training signals
 

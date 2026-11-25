@@ -23,6 +23,7 @@ VARIANTS = {
     "prox64": "opt=prox opt_prox=64",
     "radius1": "opt=radius opt_gain=1",
     "radius16": "opt=radius opt_gain=16",
+    "frequency": "opt=frequency",
 }
 
 
@@ -34,9 +35,12 @@ def main():
     parser.add_argument("--seeds", nargs="+", type=int, default=[0])
     parser.add_argument("--steps", type=int, default=600)
     parser.add_argument("--batch", type=int, default=64)
+    parser.add_argument("--width", type=int, choices=[64, 128, 256, 512], default=256)
     parser.add_argument("--prefix", default="geometry")
     parser.add_argument("--workers", type=int, choices=[1, 2], default=2)
     options = parser.parse_args()
+    if any(not (1 <= history <= min(options.width // 64, 32)) for history in options.histories):
+        parser.error("history requires one packed word per order at this width")
     jobs = [(history, variant, seed) for history in options.histories
             for seed in options.seeds for variant in options.variants]
     cpus = sorted(os.sched_getaffinity(0))
@@ -48,12 +52,14 @@ def main():
     def worker(index):
         for history, variant, seed in jobs[index::options.workers]:
             name = f"{options.prefix}_{variant}_hist{history}_s{seed}"
-            result_path = ROOT / "sw" / f"binwa_gate_256_{seed}_{name}.json"
+            if options.width != 256:
+                name += f"_d{options.width}"
+            result_path = ROOT / "sw" / f"binwa_gate_{options.width}_{seed}_{name}.json"
             weights_path = result_path.with_suffix(".weights")
             assert not result_path.exists(), f"Run already exists: {result_path}"
             arguments = (
                 "rule=gate wmul=1.5 r0=3e-3 dec=6 pinit=1 rb=0.1 ls=0.6 "
-                "hx=4 mh=1 d=256 layers=1 heads=8 vk=lookup "
+                f"hx=4 mh=1 d={options.width} layers=1 heads=8 vk=lookup "
                 f"bsz={options.batch} steps={options.steps} ev=100 seed={seed} "
                 f"eval=full ngram={history} buckets=8191 "
                 f"threads={len(cpu_groups[index])} {VARIANTS[variant]}"
@@ -70,6 +76,8 @@ def main():
                 command + [f"load={weights_path}", "infer=1", "eval=sample",
                            "windows=eval/float-b128-windows.txt"], cwd=ROOT, text=True)
             result["paired_float_val"] = float(output.split()[1])
+            result["optimizer_variant"] = variant
+            result["history_order"] = history
             temporary = result_path.with_suffix(".json.tmp")
             temporary.write_text(json.dumps(result, separators=(",", ":")) + "\n")
             temporary.replace(result_path)

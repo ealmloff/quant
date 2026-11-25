@@ -31,8 +31,8 @@ pre{font:12px/1.4 var(--mono);white-space:pre-wrap;margin:0;background:var(--bg)
 <p class="muted">Each cell shows the best measured run that fits, scored on the same 1,280 validation windows after 3,200 updates at batch 128. Loss is in nats per character. Sizes cover weights only. The float column uses the selected storage precision and measured float32 loss. An empty cell means no qualifying checkpoint was scored.</p>
 <table id="byteFrontier"></table></section>
 <section class="card full" id="optimizerPanel" hidden>
-<div class="controls"><h2 style="margin:0">Binary optimizer experiments</h2><label>Training budget <select id="optBudget"><option value="600">600 steps × 64 sequences</option><option value="3200">3,200 steps × 128 sequences</option></select></label></div>
-<p class="muted">Width 256, one block, 32 characters per sequence. Each comparison uses identical validation targets. Entries give loss in nats per character for each seed. Extra optimizer state is used only during training.</p>
+<div class="controls"><h2 style="margin:0">Binary optimizer experiments</h2><label>Width <select id="optWidth"></select></label><label>Training budget <select id="optBudget"></select></label></div>
+<p class="muted">One block, eight heads, 32 characters per sequence. Entries give loss in nats per character on identical validation targets, training seed and step time. At width 256, the factored rule adds 34 KiB of row and column moments and a 3 MiB buffer for the previous votes during training. The checkpoint size stays the same.</p>
 <div style="overflow-x:auto"><table id="optRows"></table></div>
 <details style="margin-top:8px"><summary>How a floating-point step becomes a binary update</summary>
 <p>Flipping mask F changes the weight matrix by ΔW = −2W ⊙ F. With a cap of k flips, the exact linear update takes the k largest positive signed momentum scores W ⊙ M.</p>
@@ -158,35 +158,51 @@ function drawByteFrontier(runs) {
       }).join('')+'</tr>').join('');
 }
 function drawOptimizers() {
-  const steps = Number(optBudget.value);
-  const batch = steps === 600 ? 64 : 128;
   const labels = {
     rank:'Sampled rank (baseline)', quota:'Exact flip quota', keep:'Exact quota, retain votes',
     balanced:'Row and column caps', balanced2:'Double row and column caps',
     kron:'Factored normalization', kron_balanced:'Factored normalization + degree caps',
     polar16:'Tile polar direction', prox4:'Proximal penalty ×4', prox16:'Proximal penalty ×16',
-    prox64:'Proximal penalty ×64', radius1:'Adaptive radius ×1', radius16:'Adaptive radius ×16'
+    prox64:'Proximal penalty ×64', radius1:'Adaptive radius ×1', radius16:'Adaptive radius ×16',
+    frequency:'Normalize by past flip frequency'
   };
-  const methods = new Map();
+  const experiments = [];
   for (const r of raw) {
-    if (!r.done || r.batch !== batch || last(r.steps) !== steps || !Number.isFinite(r.paired_float_val)) continue;
+    if (!r.done || !Number.isFinite(r.paired_float_val)) continue;
     const match = /^(?:geometry|proximal|repeat|long|adaptive|q15)_(.+)_hist([14])_s\d+$/.exec(r.name);
     const baseline = r.name === 'fourgram_long_d256';
-    if (!match && !baseline) continue;
-    const variant = baseline ? 'rank' : match[1];
-    const history = baseline ? '4' : match[2];
-    const group = methods.get(variant) || { '1':[], '4':[] };
-    group[history].push(r);
-    methods.set(variant, group);
+    if (!r.optimizer_variant && !match && !baseline) continue;
+    const variant = r.optimizer_variant || (baseline ? 'rank' : match[1]);
+    const history = r.history_order || (baseline ? '4' : match[2]);
+    experiments.push({r, variant, history:Number(history)});
   }
+  optimizerPanel.hidden = !experiments.length;
+  if (!experiments.length) return;
+  const options = (select, values, label) => {
+    const previous = select.value;
+    select.innerHTML = values.map(v => `<option value="${v}">${label(v)}</option>`).join('');
+    if (values.includes(previous)) select.value = previous;
+  };
+  const widths = [...new Set(experiments.map(e=>e.r.d))].sort((a,b)=>a-b).map(String);
+  options(optWidth, widths, v=>v);
+  const byWidth = experiments.filter(e=>e.r.d === Number(optWidth.value));
+  const budgetKey = r => `${last(r.steps)}×${r.batch}`;
+  const budgets = [...new Set(byWidth.sort((a,b)=>last(a.r.steps)-last(b.r.steps)||a.r.batch-b.r.batch).map(e=>budgetKey(e.r)))];
+  options(optBudget, budgets, v=>{
+    const [steps,batch] = v.split('×').map(Number);
+    return `${steps.toLocaleString('en-US')} steps × ${batch} sequences`;
+  });
+  const runs = byWidth.filter(e=>budgetKey(e.r) === optBudget.value);
+  const histories = [...new Set(runs.map(e=>e.history))].sort((a,b)=>a-b);
   const cell = runs => runs.length ? runs.sort((a,b) => a.seed-b.seed).map(r =>
     `${r.paired_float_val.toFixed(3)} (s${r.seed}, ${r.ms_step.toFixed(0)} ms/step)`).join('<br>') : '—';
-  optimizerPanel.hidden = !methods.size;
-  optRows.innerHTML = '<tr><th>Update rule</th><th>Current character embedding</th><th>Four-character embeddings</th></tr>' +
-    Object.entries(labels).filter(([v]) => methods.has(v)).map(([v,label]) =>
-      `<tr><td>${label}</td><td>${cell(methods.get(v)['1'])}</td><td>${cell(methods.get(v)['4'])}</td></tr>`).join('');
+  const header = histories.map(h=>`<th>${h === 1 ? 'Current character embedding' : h+'-character embeddings'}</th>`).join('');
+  optRows.innerHTML = '<tr><th>Update rule</th>'+header+'</tr>' +
+    Object.entries(labels).filter(([v])=>runs.some(e=>e.variant===v)).map(([v,label])=>
+      '<tr><td>'+label+'</td>'+histories.map(h=>'<td>'+cell(runs.filter(e=>e.variant===v && e.history===h).map(e=>e.r))+'</td>').join('')+'</tr>').join('');
 }
 optBudget.onchange = drawOptimizers;
+optWidth.onchange = drawOptimizers;
 function drawExp(){
   drawContext();
   drawOptimizers();

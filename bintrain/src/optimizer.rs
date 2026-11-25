@@ -12,6 +12,7 @@ enum Geometry {
     Prox,
     Radius,
     Polar,
+    Frequency,
 }
 
 #[derive(Default)]
@@ -19,6 +20,37 @@ struct Metric {
     rows: Vec<u64>,
     columns: Vec<u64>,
     radius: Radius,
+    flip_rate: Vec<u16>,
+}
+
+// Executed updates satisfy (delta w)^2 = 4 F, so a Q15 flip frequency
+// suffices for their second moment. Use a floor of 1/64 in the score.
+const RATE_ONE: u16 = 1 << 15;
+fn frequency_scores(votes: &[i32], rate: &[u16]) -> Vec<i64> {
+    static SCALES: std::sync::OnceLock<Vec<i64>> = std::sync::OnceLock::new();
+    let scale = SCALES.get_or_init(|| {
+        (0..=RATE_ONE)
+            .map(|p| {
+                let root = ((u64::from(p) + u64::from(RATE_ONE / 64)) << 16).isqrt();
+                ((1u64 << 32) / root) as i64
+            })
+            .collect()
+    });
+    votes
+        .iter()
+        .zip(rate)
+        .map(|(&m, &p)| i64::from(m) * scale[usize::from(p)])
+        .collect()
+}
+
+fn record_flips(rate: &mut [u16], selected: &[usize], shift: u32) {
+    let period = 1u16 << shift;
+    for p in rate.iter_mut() {
+        *p -= p.div_ceil(period);
+    }
+    for &i in selected {
+        rate[i] += RATE_ONE / period;
+    }
 }
 
 /// NAMO-inspired squared norm ratio. The Q16 sample mass and gradient energy
@@ -83,8 +115,9 @@ impl Optimizer {
             "prox" => Geometry::Prox,
             "radius" => Geometry::Radius,
             "polar" => Geometry::Polar,
+            "frequency" => Geometry::Frequency,
             _ => panic!(
-                "opt must be rank, quota, balanced, kron, kron_balanced, prox, radius, or polar"
+                "opt must be rank, quota, balanced, kron, kron_balanced, prox, radius, polar, or frequency"
             ),
         };
         let scope = args.get("opt_scope").cloned().unwrap_or("hidden".into());
@@ -105,6 +138,7 @@ impl Optimizer {
         );
         let proximal_penalty = number("opt_prox", 16);
         assert!(second_decay <= 16 && (1..=64).contains(&balance));
+        assert!(geometry != Geometry::Frequency || second_decay <= 15);
         assert!((2..=64).contains(&tile) && keep <= 1);
         assert!(proximal_penalty <= 65536);
         Some(Self {
@@ -175,7 +209,13 @@ impl Optimizer {
         }
     }
 
-    pub fn update(&self, id: usize, bits: &mut BitT, votes: &mut [i32], budget: usize) -> usize {
+    pub fn update(
+        &mut self,
+        id: usize,
+        bits: &mut BitT,
+        votes: &mut [i32],
+        budget: usize,
+    ) -> usize {
         assert!(
             bits.m.is_empty(),
             "experimental matrix optimizers require binary weights"
@@ -190,6 +230,11 @@ impl Optimizer {
             return 0;
         }
         let direction = match self.geometry {
+            Geometry::Frequency => {
+                let rate = &mut self.metrics[id].flip_rate;
+                rate.resize(votes.len(), 0);
+                frequency_scores(votes, rate)
+            }
             Geometry::Polar => polar(votes, bits.rows, columns, self.tile),
             Geometry::Kron | Geometry::KronBalanced | Geometry::Prox => {
                 let metric = &self.metrics[id];
@@ -227,6 +272,13 @@ impl Optimizer {
             budget,
             balanced.then_some(self.balance),
         );
+        if self.geometry == Geometry::Frequency {
+            record_flips(
+                &mut self.metrics[id].flip_rate,
+                &selected,
+                self.second_decay,
+            );
+        }
         for &i in &selected {
             bits.flip(i);
             if !self.keep {
@@ -357,6 +409,25 @@ fn polar(votes: &[i32], rows: usize, columns: usize, tile: usize) -> Vec<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn second_moment_of_executed_flips_discounts_frequently_moved_bits() {
+        let mut rate = [0; 3];
+        record_flips(&mut rate, &[1], 6);
+        assert_eq!(rate, [0, 512, 0]);
+        let direction = frequency_scores(&[20, 21, -15], &rate);
+        assert_eq!(
+            select(&direction, &[20, 21, -15], &[1, 1, -1], 3, 1, None),
+            [0]
+        );
+        record_flips(&mut rate, &[2], 6);
+        assert_eq!(rate, [0, 504, 512]);
+        for _ in 0..1000 {
+            record_flips(&mut rate, &[1], 6);
+        }
+        assert!((RATE_ONE - 64..=RATE_ONE).contains(&rate[1]));
+        assert_eq!(rate[2], 0);
+    }
 
     #[test]
     fn quota_solves_the_binary_linear_oracle() {
