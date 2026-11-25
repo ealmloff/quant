@@ -47,6 +47,8 @@ To reproduce the binary score, use the compiled architecture and arguments for t
 
 Offsets index the final tenth of the corpus. They are the ten consecutive batches of 128 drawn by the float trainer with `torch.Generator().manual_seed(1234)`. The timing printed by this command still uses the trainer's ordinary inference sampler.
 
+At a 2,004,608-byte weight cap, the best scored binary checkpoint gives 1.656 on those windows, while the 1,589,504-byte float reference gives 1.596 under the four-bit storage assumption. At a 401,536-byte cap, binary gives 1.709 using 238,208 bytes with zero blocks, and float gives 1.629 using the full cap. These are one-seed results. An exact-byte binary ablation at width 512 and seven-character histories allocated 2,004,608 bytes each to zero and one block by adjusting hash-table capacity. It gave 1.803 and 1.818, respectively. Both were worse than the four-character configurations.
+
 ## SIMD kernels and training signals
 
 At batch sizes of 128 and above, the default `vk=lookup` kernel groups four token activations into a four-bit index. For each row it computes the 16 possible signed sums once and uses `fearless_simd` byte shuffles to update 32 weight votes at a time. It widens the partial sums before they can overflow. `vk=avx2` selects the AVX2 vote kernel used by default for smaller batches, and `vk=planes` evaluates the integer signals as signed bit planes. Dense forward layers also use `fearless_simd` to pack threshold decisions and backward windows. The trainer still requires x86-64 with AVX2 and POPCNT. [fearless_simd documentation](https://docs.rs/fearless_simd/1.3.0/fearless_simd/)
