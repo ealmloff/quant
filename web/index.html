@@ -29,7 +29,8 @@ pre{font:12px/1.4 var(--mono);white-space:pre-wrap;margin:0;background:var(--bg)
 <p class="muted" style="margin:8px 0 0">Size counts binary weights and excludes integer thresholds and biases. Float loss is measured in float32. The selector changes assumed storage per float weight. Each size point is a completed run at the chosen step budget. The time chart shows the lowest final validation loss at each width and kind. Core-seconds multiply elapsed wall time by training threads, including time spent sharing the machine. The width-256, four-layer float run at batch 128 includes a suspended session and is omitted from the time chart.</p></section>
 <section class="card"><h2>Training step time</h2><p class="muted">Width 512, one block, batch 128. Each measurement covers 32 steps. All kernels reached validation loss 2.52287.</p><table id="kernelTimes"></table></section>
 <section class="card"><h2>Inference through logits</h2><p class="muted">Single-core prefill of one 32-character context, including the readout and vocabulary head. Float timings use CPU PyTorch at float32 precision.</p><table id="prefillTimes"></table></section>
-<section class="card full"><div class="controls"><h2 style="margin:0">All experiments</h2><span class="muted">every run, best first, updated as runs progress</span><label class="muted" style="margin-left:auto"><input type="checkbox" id="showall"> show all</label></div><div style="max-height:420px;overflow:auto"><table id="exps"></table></div></section>
+<section class="card full"><div class="controls"><h2 style="margin:0">All experiments</h2><span class="muted">Select runs to compare their loss curves.</span><label class="muted" style="margin-left:auto"><input type="checkbox" id="showall"> show all</label></div><div style="max-height:420px;overflow:auto"><table id="exps"></table></div></section>
+<section class="card full" id="selectedRuns" hidden><div class="controls"><h2 style="margin:0">Selected experiment curves</h2><label><input type="checkbox" id="includeTrain"> Include training loss</label><button id="clearRuns">Clear selection</button></div><div class="chart" style="height:280px"><canvas id="selectedCurve"></canvas></div></section>
 <section class="card"><h2>Gate comparison: validation loss (nats per character, lower is better)</h2>
 <div class="controls"><span class="muted">Click cells to plot them.</span><button id="all">All</button><button id="none">None</button></div>
 <table id="grid"></table>
@@ -87,6 +88,32 @@ function draw(){
 }
 let ex=[],raw=[],chS,chT,tmode='secs',fbits=4;const BC='#E5484D',FC='#317CFF';
 const fb=b=>b>=8e6?(b/8e6).toFixed(1)+' MB':(b/8e3).toFixed(0)+' kB';
+const selectedExperiments = new Set();
+const experimentId = r => JSON.stringify([r.kind, r.name, r.d, r.seed]);
+let comparisonChart;
+function drawComparison() {
+  const selected = ex.filter(r => selectedExperiments.has(experimentId(r)));
+  selectedRuns.hidden = selected.length === 0;
+  if (!selected.length) return;
+  const colors = Object.values(COL);
+  const datasets = selected.flatMap((r, i) => (includeTrain.checked ? ['val', 'train'] : ['val']).map(metric => ({
+    label: r.name+' · seed '+r.seed+' · '+metric,
+    data: r.steps.flatMap((x,j) => r[metric][j] == null ? [] : [{x,y:r[metric][j]}]),
+    borderColor: colors[i % colors.length], borderDash: metric === 'train' ? [4,3] : [],
+    borderWidth: 2, pointRadius: 1
+  })));
+  if (comparisonChart) {
+    comparisonChart.data.datasets = datasets;
+    comparisonChart.update();
+  } else {
+    comparisonChart = new Chart(selectedCurve, {type:'line', data:{datasets}, options:{
+      animation:false, responsive:true, maintainAspectRatio:false, interaction:{mode:'nearest',intersect:false},
+      scales:{x:{type:'linear',title:{display:true,text:'Training steps'}},y:{title:{display:true,text:'Loss (nats per character)'}}}
+    }});
+  }
+}
+includeTrain.onchange = drawComparison;
+clearRuns.onclick = () => { selectedExperiments.clear(); drawExp(); };
 function drawExp(){
   ex=raw.map(r=>r.kind=='float'?{...r,bits:r.bits/32*fbits,args:`float32 AdamW, batch ${r.batch}, weights displayed at ${fbits} bits`}:r);
   const done = ex.filter(r => r.done && !/tern=/.test(r.args) && (!+budget.value || last(r.steps) === +budget.value));
@@ -107,7 +134,16 @@ function drawExp(){
   const bb=done.filter(r=>r.kind=='binary').sort((a,b)=>last(a.val)-last(b.val))[0],run=ex.filter(r=>!r.done).length;
   scnote.textContent=(bb?`best finished binary run: ${last(bb.val).toFixed(3)} at width ${bb.d} (${fb(bb.bits)})`:'')+(run?` · ${run} runs in progress`:'');
   const rows=[...ex].sort((a,b)=>last(a.val)-last(b.val)),n=showall.checked?rows.length:25;
-  exps.innerHTML='<tr><th>Run</th><th>Kind</th><th>Width</th><th>Size</th><th>Validation</th><th>Training</th><th>Step</th><th>Seconds × threads</th><th>ms/step</th><th>µs/token through logits</th><th>Settings (unlisted ones are defaults)</th></tr>'+rows.slice(0,n).map(r=>`<tr><td><code>${r.name}</code></td><td><span class="sw" style="background:${r.kind=='binary'?BC:FC}"></span>${r.kind}</td><td>${r.d}</td><td>${fb(r.bits)}</td><td><b>${last(r.val).toFixed(3)}</b></td><td>${last(r.train)==null?'':last(r.train).toFixed(3)}</td><td>${last(r.steps)}${r.done?'':' <span class="muted">running</span>'}</td><td>${r.timing_note ? 'interrupted' : Math.round(last(r.secs_at))+' × '+r.threads}</td><td>${r.ms_step?.toFixed(1) ?? '—'}</td><td>${r.logits_us_tok?.toFixed(2) ?? '—'}</td><td><code>${r.args}</code></td></tr>`).join('')+(rows.length>n?`<tr><td colspan="11" class="muted">${rows.length-n} more runs hidden</td></tr>`:'');
+  exps.innerHTML='<tr><th>Run</th><th>Kind</th><th>Width</th><th>Size</th><th>Validation</th><th>Training</th><th>Step</th><th>Seconds × threads</th><th>ms/step</th><th>µs/token through logits</th><th>Settings (unlisted ones are defaults)</th></tr>'+rows.slice(0,n).map((r,i)=>`<tr><td><label><input type="checkbox" data-run="${i}" ${selectedExperiments.has(experimentId(r)) ? 'checked' : ''}> <code>${r.name}</code></label></td><td><span class="sw" style="background:${r.kind=='binary'?BC:FC}"></span>${r.kind}</td><td>${r.d}</td><td>${fb(r.bits)}</td><td><b>${last(r.val).toFixed(3)}</b></td><td>${last(r.train)==null?'':last(r.train).toFixed(3)}</td><td>${last(r.steps)}${r.done?'':' <span class="muted">running</span>'}</td><td>${r.timing_note ? 'interrupted' : Math.round(last(r.secs_at))+' × '+r.threads}</td><td>${r.ms_step?.toFixed(1) ?? '—'}</td><td>${r.logits_us_tok?.toFixed(2) ?? '—'}</td><td><code>${r.args}</code></td></tr>`).join('')+(rows.length>n?`<tr><td colspan="11" class="muted">${rows.length-n} more runs hidden</td></tr>`:'');
+  exps.onchange = event => {
+    const input = event.target;
+    if (!input.matches('input[data-run]')) return;
+    const id = experimentId(rows[Number(input.dataset.run)]);
+    if (input.checked) selectedExperiments.add(id);
+    else selectedExperiments.delete(id);
+    drawComparison();
+  };
+  drawComparison();
 }
 function showSample(){const r=runs.find(r=>key(r)+'_'+r.seed==pick.value);sample.textContent=r?r.sample:'Samples appear as runs finish.'}
 rules.innerHTML='<tr><th>Rule</th><th>Formula</th></tr>'+RULES.map(r=>`<tr><td><span class="sw" style="background:${COL[r[0]]}"></span>${r[1]}</td><td><code>${r[2]}</code></td></tr>`).join('');
