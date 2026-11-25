@@ -1,0 +1,1 @@
+rule=gate wmul=1.5 dec=8 pinit=1 rb=0.1 r0=2e-2 hyst=4
