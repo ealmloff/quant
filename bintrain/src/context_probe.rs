@@ -119,4 +119,38 @@ mod tests {
                 .contains(&donor(&[p - T - 1, p - T, p, p + T, p + T + 1], p, &mut rng).unwrap()));
         }
     }
+
+    #[test]
+    fn empty_head_fallback_retrieves_the_best_causal_value() {
+        if L == 0 {
+            return;
+        }
+        let mut model = Model::new(
+            64,
+            8,
+            crate::Rule::Gate,
+            1.0,
+            0,
+            crate::embedding::Layout::new(1, 8, 1, 0),
+            &mut Rng(1),
+        );
+        let tokens: Vec<u8> = (0..T).map(|i| (i % 8) as u8).collect();
+        let mut tape = model.tape();
+        model.layers[0].att[..H].fill(1024);
+        for h in 0..H {
+            model.layers[0].att[H + h * T + 1] = 256;
+        }
+        model.forward(&tokens, &mut tape, 0.0, &mut Rng(0), &mut [0; 2 * L]);
+        assert!(tape.l[0].sel.iter().all(|&mask| mask == 0));
+        assert!(tape.l[0].y.iter().all(|&value| value == u64::MAX));
+        model.attention_fallback = true;
+        model.forward(&tokens, &mut tape, 0.0, &mut Rng(0), &mut [0; 2 * L]);
+        for p in 0..T {
+            let j = p.saturating_sub(1);
+            assert!(tape.l[0].sel[p * H..(p + 1) * H]
+                .iter()
+                .all(|&mask| mask == 1 << j));
+            assert_eq!(tape.l[0].y[p], tape.l[0].q[3 * j + 2]);
+        }
+    }
 }
