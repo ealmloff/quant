@@ -34,7 +34,25 @@ NL=4 BS=128 OMP_NUM_THREADS=1 RUNS=diag/floatL4_128_b128 \
   python3 train.py float sum 0 3200 128
 ```
 
-Stored experiment curves and settings are included. Model checkpoints are currently unavailable. `bintrain-fast/` and `bintrain-pw/` preserve earlier trainer variants.
+Stored experiment curves and settings are included. `bintrain-fast/` and `bintrain-pw/` preserve earlier trainer variants.
+
+## SIMD kernels and training signals
+
+The default `vk=lookup` kernel groups four token activations into a four-bit index. For each row it computes the 16 possible signed sums once and uses `fearless_simd` byte shuffles to update 32 weight votes at a time. It widens the partial sums before they can overflow. `vk=avx2` selects the previous AVX2 vote kernel and `vk=planes` evaluates the integer signals as signed bit planes. Dense forward layers also use `fearless_simd` to pack threshold decisions and backward windows. The trainer still requires x86-64 with AVX2 and POPCNT. [fearless_simd documentation](https://docs.rs/fearless_simd/1.3.0/fearless_simd/)
+
+`exact=4` experiments with local bit-flip differences across a residual gate. `margin=1` weights attention votes according to whether changing a value or selecting a token would change the majority. Both are opt-in. `lags=0,0,1,2` divides the input words between current and earlier characters. `ngram=4 buckets=8191` uses three sets of learned packed words indexed by the most recent two, three and four characters. Input histories begin at the left edge of each 32-character sequence. The dashboard counts the memory these additional embeddings use.
+
+## Saved models and inference measurements
+
+Completed training runs write a `.weights` file alongside the JSON. It holds the packed weights, integer thresholds, biases and architecture signature. Reload it with the same corpus vocabulary, compiled architecture and forward settings. `infer` sets the number of 32-character sequences timed on a single thread. `eval=full` separately scores non-overlapping windows across the validation split. Reloading weights for additional training starts fresh vote counters and a new learning schedule.
+
+```sh
+./bintrain/target/release/bintrain $args \
+  load=sw/binwa_gate_256_0_example.weights infer=1200 eval=full
+NL=1 NH=8 REPS=1200 taskset -c 0 python3 benchf.py 256 1
+```
+
+Both timers include the vocabulary logits at every position. Older Rust results with the `us_tok` field only timed the stream through the final block. Current results use `logits_us_tok`. These are prefill timings. The float benchmark uses PyTorch float32 and samples the same validation contexts as Rust at batch one.
 
 ## Corpus
 

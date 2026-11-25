@@ -3,7 +3,7 @@ import sys, json, math, time, os, torch, torch.nn as nn, torch.nn.functional as 
 rep, rule, seed = sys.argv[1], sys.argv[2], int(sys.argv[3])
 steps = int(sys.argv[4]) if len(sys.argv) > 4 else 3000
 d = int(sys.argv[5]) if len(sys.argv) > 5 else 256
-L, H, T, B = int(os.environ.get('NL', 4)), 4, 32, int(os.environ.get('BS', 32))
+L, H, T, B = int(os.environ.get('NL', 4)), int(os.environ.get('NH', 4)), 32, int(os.environ.get('BS', 32))
 BINW, BINA = rep != 'float', rep == 'binwa'
 torch.manual_seed(seed); torch.set_num_threads(1)
 E = os.environ.get

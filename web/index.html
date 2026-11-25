@@ -23,10 +23,12 @@ pre{font:12px/1.4 var(--mono);white-space:pre-wrap;margin:0;background:var(--bg)
 </style></head><body>
 <header><h1>Fully binary transformer</h1><span class="muted">Binary weights, activations and residual stream, trained with Boolean backprop; character-level Tiny Shakespeare</span><span id="status" class="muted" style="margin-left:auto"></span></header>
 <main>
-<section class="card full"><div class="controls"><h2 style="margin:0">Scaling: fully binary against float</h2><span class="muted" id="scnote"></span><span class="muted" style="margin-left:auto">float bits per weight</span><span id="fbsel"></span></div>
+<section class="card full"><div class="controls"><h2 style="margin:0">Scaling: fully binary against float</h2><label>Training steps <select id="budget"><option value="0">All</option><option>600</option><option>1600</option><option>3200</option><option>6400</option></select></label><span class="muted" id="scnote"></span><span class="muted" style="margin-left:auto">float bits per weight</span><span id="fbsel"></span></div>
 <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px"><div><div class="muted">Final validation loss against stored model size. Each dot is one run; each line joins the runs that beat every smaller model of their kind.</div><div class="chart" style="height:320px"><canvas id="cs"></canvas></div></div>
 <div><div class="controls" style="margin:0"><span class="muted">Validation loss during training, against</span><button id="st_c" class="on">core-seconds</button><button id="st_s">steps</button></div><div class="chart" style="height:320px"><canvas id="ct"></canvas></div></div></div>
-<p class="muted" style="margin:8px 0 0">Binary size counts 1 bit per weight; float counts the selected bits per weight and assumes quantizing float weights to that width costs no loss (float models here were trained and evaluated at 32 bits, and their activations stay float). Binary dots are every finished 1600-step Boolean backprop run in Rust, all settings and gates (losses above 2.4 are cut off). Float runs are the same architecture in PyTorch with AdamW, at 1, 2 and 4 layers. Core-seconds is wall-clock time multiplied by threads; binary runs shared the CPU with other runs, so their times are overestimates.</p></section>
+<p class="muted" style="margin:8px 0 0">Size counts binary weights and excludes integer thresholds and biases. Float loss is measured in float32. The selector changes assumed storage per float weight. Each size point is a completed run at the chosen step budget. The time chart shows the lowest final validation loss at each width and kind. Core-seconds multiply elapsed wall time by training threads, including time spent sharing the machine. The width-256, four-layer float run at batch 128 includes a suspended session and is omitted from the time chart.</p></section>
+<section class="card"><h2>Training step time</h2><p class="muted">Width 512, one block, batch 128. Each measurement covers 32 steps. All kernels reached validation loss 2.52287.</p><table id="kernelTimes"></table></section>
+<section class="card"><h2>Inference through logits</h2><p class="muted">Single-core prefill of one 32-character context, including the readout and vocabulary head. Float timings use CPU PyTorch at float32 precision.</p><table id="prefillTimes"></table></section>
 <section class="card full"><div class="controls"><h2 style="margin:0">All experiments</h2><span class="muted">every run, best first, updated as runs progress</span><label class="muted" style="margin-left:auto"><input type="checkbox" id="showall"> show all</label></div><div style="max-height:420px;overflow:auto"><table id="exps"></table></div></section>
 <section class="card"><h2>Gate comparison: validation loss (nats per character, lower is better)</h2>
 <div class="controls"><span class="muted">Click cells to plot them.</span><button id="all">All</button><button id="none">None</button></div>
@@ -62,7 +64,7 @@ function draw(){
     for(const [rp] of REPS){const rs=m[rp+'_'+k];if(!rs){h+='<td class="muted">queued</td>';continue}
       const v=last(mean(rs,'val')),t=hi>lo?(v-lo)/(hi-lo):0,done=rs.every(r=>r.done),st=Math.min(...rs.map(r=>last(r.steps)));
       const lv=Math.max(...rs.map(r=>r.levels??0));
-      h+=`<td class="cell ${sel.has(rp+'_'+k)?'on':''}" data-k="${rp}_${k}" style="background:hsl(${130-130*t} 70% 92%)">${v.toFixed(3)}<small>${done?'':'step '+st+' · '}${done?'final':''}${rs.length>1?' · '+rs.length+' seeds':''}${rs[0].secs_at?' · '+Math.round(last(rs[0].secs_at))+' s':''}${rs[0].us_tok?' · '+rs[0].us_tok.toFixed(1)+' µs/token inference':''}</small></td>`}
+      h+=`<td class="cell ${sel.has(rp+'_'+k)?'on':''}" data-k="${rp}_${k}" style="background:hsl(${130-130*t} 70% 92%)">${v.toFixed(3)}<small>${done?'':'step '+st+' · '}${done?'final':''}${rs.length>1?' · '+rs.length+' seeds':''}${rs[0].secs_at?' · '+Math.round(last(rs[0].secs_at))+' s':''}${rs[0].us_tok?' · '+rs[0].us_tok.toFixed(1)+' µs/token before readout':''}</small></td>`}
     h+='</tr>'}
   grid.innerHTML=h;
   grid.querySelectorAll('td.cell').forEach(td=>td.onclick=()=>{const k=td.dataset.k;sel.has(k)?sel.delete(k):sel.add(k);draw()});
@@ -86,26 +88,26 @@ function draw(){
 let ex=[],raw=[],chS,chT,tmode='secs',fbits=4;const BC='#E5484D',FC='#317CFF';
 const fb=b=>b>=8e6?(b/8e6).toFixed(1)+' MB':(b/8e3).toFixed(0)+' kB';
 function drawExp(){
-  ex=raw.map(r=>r.kind=='float'?{...r,bits:r.bits/32*fbits,args:`float${fbits} weights, float activations, AdamW`}:r);
-  const fam=ex.filter(r=>r.tuned&&r.rule!='maj'&&r.rule!='latch'&&last(r.steps)>0),done=ex.filter(r=>(r.kind=='binary'?!/tern=/.test(r.args):r.tuned)&&r.done&&last(r.steps)==1600);
-  const ser=(kind,col)=>{const rs=done.filter(r=>r.kind==kind),by={};for(const r of rs)(by[r.bits]??=[]).push(r);
-    let mean=Object.values(by).map(g=>({x:g[0].bits,y:g.reduce((a,r)=>a+last(r.val),0)/g.length,d:g[0].d})).sort((a,b)=>a.x-b.x);
-    {let best=9;mean=rs.map(r=>({x:r.bits,y:last(r.val),d:r.d})).sort((a,b)=>a.x-b.x||a.y-b.y).filter(p=>p.y<best&&(best=p.y,1))}
+  ex=raw.map(r=>r.kind=='float'?{...r,bits:r.bits/32*fbits,args:`float32 AdamW, batch ${r.batch}, weights displayed at ${fbits} bits`}:r);
+  const done = ex.filter(r => r.done && !/tern=/.test(r.args) && (!+budget.value || last(r.steps) === +budget.value));
+  const ser=(kind,col)=>{const rs=done.filter(r=>r.kind==kind);
+    let best=Infinity;
+    const mean=rs.map(r=>({x:r.bits,y:last(r.val),d:r.d,name:r.name})).sort((a,b)=>a.x-b.x||a.y-b.y).filter(p=>p.y<best&&(best=p.y,true));
     return[{label:kind=='binary'?'Fully binary (best run at each size)':'Float at '+fbits+' bits per weight (best run at each size)',data:mean,borderColor:col,backgroundColor:col,showLine:true,borderWidth:2,pointRadius:0},
       {label:kind+' runs',data:rs.map(r=>({x:r.bits,y:last(r.val),d:r.d,seed:r.seed,name:r.name})),borderColor:col,backgroundColor:col+'55',pointRadius:4,showLine:false}]};
   const ds=[...ser('binary',BC),...ser('float',FC)];
-  const so={animation:false,responsive:true,maintainAspectRatio:false,scales:{x:{type:'logarithmic',title:{display:true,text:'Model size (weight bits, log scale)'},ticks:{maxTicksLimit:8,callback:v=>fb(v)}},y:{max:2.4,title:{display:true,text:'Validation loss at step 1600'}}},
+  const so={animation:false,responsive:true,maintainAspectRatio:false,scales:{x:{type:'logarithmic',title:{display:true,text:'Model size (weight bits, log scale)'},ticks:{maxTicksLimit:8,callback:v=>fb(v)}},y:{max:2.4,title:{display:true,text:'Final validation loss'}}},
     plugins:{legend:{position:'bottom',labels:{boxWidth:24,font:{size:11},filter:i=>!i.text.endsWith(' runs')}},tooltip:{callbacks:{label:c=>`${c.dataset.label.split(' ')[0]} width ${c.raw.d}${c.raw.name?' '+c.raw.name:''}: ${c.raw.y.toFixed(3)} at ${fb(c.raw.x)}`}}}};
   if(chS){chS.data.datasets=ds;chS.update()}else chS=new Chart(cs,{type:'scatter',data:{datasets:ds},options:so});
-  const seen={},ts=[];for(const r of fam.filter(r=>r.seed==0&&r.steps.length>1)){const k=r.kind+r.d;if(seen[k])continue;seen[k]=1;const W=[16,24,32,48,64,96,128,256,512],a=(.35+.65*W.indexOf(r.d)/8);
+  const seen={},ts=[];for(const r of [...done].sort((a,b)=>last(a.val)-last(b.val))){const k=r.kind+r.d;if(seen[k])continue;if(tmode==='secs' && r.timing_note)continue;seen[k]=1;const a=Math.min(1,.4+.08*Math.log2(r.d/16));
     ts.push({label:(r.kind=='binary'?'Binary ':'Float ')+r.d+' ('+fb(r.bits)+')'+(r.done?'':' running'),data:r.steps.map((st,i)=>({x:tmode=='secs'?Math.max(r.secs_at[i]*r.threads,1):Math.max(st,50),y:r.val[i]})).filter(p=>p.y!=null&&p.y<3.2),borderColor:(r.kind=='binary'?BC:FC)+Math.round(a*255).toString(16).padStart(2,'0'),backgroundColor:'transparent',borderDash:r.kind=='binary'?[]:[5,3],borderWidth:2,pointRadius:0,showLine:true,tension:.2})}
   ts.sort((a,b)=>a.label<b.label?-1:1);
-  const to={animation:false,responsive:true,maintainAspectRatio:false,interaction:{mode:'nearest',intersect:false},scales:{x:{type:'logarithmic',title:{display:true,text:tmode=='secs'?'Training time (core-seconds, log scale)':'Training steps (batch 32, log scale)'}},y:{title:{display:true,text:'Validation loss'}}},plugins:{legend:{position:'bottom',labels:{boxWidth:24,font:{size:11}}}}};
+  const to={animation:false,responsive:true,maintainAspectRatio:false,interaction:{mode:'nearest',intersect:false},scales:{x:{type:'logarithmic',title:{display:true,text:tmode=='secs'?'Training time (core-seconds, log scale)':'Training steps (log scale)'}},y:{title:{display:true,text:'Validation loss'}}},plugins:{legend:{position:'bottom',labels:{boxWidth:24,font:{size:11}}}}};
   if(chT){chT.data.datasets=ts;chT.options=to;chT.update()}else chT=new Chart(ct,{type:'scatter',data:{datasets:ts},options:to});
   const bb=done.filter(r=>r.kind=='binary').sort((a,b)=>last(a.val)-last(b.val))[0],run=ex.filter(r=>!r.done).length;
   scnote.textContent=(bb?`best finished binary run: ${last(bb.val).toFixed(3)} at width ${bb.d} (${fb(bb.bits)})`:'')+(run?` · ${run} runs in progress`:'');
   const rows=[...ex].sort((a,b)=>last(a.val)-last(b.val)),n=showall.checked?rows.length:25;
-  exps.innerHTML='<tr><th>Run</th><th>Kind</th><th>Width</th><th>Size</th><th>Validation</th><th>Training</th><th>Step</th><th>Seconds × threads</th><th>Settings (unlisted ones are defaults)</th></tr>'+rows.slice(0,n).map(r=>`<tr><td><code>${r.name}</code></td><td><span class="sw" style="background:${r.kind=='binary'?BC:FC}"></span>${r.kind}</td><td>${r.d}</td><td>${fb(r.bits)}</td><td><b>${last(r.val).toFixed(3)}</b></td><td>${last(r.train)==null?'':last(r.train).toFixed(3)}</td><td>${last(r.steps)}${r.done?'':' <span class="muted">running</span>'}</td><td>${Math.round(last(r.secs_at))} × ${r.threads}</td><td><code>${r.args}</code></td></tr>`).join('')+(rows.length>n?`<tr><td colspan="9" class="muted">${rows.length-n} more runs hidden</td></tr>`:'');
+  exps.innerHTML='<tr><th>Run</th><th>Kind</th><th>Width</th><th>Size</th><th>Validation</th><th>Training</th><th>Step</th><th>Seconds × threads</th><th>ms/step</th><th>µs/token through logits</th><th>Settings (unlisted ones are defaults)</th></tr>'+rows.slice(0,n).map(r=>`<tr><td><code>${r.name}</code></td><td><span class="sw" style="background:${r.kind=='binary'?BC:FC}"></span>${r.kind}</td><td>${r.d}</td><td>${fb(r.bits)}</td><td><b>${last(r.val).toFixed(3)}</b></td><td>${last(r.train)==null?'':last(r.train).toFixed(3)}</td><td>${last(r.steps)}${r.done?'':' <span class="muted">running</span>'}</td><td>${r.timing_note ? 'interrupted' : Math.round(last(r.secs_at))+' × '+r.threads}</td><td>${r.ms_step?.toFixed(1) ?? '—'}</td><td>${r.logits_us_tok?.toFixed(2) ?? '—'}</td><td><code>${r.args}</code></td></tr>`).join('')+(rows.length>n?`<tr><td colspan="11" class="muted">${rows.length-n} more runs hidden</td></tr>`:'');
 }
 function showSample(){const r=runs.find(r=>key(r)+'_'+r.seed==pick.value);sample.textContent=r?r.sample:'Samples appear as runs finish.'}
 rules.innerHTML='<tr><th>Rule</th><th>Formula</th></tr>'+RULES.map(r=>`<tr><td><span class="sw" style="background:${COL[r[0]]}"></span>${r[1]}</td><td><code>${r[2]}</code></td></tr>`).join('');
@@ -123,7 +125,16 @@ function pg(){const k=gsel.value,G=GATE[k],pm=k=='sum'||k=='clip',two=G.in.lengt
   for(const s of[-1,1])for(const a of[-1,1])for(const b of two?[-1,1]:[1]){const o=G.f(s,a,b);h+=`<tr><td>${f(s)}</td><td>${f(a)}</td>${two?`<td>${f(b)}</td>`:''}<td style="${(o>0)!=(s>0)||Math.abs(o)!=1?'font-weight:600;color:var(--accent)':''}">${f(o)}</td></tr>`}
   tt.innerHTML=h}
 gsel.innerHTML=RULES.map(r=>`<option value="${r[0]}">${r[1]}</option>`).join('');gsel.value='gate';gsel.onchange=pg;rnd.onclick=()=>{S=rb();A=rb();Bv=rb();pg()};rnd.onclick();
+async function loadBenchmarks() {
+  const {training, prefill} = await (await fetch('benchmarks.json')).json();
+  const kernels = [...new Set(training.map(r => r.kernel))];
+  kernelTimes.innerHTML = '<tr><th>Vote kernel</th><th>1 thread (ms)</th><th>8 threads (ms)</th></tr>' +
+    kernels.map(kernel => '<tr><td>'+kernel+'</td>'+[1,8].map(t => '<td>'+training.filter(r => r.kernel===kernel && r.threads===t).map(r => r.ms_step.toFixed(1)).join(', ')+'</td>').join('')+'</tr>').join('');
+  prefillTimes.innerHTML = '<tr><th>Model</th><th>Width</th><th>Layers</th><th>µs/token</th></tr>' +
+    prefill.map(r => '<tr><td>'+r.kind+'</td><td>'+r.width+'</td><td>'+r.layers+'</td><td>'+r.us_tok.map(t => t.toFixed(2)).join(', ')+'</td></tr>').join('');
+}
+loadBenchmarks().catch(console.error);
 async function load(){try{raw=await (await fetch('api/exp')).json();drawExp()}catch(e){console.error(e)}try{runs=await (await fetch('api/runs')).json();draw()}catch(e){}if(!runs.length||runs.some(r=>!r.done)||true)setTimeout(load,5000)}
-showall.onchange=drawExp;fbsel.innerHTML=[4,8,16,32].map(b=>`<button data-b="${b}" class="${b==fbits?'on':''}">${b}</button>`).join(' ');fbsel.querySelectorAll('button').forEach(b=>b.onclick=()=>{fbits=+b.dataset.b;fbsel.querySelectorAll('button').forEach(x=>x.className=x==b?'on':'');drawExp()});st_c.onclick=()=>{tmode='secs';st_c.className='on';st_s.className='';drawExp()};st_s.onclick=()=>{tmode='steps';st_s.className='on';st_c.className='';drawExp()};
+budget.onchange=showall.onchange=drawExp;fbsel.innerHTML=[4,8,16,32].map(b=>`<button data-b="${b}" class="${b==fbits?'on':''}">${b}</button>`).join(' ');fbsel.querySelectorAll('button').forEach(b=>b.onclick=()=>{fbits=+b.dataset.b;fbsel.querySelectorAll('button').forEach(x=>x.className=x==b?'on':'');drawExp()});st_c.onclick=()=>{tmode='secs';st_c.className='on';st_s.className='';drawExp()};st_s.onclick=()=>{tmode='steps';st_s.className='on';st_c.className='';drawExp()};
 load();
 </script></body></html>

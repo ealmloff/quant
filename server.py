@@ -16,14 +16,18 @@ def exps():
         d = r['d']; k = 1 if r['rule'] in ('xor', 'over') else 2
         mh = int(cfg.get('mh', 4))
         fam = all(cfg[x] == TUNED[x] for x in TUNED if x not in ('d', 'seed'))
-        out.append(dict(kind='binary', name=name, args=args, tuned=fam, d=d, seed=r['seed'], rule=r['rule'], bits=int(cfg.get('layers', 4)) * (3 + k + mh + mh * k) * d * d // int(cfg.get('fan', 1)) * (2 if 'tern' in cfg else 1) + 130 * d + int(cfg.get('hx', 0)) * (d * d * (int(cfg.get('layers', 4)) + 1 if cfg.get('dr') == '1' else 1) + 65 * d),
-                        steps=r['steps'], val=r['val'], train=r['train'], secs_at=r['secs_at'], done=r.get('done', False), threads=r.get('threads') or int(1), us_tok=r.get('us_tok'), sample=r.get('sample')))
+        block_bits = int(cfg.get('layers', 4)) * (3 + k + mh + mh * k) * d * d // int(cfg.get('fan', 1)) * (2 if 'tern' in cfg else 1)
+        hx = int(cfg.get('hx', 0))
+        read_width = d * (int(cfg.get('layers', 4)) + 1 if cfg.get('dr') == '1' else 1)
+        estimated_bits = block_bits + 65 * d + 65 * (hx or 1) * d + hx * d * read_width
+        out.append(dict(kind='binary', name=name, args=args, tuned=fam, d=d, seed=r['seed'], rule=r['rule'], bits=r.get('weight_bits', estimated_bits),
+                        steps=r['steps'], val=r['val'], train=r['train'], secs_at=r['secs_at'], done=r.get('done', False), threads=r.get('threads') or int(cfg.get('threads', 8)), batch=r.get('batch', int(cfg['bsz'])), logits_us_tok=r.get('logits_us_tok'), ms_step=r.get('ms_step'), sample=r.get('sample')))
     for f in sorted(glob.glob(os.path.join(ROOT, 'diag', 'float*', 'float_sum_*.json'))):
         try: r = json.load(open(f))
         except Exception: continue
         d = r['d']; m = re.search(r'floatL(\d+)_', f); nl = int(m.group(1)) if m else 4; mb = re.search(r'_b(\d+)/', f); bs = '_b' + mb.group(1) if mb else ''
         out.append(dict(kind='float', name='float' + str(d) + ('' if nl == 4 else '_L%d' % nl) + bs, args='float32 weights and activations, AdamW', tuned=True, d=d, seed=r['seed'], rule='sum', bits=32 * (12 * nl * d * d + 130 * d),
-                        steps=r['steps'], val=r['val'], train=r['train'], secs_at=r['secs_at'], done=r.get('done', False), threads=1, us_tok=None, sample=r.get('sample')))
+                        steps=r['steps'], val=r['val'], train=r['train'], secs_at=r['secs_at'], done=r.get('done', False), threads=1, batch=int(mb.group(1)) if mb else 32, timing_note=r.get('timing_note'), sample=r.get('sample')))
     return out
 class H(SimpleHTTPRequestHandler):
     def __init__(s, *a, **k): super().__init__(*a, directory=os.path.join(ROOT, 'web'), **k)

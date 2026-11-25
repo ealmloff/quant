@@ -1,0 +1,160 @@
+{
+  "training": [
+    {
+      "threads": 8,
+      "repeat": 0,
+      "ms_step": 228.92,
+      "val": 2.52287,
+      "kernel": "Reference commit 9cf5e76"
+    },
+    {
+      "threads": 8,
+      "repeat": 0,
+      "ms_step": 133.83,
+      "val": 2.52287,
+      "kernel": "Packed lookup"
+    },
+    {
+      "threads": 8,
+      "repeat": 0,
+      "ms_step": 137.18,
+      "val": 2.52287,
+      "kernel": "AVX2 votes"
+    },
+    {
+      "threads": 8,
+      "repeat": 0,
+      "ms_step": 169.21,
+      "val": 2.52287,
+      "kernel": "Bit planes"
+    },
+    {
+      "threads": 1,
+      "repeat": 0,
+      "ms_step": 811.87,
+      "val": 2.52287,
+      "kernel": "Reference commit 9cf5e76"
+    },
+    {
+      "threads": 1,
+      "repeat": 0,
+      "ms_step": 621.23,
+      "val": 2.52287,
+      "kernel": "Packed lookup"
+    },
+    {
+      "threads": 1,
+      "repeat": 0,
+      "ms_step": 814.35,
+      "val": 2.52287,
+      "kernel": "AVX2 votes"
+    },
+    {
+      "threads": 1,
+      "repeat": 0,
+      "ms_step": 1073.76,
+      "val": 2.52287,
+      "kernel": "Bit planes"
+    },
+    {
+      "threads": 8,
+      "repeat": 1,
+      "ms_step": 189.25,
+      "val": 2.52287,
+      "kernel": "Bit planes"
+    },
+    {
+      "threads": 8,
+      "repeat": 1,
+      "ms_step": 143.15,
+      "val": 2.52287,
+      "kernel": "AVX2 votes"
+    },
+    {
+      "threads": 8,
+      "repeat": 1,
+      "ms_step": 114.18,
+      "val": 2.52287,
+      "kernel": "Packed lookup"
+    },
+    {
+      "threads": 8,
+      "repeat": 1,
+      "ms_step": 137.86,
+      "val": 2.52287,
+      "kernel": "Reference commit 9cf5e76"
+    },
+    {
+      "threads": 1,
+      "repeat": 1,
+      "ms_step": 657.32,
+      "val": 2.52287,
+      "kernel": "Packed lookup"
+    },
+    {
+      "threads": 1,
+      "repeat": 1,
+      "ms_step": 944.84,
+      "val": 2.52287,
+      "kernel": "Reference commit 9cf5e76"
+    }
+  ],
+  "prefill": [
+    {
+      "kind": "Binary",
+      "width": 256,
+      "layers": 1,
+      "heads": 8,
+      "batch": 1,
+      "threads": 1,
+      "context": 32,
+      "reps": 1200,
+      "us_tok": [
+        6.603,
+        6.627
+      ]
+    },
+    {
+      "kind": "Float32",
+      "width": 256,
+      "layers": 1,
+      "heads": 8,
+      "batch": 1,
+      "threads": 1,
+      "context": 32,
+      "reps": 1200,
+      "us_tok": [
+        50.09,
+        30.41
+      ]
+    },
+    {
+      "kind": "Binary",
+      "width": 1024,
+      "layers": 1,
+      "heads": 16,
+      "batch": 1,
+      "threads": 1,
+      "context": 32,
+      "reps": 1200,
+      "us_tok": [
+        53.71,
+        55.253
+      ]
+    },
+    {
+      "kind": "Float32",
+      "width": 256,
+      "layers": 4,
+      "heads": 4,
+      "batch": 1,
+      "threads": 1,
+      "context": 32,
+      "reps": 1200,
+      "us_tok": [
+        113.89,
+        164.91
+      ]
+    }
+  ]
+}
