@@ -1,0 +1,194 @@
+[
+  [
+    {
+      "id": "single-0",
+      "prompt": "Ana bought a pear for lunch. At noon she ate the",
+      "target": " pear",
+      "continuation": " animals in the forest. They all worked together to find the",
+      "matches": false
+    },
+    {
+      "id": "single-0",
+      "prompt": "Ana bought a plum for lunch. At noon she ate the",
+      "target": " plum",
+      "continuation": " animals in the forest. They all worked together to find the",
+      "matches": false
+    }
+  ],
+  [
+    {
+      "id": "single-1",
+      "prompt": "The sign said stop. Jo read the sign aloud and said",
+      "target": " stop",
+      "continuation": ", \"Thank you for because he could not reach the people",
+      "matches": false
+    },
+    {
+      "id": "single-1",
+      "prompt": "The sign said go. Jo read the sign aloud and said",
+      "target": " go",
+      "continuation": ", \"Thank you for because he could not reach the show",
+      "matches": false
+    }
+  ],
+  [
+    {
+      "id": "single-2",
+      "prompt": "Nina wore a pink hat. Her friend asked if it was",
+      "target": " pink",
+      "continuation": " still sad.\nNia , Joan '",
+      "matches": false
+    },
+    {
+      "id": "single-2",
+      "prompt": "Nina wore a brown hat. Her friend asked if it was",
+      "target": " brown",
+      "continuation": " still sad.\nNia , Joan '",
+      "matches": false
+    }
+  ],
+  [
+    {
+      "id": "single-3",
+      "prompt": "Max filled his cup with tea. He took a sip of the",
+      "target": " tea",
+      "continuation": " United States , in 2011 , Baker 's",
+      "matches": false
+    },
+    {
+      "id": "single-3",
+      "prompt": "Max filled his cup with coffee. He took a sip of the",
+      "target": " coffee",
+      "continuation": " United States , in 2013 , to be able to reach",
+      "matches": false
+    }
+  ],
+  [
+    {
+      "id": "single-4",
+      "prompt": "A frog lived in the pond. In the water Sam saw the",
+      "target": " frog",
+      "continuation": " player 's letters and was flying in the sky.",
+      "matches": false
+    },
+    {
+      "id": "single-4",
+      "prompt": "A fish lived in the pond. In the water Sam saw the",
+      "target": " fish",
+      "continuation": " player 's letter to explore. She got home, he",
+      "matches": false
+    }
+  ],
+  [
+    {
+      "id": "single-5",
+      "prompt": "Beth painted the shed green. The new color was",
+      "target": " green",
+      "continuation": " scared and explorer. The moral of the story is",
+      "matches": false
+    },
+    {
+      "id": "single-5",
+      "prompt": "Beth painted the shed white. The new color was",
+      "target": " white",
+      "continuation": " scared and explorer. The moral of the story is",
+      "matches": false
+    }
+  ],
+  [
+    {
+      "id": "single-6",
+      "prompt": "Joe brought a harp to music class. He began to play the",
+      "target": " harp",
+      "continuation": " class You 's team otherwise run away. The old",
+      "matches": false
+    },
+    {
+      "id": "single-6",
+      "prompt": "Joe brought a horn to music class. He began to play the",
+      "target": " horn",
+      "continuation": " class Youch hadins , \" We Bily",
+      "matches": false
+    }
+  ],
+  [
+    {
+      "id": "single-7",
+      "prompt": "The ticket said Paris. The passenger read her destination as",
+      "target": " Paris",
+      "continuation": " Pakistani F ( 2003 , and graduated",
+      "matches": false
+    },
+    {
+      "id": "single-7",
+      "prompt": "The ticket said London. The passenger read her destination as",
+      "target": " London",
+      "continuation": " . The overall pivier , the The monster was",
+      "matches": false
+    }
+  ],
+  [
+    {
+      "id": "single-8",
+      "prompt": "Aunt May planted peas in the garden. This summer she picked the",
+      "target": " peas",
+      "continuation": " door. Where pitch and tall pitchingg",
+      "matches": false
+    },
+    {
+      "id": "single-8",
+      "prompt": "Aunt May planted beans in the garden. This summer she picked the",
+      "target": " beans",
+      "continuation": " door. Where pitch and tall pitchingg",
+      "matches": false
+    }
+  ],
+  [
+    {
+      "id": "single-9",
+      "prompt": "The pirate buried gold in the sand. Under the sand lay the",
+      "target": " gold",
+      "continuation": " other side of the town centreelope. They had",
+      "matches": false
+    },
+    {
+      "id": "single-9",
+      "prompt": "The pirate buried silver in the sand. Under the sand lay the",
+      "target": " silver",
+      "continuation": " other side of the town loved to cook and Mr.",
+      "matches": false
+    }
+  ],
+  [
+    {
+      "id": "single-10",
+      "prompt": "The shop sold bread today. On the shelf there was fresh",
+      "target": " bread",
+      "continuation": " watched the best began to fix the box and share",
+      "matches": false
+    },
+    {
+      "id": "single-10",
+      "prompt": "The shop sold cheese today. On the shelf there was fresh",
+      "target": " cheese",
+      "continuation": " watched the best began to fix the box and share",
+      "matches": false
+    }
+  ],
+  [
+    {
+      "id": "single-11",
+      "prompt": "The dog hid a bone under the rug. Under the rug was the",
+      "target": " bone",
+      "continuation": " most famous hours of Rex, but Tim was very",
+      "matches": false
+    },
+    {
+      "id": "single-11",
+      "prompt": "The dog hid a stick under the rug. Under the rug was the",
+      "target": " stick",
+      "continuation": " most famous hours of Rex, but Tim was very",
+      "matches": false
+    }
+  ]
+]

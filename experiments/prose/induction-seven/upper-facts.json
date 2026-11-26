@@ -1,0 +1,1082 @@
+[
+  {
+    "id": "single-0",
+    "prompts": [
+      "Ana bought a pear for lunch. At noon she ate the",
+      "Ana bought a plum for lunch. At noon she ate the"
+    ],
+    "answers": [
+      "pear",
+      "plum"
+    ],
+    "nll": [
+      7.302606151743,
+      10.219421624137,
+      8.391654314815,
+      6.00516892831
+    ],
+    "both": true
+  },
+  {
+    "id": "single-1",
+    "prompts": [
+      "The sign said stop. Jo read the sign aloud and said",
+      "The sign said go. Jo read the sign aloud and said"
+    ],
+    "answers": [
+      "stop",
+      "go"
+    ],
+    "nll": [
+      6.528444228295,
+      9.712685394904,
+      10.700531833343,
+      4.368018116778
+    ],
+    "both": true
+  },
+  {
+    "id": "single-2",
+    "prompts": [
+      "Nina wore a pink hat. Her friend asked if it was",
+      "Nina wore a brown hat. Her friend asked if it was"
+    ],
+    "answers": [
+      "pink",
+      "brown"
+    ],
+    "nll": [
+      5.825793140552,
+      9.894506818392,
+      7.576076211441,
+      7.739724553713
+    ],
+    "both": false
+  },
+  {
+    "id": "single-3",
+    "prompts": [
+      "Max filled his cup with tea. He took a sip of the",
+      "Max filled his cup with coffee. He took a sip of the"
+    ],
+    "answers": [
+      "tea",
+      "coffee"
+    ],
+    "nll": [
+      6.846420317512,
+      9.525265494502,
+      8.952477487358,
+      9.483803290914
+    ],
+    "both": false
+  },
+  {
+    "id": "single-4",
+    "prompts": [
+      "A frog lived in the pond. In the water Sam saw the",
+      "A fish lived in the pond. In the water Sam saw the"
+    ],
+    "answers": [
+      "frog",
+      "fish"
+    ],
+    "nll": [
+      6.565907163521,
+      6.183666661562,
+      6.587212828508,
+      3.83633725519
+    ],
+    "both": false
+  },
+  {
+    "id": "single-5",
+    "prompts": [
+      "Beth painted the shed green. The new color was",
+      "Beth painted the shed white. The new color was"
+    ],
+    "answers": [
+      "green",
+      "white"
+    ],
+    "nll": [
+      4.867743831601,
+      8.169370552942,
+      6.740166594849,
+      6.195874482155
+    ],
+    "both": true
+  },
+  {
+    "id": "single-6",
+    "prompts": [
+      "Joe brought a harp to music class. He began to play the",
+      "Joe brought a horn to music class. He began to play the"
+    ],
+    "answers": [
+      "harp",
+      "horn"
+    ],
+    "nll": [
+      7.964085195841,
+      7.897258581466,
+      13.702879395332,
+      5.727747057457
+    ],
+    "both": false
+  },
+  {
+    "id": "single-7",
+    "prompts": [
+      "The ticket said Paris. The passenger read her destination as",
+      "The ticket said London. The passenger read her destination as"
+    ],
+    "answers": [
+      "Paris",
+      "London"
+    ],
+    "nll": [
+      7.430650502481,
+      8.421201306849,
+      9.514121645188,
+      8.428730711467
+    ],
+    "both": true
+  },
+  {
+    "id": "single-8",
+    "prompts": [
+      "Aunt May planted peas in the garden. This summer she picked the",
+      "Aunt May planted beans in the garden. This summer she picked the"
+    ],
+    "answers": [
+      "peas",
+      "beans"
+    ],
+    "nll": [
+      10.79560593251,
+      10.527270453827,
+      10.796047478099,
+      6.500159137173
+    ],
+    "both": false
+  },
+  {
+    "id": "single-9",
+    "prompts": [
+      "The pirate buried gold in the sand. Under the sand lay the",
+      "The pirate buried silver in the sand. Under the sand lay the"
+    ],
+    "answers": [
+      "gold",
+      "silver"
+    ],
+    "nll": [
+      6.694495806029,
+      9.91425836783,
+      8.747618299315,
+      7.797757995004
+    ],
+    "both": true
+  },
+  {
+    "id": "single-10",
+    "prompts": [
+      "The shop sold bread today. On the shelf there was fresh",
+      "The shop sold cheese today. On the shelf there was fresh"
+    ],
+    "answers": [
+      "bread",
+      "cheese"
+    ],
+    "nll": [
+      7.429020425397,
+      14.246292316839,
+      9.443174405351,
+      9.023293896375
+    ],
+    "both": true
+  },
+  {
+    "id": "single-11",
+    "prompts": [
+      "The dog hid a bone under the rug. Under the rug was the",
+      "The dog hid a stick under the rug. Under the rug was the"
+    ],
+    "answers": [
+      "bone",
+      "stick"
+    ],
+    "nll": [
+      6.363428627781,
+      10.17826465988,
+      10.599585219905,
+      8.084696658295
+    ],
+    "both": true
+  },
+  {
+    "id": "binding-0-0-0",
+    "prompts": [
+      "Mia ate bread. Ben ate rice. Mia had eaten",
+      "Mia ate rice. Ben ate bread. Mia had eaten"
+    ],
+    "answers": [
+      "bread",
+      "rice"
+    ],
+    "nll": [
+      6.625192864979,
+      8.784203708671,
+      6.625268195418,
+      8.785774509275
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-0-0-1",
+    "prompts": [
+      "Mia ate bread. Ben ate rice. Ben had eaten",
+      "Mia ate rice. Ben ate bread. Ben had eaten"
+    ],
+    "answers": [
+      "rice",
+      "bread"
+    ],
+    "nll": [
+      8.822548095024,
+      6.586832856378,
+      8.802947403755,
+      6.563832666452
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-0-1-0",
+    "prompts": [
+      "Ben ate rice. Mia ate bread. Mia had eaten",
+      "Ben ate bread. Mia ate rice. Mia had eaten"
+    ],
+    "answers": [
+      "bread",
+      "rice"
+    ],
+    "nll": [
+      6.610281557831,
+      8.785774509275,
+      6.610281557831,
+      8.78427903911
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-0-1-1",
+    "prompts": [
+      "Ben ate rice. Mia ate bread. Ben had eaten",
+      "Ben ate bread. Mia ate rice. Ben had eaten"
+    ],
+    "answers": [
+      "rice",
+      "bread"
+    ],
+    "nll": [
+      8.802947403755,
+      6.586503858353,
+      8.803766428707,
+      6.587322883305
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-1-0-0",
+    "prompts": [
+      "Mia drank tea. Ben drank milk. Mia had drunk",
+      "Mia drank milk. Ben drank tea. Mia had drunk"
+    ],
+    "answers": [
+      "tea",
+      "milk"
+    ],
+    "nll": [
+      11.39089904992,
+      9.138221887626,
+      9.266043125857,
+      9.136379949868
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-1-0-1",
+    "prompts": [
+      "Mia drank tea. Ben drank milk. Ben had drunk",
+      "Mia drank milk. Ben drank tea. Ben had drunk"
+    ],
+    "answers": [
+      "milk",
+      "tea"
+    ],
+    "nll": [
+      9.110147220532,
+      10.732735030934,
+      9.13685510947,
+      8.639740086235
+    ],
+    "both": true
+  },
+  {
+    "id": "binding-1-1-0",
+    "prompts": [
+      "Ben drank milk. Mia drank tea. Mia had drunk",
+      "Ben drank tea. Mia drank milk. Mia had drunk"
+    ],
+    "answers": [
+      "tea",
+      "milk"
+    ],
+    "nll": [
+      9.248286007323,
+      9.120640349292,
+      11.370816425353,
+      9.120640349292
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-1-1-1",
+    "prompts": [
+      "Ben drank milk. Mia drank tea. Ben had drunk",
+      "Ben drank tea. Mia drank milk. Ben had drunk"
+    ],
+    "answers": [
+      "milk",
+      "tea"
+    ],
+    "nll": [
+      9.134208060765,
+      8.634142868242,
+      9.12182274687,
+      10.740979820656
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-2-0-0",
+    "prompts": [
+      "Mia wore boots. Ben wore sandals. Mia was wearing",
+      "Mia wore sandals. Ben wore boots. Mia was wearing"
+    ],
+    "answers": [
+      "boots",
+      "sandals"
+    ],
+    "nll": [
+      10.563046550822,
+      14.128859204666,
+      10.561476073114,
+      14.127288726957
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-2-0-1",
+    "prompts": [
+      "Mia wore boots. Ben wore sandals. Ben was wearing",
+      "Mia wore sandals. Ben wore boots. Ben was wearing"
+    ],
+    "answers": [
+      "sandals",
+      "boots"
+    ],
+    "nll": [
+      13.803809527115,
+      10.335754140267,
+      13.813254196506,
+      10.348428631363
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-2-1-0",
+    "prompts": [
+      "Ben wore sandals. Mia wore boots. Mia was wearing",
+      "Ben wore boots. Mia wore sandals. Mia was wearing"
+    ],
+    "answers": [
+      "boots",
+      "sandals"
+    ],
+    "nll": [
+      10.56447731336,
+      14.128810785848,
+      10.561476073114,
+      14.1261186895
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-2-1-1",
+    "prompts": [
+      "Ben wore sandals. Mia wore boots. Ben was wearing",
+      "Ben wore boots. Mia wore sandals. Ben was wearing"
+    ],
+    "answers": [
+      "sandals",
+      "boots"
+    ],
+    "nll": [
+      13.808309169584,
+      10.34167540286,
+      13.806517708066,
+      10.345619438283
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-3-0-0",
+    "prompts": [
+      "Mia bought butter. Ben bought honey. Mia paid for",
+      "Mia bought honey. Ben bought butter. Mia paid for"
+    ],
+    "answers": [
+      "butter",
+      "honey"
+    ],
+    "nll": [
+      8.900331318767,
+      7.465371894325,
+      9.958602080173,
+      7.463492527044
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-3-0-1",
+    "prompts": [
+      "Mia bought butter. Ben bought honey. Ben paid for",
+      "Mia bought honey. Ben bought butter. Ben paid for"
+    ],
+    "answers": [
+      "honey",
+      "butter"
+    ],
+    "nll": [
+      6.654755924902,
+      8.140377320596,
+      6.65880557463,
+      8.143151718448
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-3-1-0",
+    "prompts": [
+      "Ben bought honey. Mia bought butter. Mia paid for",
+      "Ben bought butter. Mia bought honey. Mia paid for"
+    ],
+    "answers": [
+      "butter",
+      "honey"
+    ],
+    "nll": [
+      9.958602080173,
+      7.462982483952,
+      8.895029781181,
+      7.460070356739
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-3-1-1",
+    "prompts": [
+      "Ben bought honey. Mia bought butter. Ben paid for",
+      "Ben bought butter. Mia bought honey. Ben paid for"
+    ],
+    "answers": [
+      "honey",
+      "butter"
+    ],
+    "nll": [
+      6.656154740602,
+      9.1929618816,
+      6.655700638104,
+      9.200796956544
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-4-0-0",
+    "prompts": [
+      "Mia picked apples. Ben picked pears. Mia had picked",
+      "Mia picked pears. Ben picked apples. Mia had picked"
+    ],
+    "answers": [
+      "apples",
+      "pears"
+    ],
+    "nll": [
+      8.875486181703,
+      9.550293455033,
+      6.784492251203,
+      11.74617157901
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-4-0-1",
+    "prompts": [
+      "Mia picked apples. Ben picked pears. Ben had picked",
+      "Mia picked pears. Ben picked apples. Ben had picked"
+    ],
+    "answers": [
+      "pears",
+      "apples"
+    ],
+    "nll": [
+      9.528006577186,
+      8.619216491296,
+      11.678956650853,
+      6.528034248514
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-4-1-0",
+    "prompts": [
+      "Ben picked pears. Mia picked apples. Mia had picked",
+      "Ben picked apples. Mia picked pears. Mia had picked"
+    ],
+    "answers": [
+      "apples",
+      "pears"
+    ],
+    "nll": [
+      6.783290390634,
+      11.695185832909,
+      8.874710273237,
+      9.543068233353
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-4-1-1",
+    "prompts": [
+      "Ben picked pears. Mia picked apples. Ben had picked",
+      "Ben picked apples. Mia picked pears. Ben had picked"
+    ],
+    "answers": [
+      "pears",
+      "apples"
+    ],
+    "nll": [
+      11.677252958939,
+      6.523948320557,
+      9.533463680454,
+      8.62016101993
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-5-0-0",
+    "prompts": [
+      "Mia ordered soup. Ben ordered salad. Mia was served",
+      "Mia ordered salad. Ben ordered soup. Mia was served"
+    ],
+    "answers": [
+      "soup",
+      "salad"
+    ],
+    "nll": [
+      10.157455530279,
+      9.150663191244,
+      10.152873101205,
+      9.153292095613
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-5-0-1",
+    "prompts": [
+      "Mia ordered soup. Ben ordered salad. Ben was served",
+      "Mia ordered salad. Ben ordered soup. Ben was served"
+    ],
+    "answers": [
+      "salad",
+      "soup"
+    ],
+    "nll": [
+      9.202201864686,
+      10.068330843802,
+      9.200946589969,
+      10.067075569085
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-5-1-0",
+    "prompts": [
+      "Ben ordered salad. Mia ordered soup. Mia was served",
+      "Ben ordered soup. Mia ordered salad. Mia was served"
+    ],
+    "answers": [
+      "soup",
+      "salad"
+    ],
+    "nll": [
+      10.158022010519,
+      9.153183125382,
+      10.179178443154,
+      9.175554530093
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-5-1-1",
+    "prompts": [
+      "Ben ordered salad. Mia ordered soup. Ben was served",
+      "Ben ordered soup. Mia ordered salad. Ben was served"
+    ],
+    "answers": [
+      "salad",
+      "soup"
+    ],
+    "nll": [
+      9.202475853613,
+      10.067628756383,
+      9.199951046426,
+      10.064107480259
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-6-0-0",
+    "prompts": [
+      "Mia packed socks. Ben packed shoes. Mia had packed",
+      "Mia packed shoes. Ben packed socks. Mia had packed"
+    ],
+    "answers": [
+      "socks",
+      "shoes"
+    ],
+    "nll": [
+      11.694176443063,
+      7.656205303219,
+      9.703766217954,
+      9.909982419155
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-6-0-1",
+    "prompts": [
+      "Mia packed socks. Ben packed shoes. Ben had packed",
+      "Mia packed shoes. Ben packed socks. Ben had packed"
+    ],
+    "answers": [
+      "shoes",
+      "socks"
+    ],
+    "nll": [
+      8.705877775465,
+      11.024114335584,
+      9.910469385441,
+      9.046517788339
+    ],
+    "both": true
+  },
+  {
+    "id": "binding-6-1-0",
+    "prompts": [
+      "Ben packed shoes. Mia packed socks. Mia had packed",
+      "Ben packed socks. Mia packed shoes. Mia had packed"
+    ],
+    "answers": [
+      "socks",
+      "shoes"
+    ],
+    "nll": [
+      9.703838764812,
+      9.909847453319,
+      11.690325785474,
+      7.655071559716
+    ],
+    "both": true
+  },
+  {
+    "id": "binding-6-1-1",
+    "prompts": [
+      "Ben packed shoes. Mia packed socks. Ben had packed",
+      "Ben packed socks. Mia packed shoes. Ben had packed"
+    ],
+    "answers": [
+      "shoes",
+      "socks"
+    ],
+    "nll": [
+      9.847690434566,
+      8.983946479344,
+      7.655761384712,
+      11.034450474729
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-7-0-0",
+    "prompts": [
+      "Mia studied math. Ben studied art. Mia was studying",
+      "Mia studied art. Ben studied math. Mia was studying"
+    ],
+    "answers": [
+      "math",
+      "art"
+    ],
+    "nll": [
+      8.51914062093,
+      8.805003421965,
+      8.517485588258,
+      8.805801283266
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-7-0-1",
+    "prompts": [
+      "Mia studied math. Ben studied art. Ben was studying",
+      "Mia studied art. Ben studied math. Ben was studying"
+    ],
+    "answers": [
+      "art",
+      "math"
+    ],
+    "nll": [
+      8.582140053945,
+      8.563506209298,
+      8.582382343021,
+      8.563945901112
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-7-1-0",
+    "prompts": [
+      "Ben studied art. Mia studied math. Mia was studying",
+      "Ben studied math. Mia studied art. Mia was studying"
+    ],
+    "answers": [
+      "math",
+      "art"
+    ],
+    "nll": [
+      8.51260886541,
+      8.798151114982,
+      8.518047686264,
+      8.804697166905
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-7-1-1",
+    "prompts": [
+      "Ben studied art. Mia studied math. Ben was studying",
+      "Ben studied math. Mia studied art. Ben was studying"
+    ],
+    "answers": [
+      "art",
+      "math"
+    ],
+    "nll": [
+      8.577634009634,
+      8.560736429543,
+      8.586652007223,
+      8.567776018887
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-8-0-0",
+    "prompts": [
+      "Mia planted corn. Ben planted beans. Mia was growing",
+      "Mia planted beans. Ben planted corn. Mia was growing"
+    ],
+    "answers": [
+      "corn",
+      "beans"
+    ],
+    "nll": [
+      7.568930081393,
+      10.590565440459,
+      7.584342956459,
+      10.606642806534
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-8-0-1",
+    "prompts": [
+      "Mia planted corn. Ben planted beans. Ben was growing",
+      "Mia planted beans. Ben planted corn. Ben was growing"
+    ],
+    "answers": [
+      "beans",
+      "corn"
+    ],
+    "nll": [
+      10.435653148115,
+      7.310103203855,
+      10.422329832882,
+      7.324967156973
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-8-1-0",
+    "prompts": [
+      "Ben planted beans. Mia planted corn. Mia was growing",
+      "Ben planted corn. Mia planted beans. Mia was growing"
+    ],
+    "answers": [
+      "corn",
+      "beans"
+    ],
+    "nll": [
+      7.575691960711,
+      10.580467591537,
+      7.576744536389,
+      10.585779950463
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-8-1-1",
+    "prompts": [
+      "Ben planted beans. Mia planted corn. Ben was growing",
+      "Ben planted corn. Mia planted beans. Ben was growing"
+    ],
+    "answers": [
+      "beans",
+      "corn"
+    ],
+    "nll": [
+      10.429064556332,
+      7.315950395501,
+      10.41361292317,
+      7.320623726438
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-9-0-0",
+    "prompts": [
+      "Mia collected coins. Ben collected stamps. Mia had collected",
+      "Mia collected stamps. Ben collected coins. Mia had collected"
+    ],
+    "answers": [
+      "coins",
+      "stamps"
+    ],
+    "nll": [
+      10.613768005913,
+      7.216916063261,
+      8.427536578247,
+      9.290385433073
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-9-0-1",
+    "prompts": [
+      "Mia collected coins. Ben collected stamps. Ben had collected",
+      "Mia collected stamps. Ben collected coins. Ben had collected"
+    ],
+    "answers": [
+      "stamps",
+      "coins"
+    ],
+    "nll": [
+      7.018201674362,
+      10.61664080828,
+      9.075164265458,
+      8.422092604142
+    ],
+    "both": true
+  },
+  {
+    "id": "binding-9-1-0",
+    "prompts": [
+      "Ben collected stamps. Mia collected coins. Mia had collected",
+      "Ben collected coins. Mia collected stamps. Mia had collected"
+    ],
+    "answers": [
+      "coins",
+      "stamps"
+    ],
+    "nll": [
+      8.43237512426,
+      9.285891947732,
+      10.599079803979,
+      7.214636092155
+    ],
+    "both": true
+  },
+  {
+    "id": "binding-9-1-1",
+    "prompts": [
+      "Ben collected stamps. Mia collected coins. Ben had collected",
+      "Ben collected coins. Mia collected stamps. Ben had collected"
+    ],
+    "answers": [
+      "stamps",
+      "coins"
+    ],
+    "nll": [
+      9.040961302426,
+      8.428925322735,
+      7.004758207826,
+      10.600393101955
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-10-0-0",
+    "prompts": [
+      "Mia chose red. Ben chose blue. Mia had chosen",
+      "Mia chose blue. Ben chose red. Mia had chosen"
+    ],
+    "answers": [
+      "red",
+      "blue"
+    ],
+    "nll": [
+      8.781659520777,
+      5.778599873718,
+      8.786700701011,
+      5.784766736437
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-10-0-1",
+    "prompts": [
+      "Mia chose red. Ben chose blue. Ben had chosen",
+      "Mia chose blue. Ben chose red. Ben had chosen"
+    ],
+    "answers": [
+      "blue",
+      "red"
+    ],
+    "nll": [
+      5.772783327605,
+      8.68525004523,
+      5.766899459395,
+      8.661546610363
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-10-1-0",
+    "prompts": [
+      "Ben chose blue. Mia chose red. Mia had chosen",
+      "Ben chose red. Mia chose blue. Mia had chosen"
+    ],
+    "answers": [
+      "red",
+      "blue"
+    ],
+    "nll": [
+      8.779317133514,
+      5.780137131213,
+      8.784853549623,
+      5.785001649164
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-10-1-1",
+    "prompts": [
+      "Ben chose blue. Mia chose red. Ben had chosen",
+      "Ben chose red. Mia chose blue. Ben had chosen"
+    ],
+    "answers": [
+      "blue",
+      "red"
+    ],
+    "nll": [
+      5.76791162382,
+      8.678272577361,
+      5.766816826892,
+      8.677431540262
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-11-0-0",
+    "prompts": [
+      "Mia spoke French. Ben spoke Spanish. Mia could speak",
+      "Mia spoke Spanish. Ben spoke French. Mia could speak"
+    ],
+    "answers": [
+      "French",
+      "Spanish"
+    ],
+    "nll": [
+      7.768566959419,
+      9.092147818458,
+      7.768566959419,
+      9.238578528055
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-11-0-1",
+    "prompts": [
+      "Mia spoke French. Ben spoke Spanish. Ben could speak",
+      "Mia spoke Spanish. Ben spoke French. Ben could speak"
+    ],
+    "answers": [
+      "Spanish",
+      "French"
+    ],
+    "nll": [
+      9.981204824479,
+      7.569772718669,
+      9.980438679536,
+      7.569126542882
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-11-1-0",
+    "prompts": [
+      "Ben spoke Spanish. Mia spoke French. Mia could speak",
+      "Ben spoke French. Mia spoke Spanish. Mia could speak"
+    ],
+    "answers": [
+      "French",
+      "Spanish"
+    ],
+    "nll": [
+      7.766750785896,
+      10.176786013352,
+      7.763667817252,
+      10.176786013352
+    ],
+    "both": false
+  },
+  {
+    "id": "binding-11-1-1",
+    "prompts": [
+      "Ben spoke Spanish. Mia spoke French. Ben could speak",
+      "Ben spoke French. Mia spoke Spanish. Ben could speak"
+    ],
+    "answers": [
+      "Spanish",
+      "French"
+    ],
+    "nll": [
+      9.98001088057,
+      7.570713925038,
+      9.981201415726,
+      7.566176260334
+    ],
+    "both": false
+  }
+]

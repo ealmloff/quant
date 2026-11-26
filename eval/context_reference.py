@@ -17,15 +17,22 @@ def unpack(checkpoint, vocab, alphabet, changed=None):
     seed = None
     tile_mask = None
     tile_index = 0
-    if data.startswith((b"BSZ1", b"BMX1")):
-        seed = int.from_bytes(data[4:12], "little")
-        if data.startswith(b"BMX1"):
-            offset = 16 + int.from_bytes(data[12:16], "little")
-            tile_mask = np.unpackbits(
-                np.frombuffer(data[16:offset], np.uint8), bitorder="little"
-            )
+    layer_seeds = None
+    if data.startswith((b"BSZ1", b"BMX1", b"BLX1")):
+        offset = 12
+        if data.startswith(b"BLX1"):
+            count = int.from_bytes(data[4:8], "little")
+            layer_seeds = np.frombuffer(data, "<u8", count, 8)
+            offset = 8 + count * 8
+            seed = 0
         else:
-            offset = 12
+            seed = int.from_bytes(data[4:12], "little")
+        if data.startswith((b"BMX1", b"BLX1")):
+            start = offset + 4
+            offset = start + int.from_bytes(data[offset:start], "little")
+            tile_mask = np.unpackbits(
+                np.frombuffer(data[start:offset], np.uint8), bitorder="little"
+            )
         data = data[offset:]
     magic = data[:4]
     assert magic in (b"BOZ1", b"BCZ1")
@@ -88,7 +95,11 @@ def unpack(checkpoint, vocab, alphabet, changed=None):
         tail = bytearray(tail)
         offset = 8 + v * hw * 8 + 4 * v
         index = 0
-        for _ in range(l):
+        assert layer_seeds is None or len(layer_seeds) == l
+        for layer in range(l):
+            if layer_seeds is not None:
+                index = 0
+                seed = int(layer_seeds[layer])
             matrices = []
             for height in [3 * d, 2 * d, mh * d, 2 * d]:
                 assert tail[offset : offset + 8] == bytes(8)

@@ -38,7 +38,37 @@ impl Model {
         compact: bool,
         seed: u64,
         mixed: bool,
+        seed_layers: Option<&[usize]>,
     ) -> io::Result<()> {
+        let mut layer_seeds = None;
+        if let Some(map) = seed_layers {
+            if !compact
+                || !mixed
+                || self.context_vocab.is_none()
+                || map.len() != L
+                || map.iter().any(|&i| i >= L)
+            {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "seedlayers requires compact mixed storage and one valid source for each block",
+                ));
+            }
+            let mut state = seed;
+            let starts: Vec<u64> = self
+                .layers
+                .iter()
+                .map(|layer| {
+                    let start = state;
+                    let words: usize = [&layer.ao, &layer.m2, &layer.qkv, &layer.m1]
+                        .iter()
+                        .map(|matrix| matrix.b.w.len())
+                        .sum();
+                    state = state.wrapping_add(crate::SPLITMIX_STEP.wrapping_mul(words as u64));
+                    start
+                })
+                .collect();
+            layer_seeds = Some(map.iter().map(|&i| starts[i]).collect::<Vec<_>>());
+        }
         let mut data = self.header(vocabulary);
         let offset = data.len() + 8;
         for id in 0..self.tensor_count() {
@@ -59,7 +89,14 @@ impl Model {
             data = wrapper;
         } else if compact {
             let mut masks = mixed.then(|| vec![0; self.body_tile_count().div_ceil(8)]);
-            self.xor_initial_body(&mut data, offset - 8, seed, masks.as_deref_mut(), true)?;
+            self.xor_initial_body(
+                &mut data,
+                offset - 8,
+                seed,
+                layer_seeds.as_deref(),
+                masks.as_deref_mut(),
+                true,
+            )?;
             let dict = self
                 .context_vocab
                 .as_ref()
@@ -74,8 +111,22 @@ impl Model {
                 Some(bytes) => bytes,
                 None => crate::context_codec::encode(data, offset, &dict.parents, self.w * 8)?,
             };
-            let mut wrapper = if mixed { b"BMX1" } else { b"BSZ1" }.to_vec();
-            wrapper.extend(seed.to_le_bytes());
+            let mut wrapper = if let Some(starts) = layer_seeds {
+                let mut wrapper = b"BLX1".to_vec();
+                wrapper.extend(
+                    u32::try_from(starts.len())
+                        .map_err(|_| io::ErrorKind::InvalidInput)?
+                        .to_le_bytes(),
+                );
+                for state in starts {
+                    wrapper.extend(state.to_le_bytes());
+                }
+                wrapper
+            } else {
+                let mut wrapper = if mixed { b"BMX1" } else { b"BSZ1" }.to_vec();
+                wrapper.extend(seed.to_le_bytes());
+                wrapper
+            };
             if let Some(bits) = masks {
                 let size = u32::try_from(bits.len()).map_err(|_| io::ErrorKind::InvalidInput)?;
                 wrapper.extend(size.to_le_bytes());
@@ -104,13 +155,17 @@ impl Model {
         data: &mut [u8],
         header: usize,
         seed: u64,
+        layer_seeds: Option<&[u64]>,
         mut masks: Option<&mut [u8]>,
         encode: bool,
     ) -> io::Result<()> {
         let mut rng = crate::Rng(seed);
         let mut tile = 0;
         let mut offset = header + 16 + 8 * (self.emb.w.len() + self.head.w.len()) + 4 * self.v;
-        for ly in &self.layers {
+        for (layer, ly) in self.layers.iter().enumerate() {
+            if let Some(states) = layer_seeds {
+                rng = crate::Rng(states[layer]);
+            }
             let mats = [&ly.qkv, &ly.ao, &ly.m1, &ly.m2];
             let mut starts = [0; 4];
             for (i, m) in mats.iter().enumerate() {
@@ -159,11 +214,24 @@ impl Model {
     }
     pub fn load_weights(&mut self, path: &Path, vocabulary: &[u8]) -> io::Result<()> {
         let data = fs::read(path)?;
-        let mixed = data.starts_with(b"BMX1");
+        let layer_seeded = data.starts_with(b"BLX1");
+        let mixed = data.starts_with(b"BMX1") || layer_seeded;
+        let mut layer_seeds = None;
         let mut masks = None;
         let (data, seed) = if mixed || data.starts_with(b"BSZ1") {
             let mut bytes = &data[4..];
-            let seed = u64::from_le_bytes(read_number(&mut bytes)?);
+            let seed = if layer_seeded {
+                if u32::from_le_bytes(read_number(&mut bytes)?) as usize != L {
+                    return Err(io::ErrorKind::InvalidData.into());
+                }
+                let states = (0..L)
+                    .map(|_| Ok(u64::from_le_bytes(read_number(&mut bytes)?)))
+                    .collect::<io::Result<Vec<_>>>()?;
+                layer_seeds = Some(states);
+                0
+            } else {
+                u64::from_le_bytes(read_number(&mut bytes)?)
+            };
             if mixed {
                 let size = u32::from_le_bytes(read_number(&mut bytes)?) as usize;
                 if size != self.body_tile_count().div_ceil(8) {
@@ -222,7 +290,14 @@ impl Model {
         };
         let mut data = data;
         if let Some(seed) = seed {
-            self.xor_initial_body(&mut data, header.len(), seed, masks.as_deref_mut(), false)?;
+            self.xor_initial_body(
+                &mut data,
+                header.len(),
+                seed,
+                layer_seeds.as_deref(),
+                masks.as_deref_mut(),
+                false,
+            )?;
         }
         let invalid = || {
             io::Error::new(

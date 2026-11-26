@@ -35,6 +35,7 @@ fit() {
     case "$arm" in
         stationary) extra=(freezebody=1) ;;
         quota) extra=(opt=quota opt_scope=blocks) ;;
+        upper) extra=(rotatecount=3) ;;
         tuned) ;;
         *) echo "Unknown training arm $arm" >&2; return 2 ;;
     esac
@@ -61,7 +62,7 @@ evaluate() {
     python "$p/names.py" "$out/$arm-names.json" "$bin" "${a[@]}" load="$weights"
     python "$p/names.py" --manifest "$p/benchmark/confirm.json" "$out/$arm-fresh-names.json" \
         "$bin" "${a[@]}" load="$weights"
-    if [[ $arm == stationary || $arm == tuned || $arm == quota ]]; then
+    if [[ $arm =~ ^(stationary|tuned|quota|upper|conditional|routedfrozen|recent)$ ]]; then
         for split in test confirm; do
             python "$p/sample_names.py" "$p/benchmark/$split.json" "$out/$arm-$split-sampled.json" \
                 "$bin" "${a[@]}" load="$weights"
@@ -69,14 +70,68 @@ evaluate() {
     fi
 }
 
+conditional() {
+    local source arm
+    for source in stationary upper; do
+        arm=conditional
+        if [[ $source == stationary ]]; then arm=routedfrozen; fi
+        "$bin" "${a[@]}" load="$out/$source.bmx" repack="$out/$source.ordinary"
+        python "$p/fit_copy_queries.py" "$out/$source.ordinary" "$work" "$work/train.raw" \
+            "$out/$arm.ordinary" --mlp --induction
+        "$bin" "${a[@]}" load="$out/$arm.ordinary" compact=1 mixedseed=1 repack="$out/$arm.bmx"
+    done
+}
+
+recent() {
+    "$bin" "${a[@]}" load="$out/routedfrozen.bmx" repack="$out/routedfrozen.ordinary"
+    python "$p/fit_recent_symbols.py" "$out/routedfrozen.ordinary" "$work" "$out/recent.ordinary"
+    "$bin" "${a[@]}" load="$out/recent.ordinary" compact=1 mixedseed=1 repack="$out/recent.bmx"
+}
+
+pack_layers() {
+    local arm
+    for arm in tuned upper conditional routedfrozen recent; do
+        "$bin" "${a[@]}" load="$out/$arm.bmx" repack="$out/$arm.blx" compact=1 mixedseed=1 \
+            seedlayers=0,3,2,1,4,5,6
+    done
+}
+
+ablate() {
+    local arm split weights
+    for arm in tuned stationary; do
+        "$bin" "${a[@]}" load="$out/$arm.bmx" repack="$out/$arm.ordinary"
+    done
+    python "$p/induction_ablation.py" "$out/stationary.ordinary" "$out/tuned.ordinary" \
+        "$out/tail.ordinary" "$out/off.ordinary"
+    for arm in tail off; do
+        weights="$out/$arm.ordinary"
+        for split in test confirm audit; do
+            python "$p/score.py" "$bin" "$p/benchmark/$split.json" \
+                "$out/$arm-$split.json" "${a[@]}" load="$weights"
+        done
+        python "$p/names.py" "$out/$arm-names.json" "$bin" "${a[@]}" load="$weights"
+        python "$p/names.py" --manifest "$p/benchmark/confirm.json" "$out/$arm-fresh-names.json" \
+            "$bin" "${a[@]}" load="$weights"
+        python "$p/facts.py" "$out/$arm-facts.json" "$bin" "${a[@]}" load="$weights"
+    done
+}
+
 case "$stage" in
     all) initialize
          predecessor
-         for arm in stationary tuned quota; do fit "$arm"; done
-         for arm in frozen body stationary tuned quota predecessor; do evaluate "$arm"; done ;;
+         for arm in stationary tuned quota upper; do fit "$arm"; done
+         conditional
+         recent
+         pack_layers
+         for arm in frozen body stationary tuned quota predecessor upper conditional routedfrozen recent; do evaluate "$arm"; done
+         ablate ;;
+    ablate) ablate ;;
+    recent) recent ;;
+    pack) pack_layers ;;
+    conditional) conditional ;;
     initialize) initialize ;;
     predecessor) predecessor ;;
-    fit) fit "${3:?stationary, tuned or quota}" ;;
+    fit) fit "${3:?stationary, tuned, quota or upper}" ;;
     evaluate) evaluate "${3:?arm name}" ;;
     *) echo "Unknown stage $stage" >&2; exit 2 ;;
 esac

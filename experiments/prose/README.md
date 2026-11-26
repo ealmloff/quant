@@ -121,10 +121,20 @@ For end-to-end training we open the gate thresholds in the last three blocks. Bo
 | Predecessor comparisons | 0.88135 | 1.36110 | 0.88165 | 1.39124 | 7/12 | 4/24 · 0/24 | 14/30 · 13/25 |
 | Matched frozen body | 0.88237 | 1.36287 | 0.88288 | 1.39267 | 8/12 | 5/24 · 0/24 | 14/30 · 12/25 |
 | End-to-end updates | 0.87591 | 1.35411 | 0.87714 | 1.38257 | 8/12 | 6/24 · 0/24 | 4/30 · 6/25 |
+| Train last three blocks | 0.88307 | 1.36445 | 0.88338 | 1.39387 | 7/12 | 5/24 · 0/24 | 13/30 · 12/25 |
+| Last three trained, fitted name queries | 0.87893 | 1.36032 | 0.87991 | 1.39023 | 7/12 | 5/24 · 0/24 | 12/30 · 12/25 |
+| Last three frozen, fitted name queries | 0.87838 | 1.35907 | 0.87937 | 1.38879 | 7/12 | 5/24 · 0/24 | 13/30 · 12/25 |
 | Exact flip budgets | 0.88767 | 1.36339 | 0.88950 | 1.39395 | 5/12 | 0/24 · 0/24 | 9/30 · 9/25 |
+| Recent-symbol heads | 0.87818 | 1.35801 | 0.87909 | 1.38813 | 8/12 | 5/24 · 0/24 | 13/30 · 12/25 |
 | GPT-2 small | 0.61779 | 0.80050 | 0.62312 | 0.82849 | 10/12 | 5/24 · 5/24 | 29/30 · 23/25 |
 
 The optimizer accepted 29 of 98 proposals. The first three blocks kept their projection signs. In the remaining blocks, 1,260 Q, 1,253 K, 1,238 V, 27,028 attention-output, 1,328 MLP-input and 1,870 MLP-output signs changed. On the test set the paired body gain was 0.00646 nats/byte on stories (95% passage-bootstrap interval 0.00543–0.00751) and 0.00876 on Wikipedia (0.00768–0.00983). On the audit set the gains were 0.00546 and 0.00935. Restoring all six projection families to their initial signs while retaining trained thresholds and attention offsets increased test loss to 0.88245 and 1.36309. On development passages, restoring V and attention output erased almost the entire gain. Restoring just Q/K or the MLP left development loss within 0.0005 of the intact model in each domain.
+
+Restoring the first four blocks in full and retaining only the tuned last three gives 0.88228 and 1.36290 on test, with 14/30 and 12/25 ranked names. In the frozen control, simply closing block four's name-retrieval writes gives 0.87607 and 1.35335 on test, with 2/30 and 5/25 names. It also scores 0.87726 and 1.38165 on confirmation. This ablation recovers nearly the entire likelihood improvement from training while discarding most name recall. The 96 ownership prompts all fit in 17–21 symbols, so both premises are still on the tape at the first answer symbol.
+
+Cycling all 98 training steps over the last three blocks accepted 47 proposals and changed 17,034 projection signs across all six projection types. The embedding, head and first four blocks stayed byte-identical to their initialization. The three-block frozen rerun reproduced the published frozen checkpoint byte for byte. This fit took 262.25 seconds on two trainer threads and peaked at 1,309,240 KiB RSS. It preserved 13/30 and 12/25 ranked names but increased likelihood loss on both test and confirmation domains. It generated both matching answers on 0/12 new single-fact pairs.
+
+Fitting the name queries and first-block MLP to the same training examples in both arms gave byte-identical first four blocks. The trained arm differed only in the last three blocks. It still lost to its control on both domains across development, test, confirmation and audit. Both generated the correct facts on 0/12 pairs and both matching names on 0/30 original and 1/25 fresh pairs.
 
 With the same batches and initialization, limiting each matrix to the scheduled number of flips reduced the changes in the name-retrieval attention output from 24,996 to 136 signs. This optimizer accepted 24 of 98 proposals. Test and confirmation losses exceeded the frozen body's on both domains and two-owner recall fell to 0/48.
 
@@ -134,7 +144,11 @@ A separate context test uses 128 previously unused stories and 128 previously un
 
 A separate fit changes how the induction head chooses among repeated keys. It learns six binary comparisons on the preceding symbol from ambiguous training windows. At least seven of the 64 query/key lanes encode each bit of the current symbol, so an exact key match always outranks any inexact one. The fitted head uses these extra comparisons to choose a successor, and the MLP refits its writes on the resulting examples. It improves test Wikipedia loss by 0.00091 nats/byte relative to fitted induction. The 0.00033 story gain has a paired 95% interval of −0.00022 to 0.00090. It still generates both correct facts on 0/12 pairs and gets 0/24 earlier-owner questions right. Both induction models start the blue-box continuation with “and Mia are friends.” Closing the revised head’s MLP writes recovers the six pre-induction development continuations exactly.
 
-The trained inference package contains 9,708,593 checkpoint bytes, 79,546 tokenizer bytes and 63,285 context dictionary bytes. The packed transformer contains 300,001,280 weight signs. The shared name and induction fits took 10.14 and 11.06 seconds. The 98-step learned fit saw 37,632 next-symbol training targets across all seven blocks, took 276.14 seconds on two trainer threads and peaked at 1,833,456 KiB RSS. On one pinned core the median decoding time over five 96-symbol samples from the blue-box prompt was 854 μs per generated byte for the tuned model and 913 μs for its frozen control. Timing begins after prompt prefill. Other evaluation jobs shared the machine. These timings exclude corpus preparation, fitting the shared coordinate starting weights and evaluation.
+The original BMX1 trained inference package contains 9,708,593 checkpoint bytes, 79,546 tokenizer bytes and 63,285 context dictionary bytes. The packed transformer contains 300,001,280 weight signs. The shared name and induction fits took 10.14 and 11.06 seconds. The 98-step learned fit saw 37,632 next-symbol training targets across all seven blocks, took 276.14 seconds on two trainer threads and peaked at 1,833,456 KiB RSS. On one pinned core the median decoding time over five 96-symbol samples from the blue-box prompt was 854 μs per generated byte for the tuned model and 913 μs for its frozen control. Timing begins after prompt prefill. Other evaluation jobs shared the machine. These timings exclude corpus preparation, fitting the shared coordinate starting weights and evaluation.
+
+BLX1 stores the starting SplitMix64 state for each block. Moving blocks two and four during fitting previously made most unchanged rows in those blocks expensive to encode against their new positions. Using the original states reduces the end-to-end checkpoint from 9,708,593 to 4,196,292 bytes. Its tokenizer and context dictionary bring the deployment total to 4,339,123 bytes. Both files decode to identical ordinary checkpoints, including all threshold and bias integers.
+
+The recent-symbol fit groups the 240 symbols across 32 heads by training frequency. Each head retrieves the latest prior occurrence of any member of its group. The third block’s attention output learns whether setting one residual pair increases the target likelihood. Candidates must improve both training and calibration loss before export. Sixteen symbols pass. Test loss falls by 0.00020 nats/byte on stories and 0.00106 on Wikipedia relative to the same fitted name queries with these writes closed. The paired 95% passage-bootstrap intervals are −0.00027 to 0.00068 on stories and 0.00047 to 0.00170 on Wikipedia. Closing just these writes reproduces every control development score and all six development samples. The model ranks both correct facts on eight single-fact pairs and generates both on zero. It still loses the key in free generation.
 
 Generate from the compact learned model using the committed files.
 
@@ -142,7 +156,7 @@ Generate from the compact learned model using the committed files.
 p=experiments/prose
 BL=7 BH=32 BMH=1 RUSTFLAGS='-C target-cpu=native' cargo run --release --locked --manifest-path bintrain/Cargo.toml --bin bintrain -- \
     codec="$p/coordinate-seven/pieces.bin" contexts="$p/coordinate-seven/contexts.bin" \
-    d=2048 ls=12 previous=1 attfallback=1 attchannels=0 load="$p/induction-seven/tuned.bmx" \
+    d=2048 ls=12 previous=1 attfallback=1 attchannels=0 load="$p/induction-seven/tuned.blx" \
     'prompt=Mia put the key in the blue box. When she came back,' max_new_tokens=96 temperature=.8 top_p=.92 sample_seed=42
 ```
 
@@ -151,6 +165,16 @@ Starting with the prepared coordinate-seven corpus and teacher from the instruct
 ```bash
 p=experiments/prose
 bash "$p/induction.sh" "$WORK"
+# To rerun individual stages after initialization
+bash "$p/induction.sh" "$WORK" fit upper
+bash "$p/induction.sh" "$WORK" evaluate upper
+bash "$p/induction.sh" "$WORK" conditional
+bash "$p/induction.sh" "$WORK" evaluate conditional
+bash "$p/induction.sh" "$WORK" evaluate routedfrozen
+bash "$p/induction.sh" "$WORK" recent
+bash "$p/induction.sh" "$WORK" evaluate recent
+bash "$p/induction.sh" "$WORK" pack
+bash "$p/induction.sh" "$WORK" ablate
 python "$p/facts.py" --gpt2 "$GPT2" "$WORK/gpt2-facts.json"
 python "$p/facts.py" --sample --gpt2 "$GPT2" "$WORK/gpt2-sampled-facts.json"
 python "$p/prefix_probe.py" "$WORK/prefix.json" --build "$DATA"

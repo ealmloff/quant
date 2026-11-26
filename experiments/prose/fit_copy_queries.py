@@ -208,11 +208,18 @@ def fit(args):
     cols = np.flatnonzero(read[:, ::2].any(0))
     assert np.array_equal(cols, np.arange(cols[0], 1024))
     features = emb[:, 2 * cols]
-    confident = emb[:, 2 * (cols[0] - 1)].astype(bool)
+    # The induction model reserves 24 feature pairs between the confidence
+    # bit and the first readout column, and later moves retrieval to block four.
+    confidence_col = cols[0] - 1 - (24 if args.induction else 0)
+    confident = emb[:, 2 * confidence_col].astype(bool)
     ((train, pt), (check, pc)), used_pairs = statistics(
         args, vocab, codec, emb, read, bias
     )
-    block = Block(raw, groups[1], 2048)
+    block = Block(raw, groups[3 if args.induction else 1], 2048)
+    if args.induction:
+        # Eight additional first-block neuron pairs carry the current symbol.
+        used_pairs += 8
+        assert np.all(emb[:, 2 * (confidence_col + 1) : 2 * cols[0]] == 0)
     weak = np.ones(vocab.size, bool)
     strong = confident
     # Coordinate fitting holds the other bank's response fixed. The first
@@ -243,7 +250,6 @@ def fit(args):
             "query bank", bank, "features", len(indices), "threshold", cut, flush=True
         )
     if args.mlp:
-        confidence_col = cols[0] - 1
         inputs = np.r_[confidence_col, cols]
         rules = fit_hidden(emb[:, 2 * inputs], inputs, confident, train, check, pt, pc)
         if rules is not None:
@@ -266,6 +272,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     for arg in ("initial", "tables", "text", "output"):
         p.add_argument(arg, type=Path)
+    p.add_argument(
+        "--induction", action="store_true", help="Use the induction model layout"
+    )
     p.add_argument(
         "--mlp",
         action="store_true",

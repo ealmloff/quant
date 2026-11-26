@@ -158,6 +158,19 @@ def update():
         ("induction-seven", "Induction · exact flip budgets", "quota", "stationary"),
         (
             "induction-seven",
+            "Induction · train last three blocks",
+            "upper",
+            "stationary",
+        ),
+        (
+            "induction-seven",
+            "Induction · conditional name retrieval",
+            "conditional",
+            "routedfrozen",
+        ),
+        ("induction-seven", "Induction · recent symbols", "recent", "routedfrozen"),
+        (
+            "induction-seven",
             "Induction · predecessor comparisons",
             "predecessor",
             "body",
@@ -169,6 +182,8 @@ def update():
         path = ROOT / folder
         for arm in (learned, control):
             checkpoint = path / f"{arm}.bmx"
+            if (path / f"{arm}.blx").exists():
+                checkpoint = path / f"{arm}.blx"
             result = {
                 "study": "prose",
                 "label": label,
@@ -265,7 +280,15 @@ def update():
                 result["generation_us_per_byte"] = statistics.median(
                     float(x.split()[4]) * 1e6 / int(x.split()[0]) for x in perf
                 )
-                if arm in ("tuned", "stationary", "quota"):
+                if arm in ("conditional", "routedfrozen", "recent"):
+                    result["sampled_names"] = sampled_names(path, arm)
+                    result["calibration_seconds"] = float(
+                        (path / f"{arm}-fit.txt")
+                        .read_text()
+                        .splitlines()[-1]
+                        .split()[0]
+                    )
+                if arm in ("tuned", "stationary", "quota", "upper"):
                     result["sampled_names"] = sampled_names(path, arm)
                     log = (path / f"{arm}-fit.txt").read_text().splitlines()
                     elapsed, _, rss = log[-1].split()
@@ -280,7 +303,14 @@ def update():
                     )
                 if arm == "tuned":
                     result["restored_signs"] = aggregate(path, "restore-all", "test")
-                if arm == learned and arm in ("quota", "tuned"):
+                    result["retrieval_ablation"] = {
+                        mode: dict(
+                            test=aggregate(path, mode, "test", control),
+                            names=names(path / f"{mode}-names.json"),
+                        )
+                        for mode in ("off", "tail")
+                    }
+                if arm == learned and arm in ("quota", "tuned", "upper"):
                     changes = read(path / f"{arm}-changes.json")
                     result["changed_projections"] = [
                         sum(layer[key] for layer in changes)

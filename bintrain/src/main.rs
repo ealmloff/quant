@@ -50,10 +50,11 @@ const MH: usize = envn(option_env!("BMH"), 4);
 const T: usize = 32;
 const GC: i32 = 1 << 14; // clamp for backward signals
 
+const SPLITMIX_STEP: u64 = 0x9E3779B97F4A7C15;
 struct Rng(u64);
 impl Rng {
     fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9E3779B97F4A7C15);
+        self.0 = self.0.wrapping_add(SPLITMIX_STEP);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58476D1CE4E5B9);
         z = (z ^ (z >> 27)).wrapping_mul(0x94D049BB133111EB);
@@ -1089,7 +1090,10 @@ fn main() {
     if let Some(path) = kv.get("load") { m.load_weights(path.as_ref(), &vocab_header).expect("load model weights"); }
     if let Some(path) = kv.get("repack") {
         assert!(kv.contains_key("load"));
-        m.write_weights(path.as_ref(), &vocab_header, kv.contains_key("compact"), init_seed, kv.contains_key("mixedseed")).expect("repack checkpoint");
+        let seed_layers = kv.get("seedlayers").map(|list| {
+            list.split(',').map(|index| index.parse::<usize>().expect("invalid seedlayers index")).collect::<Vec<_>>()
+        });
+        m.write_weights(path.as_ref(), &vocab_header, kv.contains_key("compact"), init_seed, kv.contains_key("mixedseed"), seed_layers.as_deref()).expect("repack checkpoint");
         return;
     }
     if let Some(path)=kv.get("lexcal") {
@@ -1253,6 +1257,14 @@ fn main() {
     let rotate = kv.get("rotateblocks").is_some_and(|value| value == "1");
     assert!(!rotate || (L > 0 && frozen_emb && loc == 0 && !kv.get("opt").is_some_and(|opt| opt == "eggroll")),
         "rotateblocks requires a frozen embedding and terminal LM loss");
+    let rotate_count = kv.get("rotatecount").map_or(L, |value| {
+        let count: usize = value.parse().expect("invalid number of rotating blocks");
+        assert!(
+            rotate && (1..=L).contains(&count),
+            "rotatecount requires rotateblocks and a block count between 1 and {L}"
+        );
+        count
+    });
     let training_swaps = kv.get("trainswaps").map(|path| {
         assert!(rotate && m.fin.is_none() && m.tree.is_none() && frozen_head && repeat.is_none() && teacher.is_none());
         let pairs = block_search::decode_pairs(fs::read(path).expect("read paired training windows"), m.v);
@@ -1333,7 +1345,9 @@ fn main() {
             nrun += 1; run += loss; nflip += flips as u64; train_secs += ts.elapsed().as_secs_f64();
             continue;
         }
-        if rotate { m.active_layer = Some(L - 1 - step % L); }
+        if rotate {
+            m.active_layer = Some(L - 1 - step % rotate_count);
+        }
         let active_layer = m.active_layer;
         let inactive = |id: usize| (3..3+9*L).contains(&id) && active_layer.is_some_and(|active| (id-3)/9 != active);
         let chunk = (bsz + threads - 1) / threads; let mr = &m;
@@ -1527,7 +1541,7 @@ fn main() {
     }
     let ps = [0.0, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2];
     let weights_path = format!("{outdir}/binwa_{rule_s}_{d}_{seed}_{method}.weights");
-    m.write_weights(weights_path.as_ref(), &vocab_header,kv.contains_key("compact"),init_seed,kv.contains_key("mixedseed")).expect("save model weights");
+    m.write_weights(weights_path.as_ref(), &vocab_header,kv.contains_key("compact"),init_seed,kv.contains_key("mixedseed"),None).expect("save model weights");
     if fit_only {
         let extra = format!(",\"training_seconds\":{train_secs:.4}");
         write(&st_log, &train, &vals, &secs_at, &flips_out, &extra, true);

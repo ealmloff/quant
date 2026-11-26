@@ -349,18 +349,20 @@ async function loadContextResults() {
   const name = r => (r.kind === 'binary' ? 'Binary' : r.kind)+' '+r.width+' × '+r.layers;
   const fmt = (x, digits) => Number.isFinite(x) ? x.toFixed(digits) : '—';
   const prose = all.filter(r => r.study === 'prose');
-  const inductionNames = {Body:'Fitted induction', Frozen:'Before induction', Tuned:'End-to-end updates', Stationary:'Matched frozen body', Quota:'Exact flip budgets', Predecessor:'Induction with preceding symbol', Reference:'GPT-2 small'};
+  const inductionNames = {Body:'Fitted induction', Frozen:'Before induction', Tuned:'End-to-end updates', Stationary:'Matched frozen body', Quota:'Exact flip budgets', Upper:'Train last three blocks', Conditional:'Last three blocks + fitted queries', Routedfrozen:'Frozen last three + fitted queries', Recent:'Recent-symbol attention', Predecessor:'Induction with preceding symbol', Reference:'GPT-2 small'};
   const induction = prose.filter((r,i) => r.facts && prose.findIndex(x => x.facts && x.arm === r.arm) === i);
   table(document.querySelector('#proseInduction'),
-    ['Body','Stories (test)','Wikipedia (test)','Original facts','New facts','Median answer probability','Sampled new facts','Ownership, recent / earlier','Names, test / fresh'],
-    induction.map(r => [inductionNames[r.arm],fmt(r.test.stories.loss,4),fmt(r.test.wiki.loss,4),r.recall+'/12',
+    ['Body','Stories (test)','Wikipedia (test)','Inference package, bytes','Original facts','New facts','Median answer probability','Sampled new facts','Ownership, recent / earlier','Names, test / fresh'],
+    induction.map(r => [inductionNames[r.arm],fmt(r.test.stories.loss,4),fmt(r.test.wiki.loss,4),r.arm === 'Reference' ? '—' : r.bytes.toLocaleString(),r.recall+'/12',
       r.facts.single+'/12',fmt(100*r.facts.median_answer_probability,3)+'%',r.facts.sampled+'/12',r.facts.recent+'/24 · '+(r.facts.binding-r.facts.recent)+'/24',r.names+'/30 · '+r.fresh_names+'/25']));
   const tuned = induction.find(r => r.arm === 'Tuned');
   if (tuned) {
-    const restored = tuned.restored_signs;
+    const restored = tuned.restored_signs, disabled = tuned.retrieval_ablation.off;
     document.querySelector('#inductionAblation').textContent = 'Restoring the '+tuned.changed_projections.reduce((a,b) => a+b).toLocaleString()+
       ' changed projection signs and keeping the trained thresholds and attention offsets gives '+fmt(restored.stories.loss,5)+
-      ' on stories and '+fmt(restored.wiki.loss,5)+' on Wikipedia. The trained model loses the key and changes Mia to “he” in the blue-box continuation.';
+      ' on stories and '+fmt(restored.wiki.loss,5)+' on Wikipedia. Closing the frozen name-retrieval block gives '+
+      fmt(disabled.test.stories.loss,5)+' and '+fmt(disabled.test.wiki.loss,5)+', with '+disabled.names+
+      '/30 names. The trained model loses the key and changes Mia to “he” in the blue-box continuation.';
   }
   const interval = p => fmt(p.gain,4)+' ['+fmt(p.interval[0],4)+', '+fmt(p.interval[1],4)+']';
   table(document.querySelector('#prosePrefix'),
