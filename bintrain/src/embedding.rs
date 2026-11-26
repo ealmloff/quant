@@ -33,7 +33,7 @@ impl Layout {
             .div_ceil(self.lags.len())
     }
 
-    pub fn address(&self, tokens: &[u8], position: usize, word: usize) -> usize {
+    pub fn address(&self, tokens: &[u16], position: usize, word: usize) -> usize {
         let character_words = self.character_words();
         if word < character_words {
             return tokens[position.saturating_sub(self.lags[word])] as usize * character_words

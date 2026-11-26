@@ -126,7 +126,7 @@ impl Search {
         &mut self,
         model: &mut Model,
         tapes: &mut [Tape],
-        data: &[u8],
+        data: &[u16],
         starts: &[usize],
         momentum: &mut Grad,
         decay: u32,

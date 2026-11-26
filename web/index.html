@@ -23,6 +23,15 @@ pre{font:12px/1.4 var(--mono);white-space:pre-wrap;margin:0;background:var(--bg)
 </style></head><body>
 <header><h1>Binary language models</h1><span class="muted">Character-level Tiny Shakespeare</span><span id="status" class="muted" style="margin-left:auto"></span></header>
 <main>
+<section class="card full" id="piecePanel">
+<h2>Standalone transformers</h2>
+<p>Each binary transformer has a 128-bit residual stream, one causal attention block with eight heads, a binary feed-forward layer and a learned vocabulary head. Training flips packed weights using integer votes. E2M1 controls use four-bit forward weights and floating-point activations. Every distribution in this table comes from the corresponding transformer.</p>
+<div class="controls"><label>Vocabulary <select id="pieceVocab"><option value="0">All sizes</option></select></label><label>Horizontal axis <select id="pieceAxis"><option value="bytes">Stored bytes</option><option value="seconds">Single-core fit time</option></select></label></div>
+<div class="chart" style="height:260px"><canvas id="pieceChart"></canvas></div>
+<div style="overflow-x:auto"><table id="pieceRows"></table></div>
+<details><summary>Scoring, timing and storage</summary>
+<p>Both implementations predict the same next 32 bytes given a held-out starting byte. Shared loss averages 1,280 fixed windows. Full loss averages 3,485 adjacent windows. The byte decoder retains every partial spelling. At a piece boundary it assigns the completed mass to the most likely completed history before querying the transformer again. This defines a normalized, causal beam-one predictor. Self-only loss uses the same checkpoint with attention restricted to the current piece.</p>
+<p>Bytes include the complete checkpoint, auxiliary parameters and front-coded vocabulary. Fit time includes one tokenizer fit. The binary timer includes process startup, text segmentation and final diagnostics. The E2M1 timer covers the training loop and exported sampled segmentations where used. Runs used one pinned CPU each, and some shared a core with other jobs. Timing excludes the architecture search. Inference reports the median of three warmed full-distribution trials on one core using the same Rust byte decoder. E2M1 decodes the weights to float32 before timing. The validation set was reused during architecture selection.</p></details></section>
 <section class="card full" id="suffixPanel"><h2>Binary suffix gates and four-bit transformers</h2>
 <p>Each point uses the same 40,960 held-out character predictions. The binary sizes include complete checkpoints. The E2M1 sizes include packed forward weights and a half-precision scale per 32 weights. The float32 reference uses measured loss and an assumed four bits per weight. Both transformer sizes exclude auxiliary parameters.</p>
 <label>Compare loss by <select id="suffixAxis"><option value="bytes">Stored bytes</option><option value="seconds">Single-core fit time</option></select></label>
@@ -274,6 +283,35 @@ async function loadBenchmarks() {
     prefill.map(r => '<tr><td>'+r.kind+'</td><td>'+r.width+'</td><td>'+r.layers+'</td><td>'+r.us_tok.map(t => t.toFixed(2)).join(', ')+'</td></tr>').join('');
 }
 loadBenchmarks().catch(console.error);
+async function loadPieceResults() {
+  const rows = await (await fetch('piece-results.json')).json();
+  for (const v of [...new Set(rows.map(r => r.vocabulary))].sort((a,b)=>a-b)) {
+    pieceVocab.add(new Option(v.toLocaleString(),v));
+  }
+  const chart = new Chart(pieceChart,{type:'scatter',data:{datasets:[]},options:{
+    responsive:true,maintainAspectRatio:false,animation:false,
+    scales:{x:{title:{display:true}},y:{title:{display:true,text:'Shared loss (nats/byte)'}}}
+  }});
+  function render() {
+    const data=rows.filter(r=>+pieceVocab.value===0 || r.vocabulary===+pieceVocab.value);
+    const key=pieceAxis.value;
+    chart.data.datasets=['Binary','E2M1'].map((kind,i)=>({
+      label:kind,backgroundColor:[BC,FC][i],pointRadius:4,
+      data:data.filter(r=>r.kind===kind).map(r=>({x:r[key],y:r.paired}))
+    }));
+    chart.options.scales.x.title.text=key==='bytes'?'Stored bytes':'Fit seconds';
+    chart.update();
+    const labels=['Transformer','Pieces','Training variant','Seed','Updates × batch','Checkpoint + vocab (B)','Fit (s)','Shared loss','Full loss','Self-only loss','µs/byte'];
+    const cell=x=>'<td>'+x+'</td>';
+    pieceRows.innerHTML='<tr>'+labels.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+data.map(r=>{
+      const trials=[...r.distribution_trials_us].sort((a,b)=>a-b);
+      return '<tr>'+[r.kind+' '+r.width+' × '+r.layers,r.vocabulary,r.model,r.seed,r.updates+(r.batch?' × '+r.batch:''),r.bytes.toLocaleString(),r.seconds.toFixed(1),r.paired.toFixed(4),r.full.toFixed(4),r.self?.toFixed(4)??'—',trials.length===3?trials[1].toFixed(1):'—'].map(cell).join('')+'</tr>';
+    }).join('');
+  }
+  pieceVocab.onchange=pieceAxis.onchange=render;
+  render();
+}
+loadPieceResults().catch(console.error);
 async function loadSuffix() {
   const {rows,controls=[],best_joint} = await (await fetch('suffix-results.json')).json();
   const num = x=>x.toLocaleString('en-US');

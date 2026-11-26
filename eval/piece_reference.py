@@ -1,0 +1,100 @@
+"""Check the packed one-block Gate transformer and byte decoder independently."""
+import argparse
+import ast
+import re
+import struct
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from piece_control import Vocabulary
+
+
+class Reference:
+    def __init__(self, checkpoint, pieces):
+        with open(checkpoint, 'rb') as f:
+            assert f.readline() == b'BGATES1\n'
+            header = f.readline().decode()
+            d, layers, heads, mh, t, rule, hw, dr, ls, wi = map(int, header.split()[:10])
+            assert (layers, t, rule, dr, wi) == (1, 32, 0, 0, d // 64)
+            self.heads, self.d = heads, d
+            self.scale = struct.unpack('<d',ls.to_bytes(8,'little'))[0] / (hw*64)**0.5
+            signature=bytes(ast.literal_eval(header[header.rfind('} ')+2:].split(' best-key')[0]))
+            self.channels,self.previous=0,False
+            if signature[-6:-2]==b'ACH1':
+                self.channels,self.previous=signature[-2:]
+            if signature[-6:-2] == b'ACH1':
+                signature = signature[:-6]
+            assert int.from_bytes(signature[-8:], 'little') == pieces.signature
+            self.best = 'best-key' in header
+            n_in = int(re.search(r'vocabulary: (\d+)', header).group(1))
+            v = len(pieces.words)
+            assert n_in == v+1
+            def bits(rows, cols):
+                assert f.read(8) == bytes(8)
+                raw = np.frombuffer(f.read(rows*cols//8),dtype=np.uint8)
+                return np.unpackbits(raw,bitorder='little').reshape(rows,cols).astype(np.int32)*2-1
+            def ints(n):
+                return np.frombuffer(f.read(n*4),dtype='<i4')
+            self.emb = bits(n_in, d)
+            self.head = bits(v, hw*64)
+            self.bias = ints(v)
+            self.qkv = bits(d*3,d)
+            self.ao = bits(d*2,d)
+            self.m1 = bits(mh*d,d)
+            self.m2 = bits(2*d,mh*d)
+            self.th = [ints(len(w)) for w in (self.qkv,self.ao,self.m1,self.m2)]
+            self.att = ints(heads*(t+1))
+            self.proj = self.proj_th = None
+            if f.peek(1):
+                self.proj = bits(hw*64,d)
+                self.proj_th = ints(hw*64)
+            assert not f.read()
+
+    def __call__(self, inputs):
+        def sign(x):
+            return np.where(x>=0,1,-1).astype(np.int32)
+        x = self.emb[inputs.numpy()[0]]
+        n,d = x.shape
+        q,k,v = sign(x @ self.qkv.T + self.th[0]).reshape(n,3,self.heads,-1).transpose(1,2,0,3)
+        distance = np.arange(n)[:,None]-np.arange(n)
+        scores = (q @ k.transpose(0,2,1) +
+                  self.att[self.heads:].reshape(self.heads,32)[:,distance.clip(min=0)] -
+                  self.att[:self.heads,None,None])
+        scores[:,distance<0] = -2**30
+        if self.previous:
+            positions=np.arange(1,n)
+            scores[:,positions,positions]=-2**30
+        selected = scores>0
+        if self.best:
+            h,p=np.where(~selected.any(axis=-1))
+            j=n-1-scores[h,p,::-1].argmax(axis=-1)
+            selected[h,p,j]=True
+        att = sign(selected.astype(np.int32) @ v).transpose(1,0,2).reshape(n,d)
+        val,gate=np.split(sign(att @ self.ao.T+self.th[1]),2,axis=1)
+        if self.channels:
+            gate.reshape(n,-1,64)[:,:,:self.channels]=1
+        x=np.where(gate>0,val,x)
+        val,gate=np.split(sign(sign(x @ self.m1.T+self.th[2]) @ self.m2.T+self.th[3]),2,axis=1)
+        x=np.where(gate>0,val,x)
+        if self.proj is not None:
+            x=sign(x @ self.proj.T+self.proj_th)
+        return torch.from_numpy(((x @ self.head.T+self.bias)*self.scale)[None])
+
+
+if __name__ == '__main__':
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('vocab',type=Path)
+    p.add_argument('checkpoint',type=Path)
+    p.add_argument('rows',type=Path)
+    p.add_argument('--count',type=int,default=16)
+    a=p.parse_args()
+    torch.set_num_threads(1)
+    vocab=Vocabulary(a.vocab)
+    model=Reference(a.checkpoint,vocab)
+    raw=Path('input.txt').read_bytes()
+    starts,expect=np.loadtxt(a.rows,max_rows=a.count,ndmin=2).T
+    actual=vocab.score(model,raw[len(raw)*9//10:],starts.astype(int))
+    np.testing.assert_allclose(actual,expect,rtol=0,atol=1e-8)
+    print(f'{len(starts)} window losses reproduced')

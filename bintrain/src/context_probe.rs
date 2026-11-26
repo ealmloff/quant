@@ -8,8 +8,8 @@ const CLUSTER: usize = 1024;
 fn final_loss(
     model: &Model,
     tape: &mut Tape,
-    context: &[u8],
-    target: u8,
+    context: &[u16],
+    target: u16,
     logits: &mut [f64],
 ) -> f64 {
     model.forward(context, tape, 0.0, &mut Rng(0), &mut [0; 2 * L]);
@@ -36,9 +36,9 @@ fn donor(starts: &[usize], start: usize, rng: &mut Rng) -> Option<usize> {
     })
 }
 
-pub fn run(model: &Model, validation: &[u8], suffix_len: usize) {
+pub fn run(model: &Model, validation: &[u16], suffix_len: usize) {
     assert!((1..T).contains(&suffix_len));
-    let mut starts_by_suffix = HashMap::<&[u8], Vec<usize>>::new();
+    let mut starts_by_suffix = HashMap::<&[u16], Vec<usize>>::new();
     for start in 0..validation.len() - T {
         starts_by_suffix
             .entry(&validation[start + T - suffix_len..start + T])
@@ -134,7 +134,7 @@ mod tests {
             crate::embedding::Layout::new(1, 8, 1, 0),
             &mut Rng(1),
         );
-        let tokens: Vec<u8> = (0..T).map(|i| (i % 8) as u8).collect();
+        let tokens: Vec<u16> = (0..T).map(|i| (i % 8) as u16).collect();
         let mut tape = model.tape();
         model.layers[0].att[..H].fill(1024);
         for h in 0..H {

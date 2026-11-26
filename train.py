@@ -13,12 +13,33 @@ HB, GI, LRB, STE, WS = int(E('HB', 1)), float(E('GI', -3)), float(E('LRB', 1e-3)
 METHOD, P0, SIG, MB, LW = E('METHOD', 'ste'), float(E('P0', 1e-3)), float(E('SIG', 0.02)), int(E('MB', 128)), int(E('LW', 0))
 BETA = 1.0
 
-text = open('input.txt').read()
-chars = sorted(set(text)); V = len(chars)
-data = torch.tensor([chars.index(c) for c in text])
-n = int(0.9 * len(data)); tr, va = data[:n], data[n:]
+pieces = None
+segment_ends = None
+if E("PIECES"):
+    from eval.piece_control import Vocabulary
+    pieces = Vocabulary(E("PIECES"))
+    raw = open("input.txt","rb").read()
+    cut = len(raw)*9//10
+    tr, va = pieces.encode(raw[:cut]), pieces.encode(raw[cut:])
+    if E("SEGMENTS"):
+        tr, segment_ends = pieces.load_segments(E("SEGMENTS"))
+    V = len(pieces.words)
+    chars = [w.decode("latin1") for w in pieces.words]
+else:
+    text = open('input.txt').read()
+    chars = sorted(set(text)); V = len(chars)
+    data = torch.tensor([chars.index(c) for c in text])
+    n = int(0.9 * len(data)); tr, va = data[:n], data[n:]
 def batch(src, g, B=B):
     i = torch.randint(len(src) - T - 1, (B,), generator=g)
+    if segment_ends is not None and src is tr:
+        while True:
+            bad = torch.zeros_like(i, dtype=torch.bool)
+            for end in segment_ends[:-1]:
+                bad |= (i < end) & (i + T >= end)
+            if not bad.any():
+                break
+            i[bad] = torch.randint(len(src)-T-1, (int(bad.sum()),), generator=g)
     return torch.stack([src[j:j+T] for j in i]), torch.stack([src[j+1:j+T+1] for j in i])
 
 def bsign(x):  # forward: +-1, backward: clipped identity
@@ -106,7 +127,7 @@ class Block(nn.Module):
 class Model(nn.Module):
     def __init__(s):
         super().__init__()
-        s.emb = nn.Parameter(torch.randn(V, d) * (WS if BINW else 1.0))
+        s.emb = nn.Parameter(torch.randn(V + int(pieces is not None), d) * (WS if BINW else 1.0))
         s.blocks = nn.ModuleList([Block() for _ in range(L)])
         s.head = nn.Parameter(torch.randn(V, d) * (WS if BINW else d ** -0.5)); s.scale = nn.Parameter(torch.tensor(1.0)); s.hb = nn.Parameter(torch.zeros(V))
     def forward(s, x, stats=None, noise=0.0, gen=None):
@@ -125,9 +146,29 @@ class Model(nn.Module):
 
 TRAIN = True
 m = Model()
+if pieces is not None and E("PIECE_BIAS_PRIOR") == "1":
+    with torch.no_grad():
+        counts = tr.bincount(minlength=V).float() + 1
+        m.hb.copy_((counts / counts.mean()).log())
 isw = lambda n_: n_.endswith('.w') or n_ in ('emb', 'head')
-opt = torch.optim.AdamW([dict(params=[p for n_, p in m.named_parameters() if isw(n_)], lr=1e-3), dict(params=[p for n_, p in m.named_parameters() if not isw(n_)], lr=LRB)], weight_decay=0.0)
-sched = torch.optim.lr_scheduler.OneCycleLR(opt, [1e-3, LRB], total_steps=steps, pct_start=0.05)
+if E('LOAD_E2M1'):
+    from eval.fp4 import load_packed, piece_header
+    header = piece_header(pieces.signature,V,d,L,H) if pieces else b"E2M1"
+    load_packed(m, E('LOAD_E2M1'), isw, header)
+    fp4_weight = lambda w: w
+    TRAIN = False
+    m.eval()
+    ref=torch.jit.load(E('TRACE')).eval()
+    with torch.inference_mode():
+        for start in range(0,256,32):
+            for length in [1,7,32]:
+                ctx=va[start:start+length][None,:]
+                torch.testing.assert_close(m(ctx),ref(ctx))
+    print("Packed E2M1 reload matches traced logits at 24 prefixes")
+    sys.exit(0)
+weight_lr = float(E('WEIGHT_LR', 1e-3))
+opt = torch.optim.AdamW([dict(params=[p for n_, p in m.named_parameters() if isw(n_)], lr=weight_lr), dict(params=[p for n_, p in m.named_parameters() if not isw(n_)], lr=LRB)], weight_decay=0.0)
+sched = torch.optim.lr_scheduler.OneCycleLR(opt, [weight_lr, LRB], total_steps=steps, pct_start=0.05)
 gt = torch.Generator().manual_seed(seed); gv = torch.Generator().manual_seed(1234)
 vb = [batch(va, gv) for _ in range(10)]
 out = dict(rep=rep, rule=rule, seed=seed, d=d, method=METHOD, steps=[], train=[], val=[], secs_at=[], done=False)
@@ -165,6 +206,8 @@ for it in range(steps + 1):
             if it % EV == EV - 1: out['accept'] = acc / EV; acc = 0
         continue
     x, y = batch(tr, gt)
+    if pieces is not None:
+        x[::2, 0] = V
     loss = F.cross_entropy(m(x).view(-1, V), y.view(-1))
     opt.zero_grad(); loss.backward(); nn.utils.clip_grad_norm_(m.parameters(), 1.0); opt.step(); sched.step()
     if BINW:
@@ -174,6 +217,34 @@ for it in range(steps + 1):
     run = loss.item() if run is None else 0.98 * run + 0.02 * loss.item()
 
 TRAIN = False; m.eval(); ctx = va[:T][None].clone(); g = torch.Generator().manual_seed(0); gen = []
+if pieces is not None:
+    assert rep == 'fp4'
+    from eval.fp4 import encode, decode, piece_header
+    with torch.no_grad():
+        # Freeze the same decoded values that the training forward pass used.
+        from pathlib import Path
+        packed = bytearray(piece_header(pieces.signature,V,d,L,H))
+        for name, param in m.named_parameters():
+            if isw(name):
+                codes, scales = encode(param)
+                packed.extend(codes.numpy().tobytes())
+                packed.extend(scales.numpy().tobytes())
+                param.copy_(decode(codes, scales, param.shape))
+            else:
+                packed.extend(param.detach().numpy().tobytes())
+        Path(path+".e2m1").write_bytes(packed)
+        out['checkpoint_bytes'] = len(packed)
+        out['weight_bytes_with_scales'] = sum(((p.numel()+31)//32)*18 for n,p in m.named_parameters() if isw(n))
+        fp4_weight = lambda x: x
+        # Trace once to avoid Python dispatch overhead during byte decoding.
+        frozen = torch.jit.freeze(torch.jit.trace(m, (torch.zeros((1,T),dtype=torch.long),),check_trace=False).eval())
+        for length in [1,7,T]:
+            sample=va[:length].view(1,-1)
+            torch.testing.assert_close(frozen(sample),m(sample))
+        torch.jit.save(frozen, path+'.forward')
+        starts = [int(i) for i in open('eval/float-b128-windows.txt').read().split()]
+        out['byte_window_losses'] = pieces.score(frozen, raw[cut:], starts)
+        print('byte_loss', sum(out['byte_window_losses'])/len(starts), flush=True)
 if E('FINAL_WINDOWS'):
     # Independent scoring, after all parameter updates. Keep one loss per
     # window to allow paired uncertainty estimates on the same target text.

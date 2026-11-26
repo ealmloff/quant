@@ -2,7 +2,7 @@ use crate::{Rng, GC};
 
 /// Add the gradient of the Hamming distance to a fixed binary character
 /// code, using the linear layer's usual near-threshold backward window.
-pub fn supervise(bits: &[u64], windows: &[u64], signal: &mut [i32], character: u8, strength: i32) {
+pub fn supervise(bits: &[u64], windows: &[u64], signal: &mut [i32], character: u16, strength: i32) {
     let mut rng = Rng(u64::from(character) * 0x100000001b3);
     for ((&actual, &window), signal) in bits.iter().zip(windows).zip(signal.chunks_exact_mut(64)) {
         let target = rng.next();

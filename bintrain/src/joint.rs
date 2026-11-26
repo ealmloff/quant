@@ -18,7 +18,7 @@ fn combine(transformer: &[f64], gates: &[f64], share: f64, out: &mut [f64]) {
 pub fn score(
     model: &Model,
     suffix: &bintrain::suffix::Model,
-    data: &[u8],
+    data: &[u16],
     starts: &[usize],
     shares: &[f64],
     bench: usize,
@@ -85,7 +85,7 @@ pub fn generate(
             suffix
                 .vocab
                 .binary_search(c)
-                .expect("unknown prompt character") as u8
+                .expect("unknown prompt character") as u16
         })
         .collect();
     let mut tape = model.tape();
@@ -94,7 +94,7 @@ pub fn generate(
     for _ in 0..n {
         let start = ids.len().saturating_sub(T);
         let context = &ids[start..];
-        let mut block = [0u8; T];
+        let mut block = [0u16; T];
         block[..context.len()].copy_from_slice(context);
         model.forward(&block, &mut tape, 0.0, &mut Rng(0), &mut [0; 2 * L]);
         model.logits(
@@ -111,7 +111,7 @@ pub fn generate(
                 u <= 0.0
             })
             .unwrap_or(model.v - 1);
-        ids.push(ix as u8);
+        ids.push(ix as u16);
         bytes.push(suffix.vocab[ix]);
     }
     println!("{}", String::from_utf8_lossy(&bytes));

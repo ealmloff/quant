@@ -2,6 +2,50 @@
 
 Experimental character-level transformers with binary weights, binary activations, and binary residual streams. The Rust trainer uses packed XOR/popcount forward passes, integer thresholds, integer backward signals, and integer weight-flip votes. Cross-entropy and sampling use floating point.
 
+## Standalone binary piece transformers
+
+The transformer predicts every piece, including the initial distribution. Each network has learned binary input embeddings, causal multi-head Hamming attention, a binary MLP, Boolean residual gates and a learned binary output matrix. Distances and thresholds produce integer logits. The terminal softmax and the tokenizer's segmentation probabilities use floating point. Ranking noise-contrastive estimation uses 64 independently sampled noise IDs per target during training. Full-vocabulary inference reads every output row. All these results use the transformer alone.
+
+A width-128, one-block transformer with 2,048 pieces reached 1.7265 and 1.7461 nats/byte on two seeds. Restricting attention to the current piece increased loss to 1.7604 and 1.7510. Both checkpoints use 98,360 bytes plus the same 14,857-byte vocabulary. For seed zero a single-core reproduction took 139.6 seconds, peaked at 25.4 MiB RSS and produced identical checkpoint bytes. Fitting the vocabulary originally took another 28.8 seconds. The 3-layer width-32 E2M1 control with the same vocabulary and deterministic segmentation scored 1.7706 at 126,059 bytes. The historical character-level E2M1 control scored 1.7589 at 115,272 bytes of packed matrices and scales, excluding its auxiliaries.
+
+At 4,096 pieces the previous-piece attention configuration scored 1.6818 and 1.6809 on two seeds, using 200,571 bytes including the vocabulary. Shared losses increased to 1.6852 and 1.6814 when attention could only read the current piece. Another sampled configuration reached 1.6758 and **improved** to 1.6730 with self-only attention. A vocabulary of 8,192 pieces gave 1.6812 at 388,640 bytes. Increasing vocabulary size alone did not reliably improve loss. The dashboard and [machine-readable results](web/piece-results.json) include individual runs and measured times. [Checkpoints and per-window losses](experiments/pieces)
+
+### Measurement and reproduction
+
+Tiny Shakespeare's final tenth is held out. Each window begins with one observed byte and has 32 target bytes. Full validation contains 3,485 adjacent windows (111,520 targets). The shared sample has 1,280 fixed windows (40,960 targets). At the left edge the transformer's BOS distribution is length-biased and summed over possible offsets within a piece. At each following boundary the beam-one decoder assigns all completed mass to its most probable history. Incomplete spellings keep their conditional mass. This defines a normalized causal byte model. Exact marginalization over all token histories would define a different predictor. The tokenizer fit sees training text only. The validation windows were reused for model selection.
+
+Binary fits use a single pinned CPU, batch 48 or 64, and integer votes. Some fits mix the deterministic segmentation with three posterior draws from the same training text. The E2M1 controls use PyTorch CPU AdamW, E2M1 forward matrices with one FP16 scale per 32 weights and FP32 activations. Stored bytes in the piece tables include the file header, all auxiliary values, and the same front-coded vocabulary. Inference times cover all next-byte probabilities and use one Rust decoder for both families, with previously decoded FP32 matrices for E2M1. Neither timing includes loading the checkpoint. Fit times exclude search and vary with core contention.
+
+Run from the repository root on an AVX2 Linux CPU. The Rust trainer pins its dependency in Cargo. Tokenizer fitting requires SentencePiece and the Python checks require NumPy and PyTorch. The stored vocabularies suffice for retraining and scoring.
+
+```sh
+export BL=1 BH=8 BMH=1 RUSTFLAGS="-C target-cpu=native" CARGO_TARGET_DIR=bt-pieces
+cargo build --release --manifest-path bintrain/Cargo.toml
+trainer=bt-pieces/release/bintrain
+run=experiments/pieces/samp2k
+vocab=experiments/pieces/u2048.uni
+windows=eval/float-b128-windows.txt
+$trainer $(cat "$run/args") load="$run/model.weights" bytewindows="$windows" windowloss=/tmp/piece-rows
+$trainer $(cat "$run/args") load="$run/model.weights" bytewindows=full
+$trainer $(cat "$run/args") load="$run/model.weights" bytewindows="$windows" selfonly=1
+python eval/piece_reference.py "$vocab" "$run/model.weights" /tmp/piece-rows
+taskset -c 0 $trainer $(cat "$run/args") out=/tmp/reproduce-binary
+cmp /tmp/reproduce-binary/*.weights "$run/model.weights"
+python eval/fit_unigram.py 2048 /tmp/vocab.uni && cmp /tmp/vocab.uni "$vocab"
+```
+
+For the matched control, export the identical four training tokenizations with the Rust seed and temperature. Each fit samples windows independently without crossing segment boundaries. Set `BS`, steps and seed to the binary run's values. `fp4d`, `fp4layers` and `fp4heads` must match the stored control. The header checks dimensions and vocabulary signature. Each run's directory contains its raw shared and contiguous losses. The independent NumPy implementation unpacks a binary checkpoint into signed matrices and recomputes attention, gates, logits and byte likelihood. The Rust E2M1 scorer is checked against the Python decoder with traced PyTorch logits on all 1,280 shared windows.
+
+```sh
+$trainer pieces="$vocab" seed=0 piece_temp=0.8 export_segments=/tmp/training.seg
+BS=48 NL=3 RUNS=/tmp/piece-fp4 PIECES="$vocab" SEGMENTS=/tmp/training.seg \
+  taskset -c 0 python train.py fp4 sum 0 3500 32
+weights=/tmp/piece-fp4/fp4_sum_32_0_ste.json.e2m1
+$trainer pieces="$vocab" fp4pieces="$weights" fp4d=32 fp4layers=3 bytewindows="$windows"
+NL=3 PIECES="$vocab" LOAD_E2M1="$weights" TRACE=/tmp/piece-fp4/fp4_sum_32_0_ste.json.forward \
+  python train.py fp4 sum 0 3500 32
+```
+
 ## Directly fitting binary suffix gates
 
 On Tiny Shakespeare a suffix model with Boolean gates trained in seconds on one CPU core. It improved on the best measured float transformer under each of the four weight caps below. Loss is negative log likelihood in nats per character on the same 1,280 windows (40,960 targets). The float column here retains float32 quality and charges only four bits per embedding or matrix weight. Binary sizes include the complete serialized model, including the learned tree, filter seeds and stage gains.

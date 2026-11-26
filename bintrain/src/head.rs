@@ -75,3 +75,81 @@ mod tests {
         }
     }
 }
+
+/// Ranking noise-contrastive estimation. Conditioned on a bag containing one
+/// data draw and K independent noise draws, the posterior for the data index
+/// is softmax(logit - log q). Repeated token IDs remain separate draws.
+pub struct Noise {
+    pub count: usize,
+    tokens: Vec<u16>,
+    log_probability: Vec<f64>,
+}
+
+impl Noise {
+    pub fn new(count: usize, train: &[u16], vocabulary: usize) -> Self {
+        let mut tokens = train.to_vec();
+        tokens.extend((0..vocabulary).map(|id| id as u16));
+        let mut counts = vec![0usize; vocabulary];
+        for &id in &tokens {
+            counts[usize::from(id)] += 1;
+        }
+        let log_probability = counts
+            .into_iter()
+            .map(|n| (n as f64 / tokens.len() as f64).ln())
+            .collect();
+        Self {
+            count,
+            tokens,
+            log_probability,
+        }
+    }
+
+    pub fn classes(&self, target: u16, rng: &mut crate::Rng, indices: &mut [usize]) {
+        indices[0] = usize::from(target);
+        for index in &mut indices[1..] {
+            *index = usize::from(self.tokens[rng.below(self.tokens.len())]);
+        }
+    }
+
+    pub fn correction(&self, id: usize) -> f64 {
+        self.log_probability[id]
+    }
+}
+
+pub fn cross_entropy(logits: &mut [f64], target: usize, errors: &mut [i16], backward: bool) -> f64 {
+    let max = logits.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let target_logit = logits[target];
+    for x in logits.iter_mut() {
+        *x = (*x - max).exp();
+    }
+    let z: f64 = logits.iter().sum();
+    if backward {
+        for (i, (err, &x)) in errors.iter_mut().zip(logits.iter()).enumerate() {
+            *err = ((x / z - f64::from(i == target)) * 1024.).round() as i16;
+        }
+    }
+    max + z.ln() - target_logit
+}
+
+#[cfg(test)]
+mod contrastive_tests {
+    use super::*;
+
+    #[test]
+    fn repeated_noise_classes_contribute_to_the_same_weight() {
+        let sampler = Noise::new(2, &[0, 0, 1], 2);
+        let classes = [0, 1, 0];
+        let mut scores = classes.map(|i| [0.25, 0.75][i] - sampler.correction(i));
+        let original = scores;
+        let mut errors = [0i16; 3];
+        cross_entropy(&mut scores, 0, &mut errors, true);
+        let derivative = |delta: f64| {
+            let mut logits = std::array::from_fn::<_, 3, _>(|j| {
+                original[j] + if classes[j] == 0 { delta } else { 0. }
+            });
+            cross_entropy(&mut logits, 0, &mut [], false)
+        };
+        let slope = (derivative(1e-5) - derivative(-1e-5)) / 2e-5;
+        assert!((slope - f64::from(errors[0] + errors[2]) / 1024.).abs() < 1. / 1024.);
+    }
+}

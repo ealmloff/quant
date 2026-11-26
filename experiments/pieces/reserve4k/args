@@ -1,0 +1,1 @@
+pieces=experiments/pieces/u4096.uni d=128 hx=0 bsz=48 steps=3400 threads=1 ev=200 r0=0.003 rb=0.1 ls=0.7 dec=6 wmul=1.5 attfallback=1 pinit=1 name=reserve4k bos=1 negatives=64 vk=lookup attchannels=24 previous=1
