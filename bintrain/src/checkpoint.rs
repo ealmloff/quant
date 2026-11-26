@@ -37,6 +37,7 @@ impl Model {
         vocabulary: &[u8],
         compact: bool,
         seed: u64,
+        mixed: bool,
     ) -> io::Result<()> {
         let mut data = self.header(vocabulary);
         let offset = data.len() + 8;
@@ -57,7 +58,8 @@ impl Model {
             wrapper.extend(zstd::bulk::compress(&data, 12)?);
             data = wrapper;
         } else if compact {
-            self.xor_initial_body(&mut data, offset - 8, seed)?;
+            let mut masks = mixed.then(|| vec![0; self.body_tile_count().div_ceil(8)]);
+            self.xor_initial_body(&mut data, offset - 8, seed, masks.as_deref_mut(), true)?;
             let dict = self
                 .context_vocab
                 .as_ref()
@@ -72,8 +74,13 @@ impl Model {
                 Some(bytes) => bytes,
                 None => crate::context_codec::encode(data, offset, &dict.parents, self.w * 8)?,
             };
-            let mut wrapper = b"BSZ1".to_vec();
+            let mut wrapper = if mixed { b"BMX1" } else { b"BSZ1" }.to_vec();
             wrapper.extend(seed.to_le_bytes());
+            if let Some(bits) = masks {
+                let size = u32::try_from(bits.len()).map_err(|_| io::ErrorKind::InvalidInput)?;
+                wrapper.extend(size.to_le_bytes());
+                wrapper.extend(bits);
+            }
             wrapper.extend(data);
             data = wrapper;
         }
@@ -82,10 +89,26 @@ impl Model {
         fs::rename(temporary, path)
     }
 
+    fn body_tile_count(&self) -> usize {
+        self.layers
+            .iter()
+            .flat_map(|ly| [&ly.qkv, &ly.ao, &ly.m1, &ly.m2])
+            .map(|lin| lin.b.w.len().div_ceil(2048))
+            .sum()
+    }
+
     // Lin matrices are originally drawn in this order from one SplitMix64
     // stream. The serialized seed makes unflipped body weights reproducible.
-    fn xor_initial_body(&self, data: &mut [u8], header: usize, seed: u64) -> io::Result<()> {
+    fn xor_initial_body(
+        &self,
+        data: &mut [u8],
+        header: usize,
+        seed: u64,
+        mut masks: Option<&mut [u8]>,
+        encode: bool,
+    ) -> io::Result<()> {
         let mut rng = crate::Rng(seed);
+        let mut tile = 0;
         let mut offset = header + 16 + 8 * (self.emb.w.len() + self.head.w.len()) + 4 * self.v;
         for ly in &self.layers {
             let mats = [&ly.qkv, &ly.ao, &ly.m1, &ly.m2];
@@ -105,10 +128,29 @@ impl Model {
                 let slice = data
                     .get_mut(starts[i]..starts[i] + len)
                     .ok_or(io::ErrorKind::UnexpectedEof)?;
-                for word in slice.chunks_exact_mut(8) {
-                    for (b, mask) in word.iter_mut().zip(rng.next().to_le_bytes()) {
-                        *b ^= mask;
+                for bytes in slice.chunks_mut(2048 * 8) {
+                    let bit = 1 << (tile % 8);
+                    let literal = !encode && masks.as_ref().is_some_and(|m| m[tile / 8] & bit != 0);
+                    let original = (encode && masks.is_some()).then(|| bytes.to_vec());
+                    for word in bytes.chunks_exact_mut(8) {
+                        let random = rng.next().to_le_bytes();
+                        if !literal {
+                            for (value, mask) in word.iter_mut().zip(random) {
+                                *value ^= mask;
+                            }
+                        }
                     }
+                    // Structured signs can compress better directly than as deltas
+                    // from a random matrix. Both representations decode losslessly.
+                    if let (Some(raw), Some(m)) = (original, masks.as_deref_mut()) {
+                        if zstd::bulk::compress(&raw, 1)?.len()
+                            < zstd::bulk::compress(bytes, 1)?.len()
+                        {
+                            bytes.copy_from_slice(&raw);
+                            m[tile / 8] |= bit;
+                        }
+                    }
+                    tile += 1;
                 }
             }
             offset += 4 * (ly.att.len() + mats.iter().map(|m| m.th.len()).sum::<usize>());
@@ -117,9 +159,22 @@ impl Model {
     }
     pub fn load_weights(&mut self, path: &Path, vocabulary: &[u8]) -> io::Result<()> {
         let data = fs::read(path)?;
-        let (data, seed) = if data.starts_with(b"BSZ1") {
+        let mixed = data.starts_with(b"BMX1");
+        let mut masks = None;
+        let (data, seed) = if mixed || data.starts_with(b"BSZ1") {
             let mut bytes = &data[4..];
             let seed = u64::from_le_bytes(read_number(&mut bytes)?);
+            if mixed {
+                let size = u32::from_le_bytes(read_number(&mut bytes)?) as usize;
+                if size != self.body_tile_count().div_ceil(8) {
+                    return Err(io::ErrorKind::InvalidData.into());
+                }
+                let (raw, rest) = bytes
+                    .split_at_checked(size)
+                    .ok_or(io::ErrorKind::UnexpectedEof)?;
+                masks = Some(raw.to_vec());
+                bytes = rest;
+            }
             if !(bytes.starts_with(b"BCZ1") || bytes.starts_with(b"BOZ1")) {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidData,
@@ -167,7 +222,7 @@ impl Model {
         };
         let mut data = data;
         if let Some(seed) = seed {
-            self.xor_initial_body(&mut data, header.len(), seed)?;
+            self.xor_initial_body(&mut data, header.len(), seed, masks.as_deref_mut(), false)?;
         }
         let invalid = || {
             io::Error::new(

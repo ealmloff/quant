@@ -1,0 +1,188 @@
+"""Rebuild the standalone prose panel from committed scores and inference files."""
+
+from pathlib import Path
+import json
+import statistics
+from benchmark import PROMPTS
+from results import ROOT, aggregate, recall
+
+
+def read(p):
+    return json.loads(p.read_text())
+
+
+def names(p):
+    return sum(pair["correct"] == 2 for pair in read(p))
+
+
+def update():
+    site = ROOT.parents[1] / "web/context-results.json"
+    rows = read(site)
+    prior = {(r["label"], r["arm"]): r for r in rows if r.get("study") == "prose"}
+    rows = [r for r in rows if r.get("study") != "prose"]
+    studies = [
+        ("word", "Two blocks · 6,400 updates", 892928),
+        ("seven", "Seven blocks · 48 updates", 300001280),
+        ("ranked-seven", "Seven blocks · 160 updates", 300001280),
+        ("smooth-seven", "Seven blocks · 96 updates, soft targets", 300001280),
+        (
+            "coordinate-seven",
+            "Seven blocks · 280 updates, one block per step",
+            300001280,
+        ),
+    ]
+    for folder, label, bits in studies:
+        path = ROOT / folder
+        for arm in ("learned", "frozen"):
+            row = prior.get((label, arm.title()), {})
+            checkpoint = path / (arm + (".bgz" if folder == "word" else ".bsz"))
+            codec = (
+                path / "pieces.bin"
+                if folder == "coordinate-seven"
+                else ROOT / "word/pieces.bin"
+            )
+            side = [codec]
+            if bits == 300001280:
+                side.append(
+                    path / "contexts.bin"
+                    if folder == "coordinate-seven"
+                    else ROOT / "seven/contexts.bin"
+                )
+            row.update(
+                study="prose",
+                label=label,
+                bits=bits,
+                arm=arm.title(),
+                checkpoint_bytes=checkpoint.stat().st_size,
+                bytes=sum(p.stat().st_size for p in [checkpoint, *side]),
+                prompts=PROMPTS,
+                samples=read(path / f"{arm}-test.json")["samples"],
+                recall=recall(path, arm)["both"],
+            )
+            for split in ("dev", "test", "confirm"):
+                if (path / f"{arm}-{split}.json").exists():
+                    row[split] = aggregate(
+                        path, arm, split, "frozen" if arm == "learned" else None
+                    )
+            if folder == "coordinate-seven":
+                metrics = read(path / f"{arm}-training.json")
+                time = (path / f"{arm}-fit.txt").read_text().splitlines()[-1].split()
+                audit = read(path / "projection-changes.json")
+                perf = [
+                    line.split()
+                    for line in (path / f"{arm}-generation.txt")
+                    .read_text()
+                    .splitlines()
+                ]
+                row.update(
+                    names=names(path / f"{arm}-names.json"),
+                    updates=metrics["steps"][-1],
+                    windows_per_update=metrics["batch"],
+                    training_seconds=metrics["training_seconds"],
+                    wall_seconds=float(time[0]),
+                    peak_rss_kib=int(time[-1]),
+                    generation_us_per_byte=statistics.median(
+                        float(x[4]) * 1e6 / int(x[0]) for x in perf
+                    ),
+                    changed_projections=[
+                        sum(layer[k] for layer in audit) if arm == "learned" else 0
+                        for k in ("q", "k", "v", "ao", "m1", "m2")
+                    ],
+                )
+            rows.append(row)
+    specs = [
+        ("name-seven", "Training-text name initialization", "fitted", "control"),
+        ("verified-seven", "98 updates · mean replay loss", "mean", "frozen"),
+        ("verified-seven", "98 updates · paired name margins", "paired", "frozen"),
+        (
+            "verified-seven",
+            "98 updates · contrastive name training",
+            "contrast",
+            "frozen",
+        ),
+        (
+            "verified-seven",
+            "98 updates · capped contrastive updates",
+            "capped",
+            "frozen",
+        ),
+    ]
+    files = ROOT / "coordinate-seven"
+    for folder, label, learned, control in specs:
+        path = ROOT / folder
+        for arm in (learned, control):
+            checkpoint = path / f"{arm}.bmx"
+            result = {
+                "study": "prose",
+                "label": label,
+                "arm": arm.title(),
+                "bits": 300001280,
+                "checkpoint_bytes": checkpoint.stat().st_size,
+                "bytes": sum(
+                    file.stat().st_size
+                    for file in (
+                        checkpoint,
+                        files / "pieces.bin",
+                        files / "contexts.bin",
+                    )
+                ),
+                "prompts": PROMPTS,
+                "samples": read(path / f"{arm}-test.json")["samples"],
+                "names": names(path / f"{arm}-names.json"),
+                "fresh_names": names(path / f"{arm}-fresh-names.json"),
+                "recall": recall(path, arm)["both"],
+            }
+            for split in ("dev", "test", "confirm"):
+                result[split] = aggregate(
+                    path, arm, split, control if arm == learned else None
+                )
+            if folder == "verified-seven":
+                schedule = (
+                    "contrast-frozen"
+                    if arm == control and learned in ("contrast", "capped")
+                    else arm
+                )
+                stats = read(path / f"{schedule}-training.json")
+                wall, _, rss = (
+                    (path / f"{schedule}-fit.txt").read_text().splitlines()[-1].split()
+                )
+                perf = [
+                    line.split()
+                    for line in (path / f"{arm}-generation.txt")
+                    .read_text()
+                    .splitlines()
+                ]
+                keys = ("q", "k", "v", "ao", "m1", "m2")
+                changes = read(path / f"{arm}-changes.json") if arm != control else []
+                result.update(
+                    changed_projections=[
+                        sum(block[key] for block in changes) for key in keys
+                    ],
+                    updates=stats["steps"][-1],
+                    windows_per_update=stats["batch"],
+                    training_seconds=stats["training_seconds"],
+                    wall_seconds=float(wall),
+                    peak_rss_kib=int(rss),
+                    generation_us_per_byte=statistics.median(
+                        float(x[4]) * 1e6 / int(x[0]) for x in perf
+                    ),
+                )
+            rows.append(result)
+    path = ROOT / "benchmark"
+    gpt = prior["GPT-2 small", "Reference"]
+    gpt.update(
+        {split: aggregate(path, "gpt2", split) for split in ("dev", "test", "confirm")}
+    )
+    gpt["names"] = names(path / "gpt2-names.json")
+    gpt["fresh_names"] = names(path / "gpt2-fresh-names.json")
+    x = [r["nll"] for r in read(path / "gpt2-pairs.json")["losses"]]
+    gpt["recall"] = sum(
+        x[i] < x[i + 1] and x[i + 3] < x[i + 2] for i in range(0, len(x), 4)
+    )
+    gpt["samples"] = read(path / "gpt2-test.json")["samples"]
+    rows.append(gpt)
+    site.write_text(json.dumps(rows, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    update()

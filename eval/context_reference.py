@@ -15,9 +15,18 @@ def unpack(checkpoint, vocab, alphabet, changed=None):
     if data.startswith(b"BGATES1"):
         return io.BufferedReader(io.BytesIO(data))
     seed = None
-    if data.startswith(b"BSZ1"):
+    tile_mask = None
+    tile_index = 0
+    if data.startswith((b"BSZ1", b"BMX1")):
         seed = int.from_bytes(data[4:12], "little")
-        data = data[12:]
+        if data.startswith(b"BMX1"):
+            offset = 16 + int.from_bytes(data[12:16], "little")
+            tile_mask = np.unpackbits(
+                np.frombuffer(data[16:offset], np.uint8), bitorder="little"
+            )
+        else:
+            offset = 12
+        data = data[offset:]
     magic = data[:4]
     assert magic in (b"BOZ1", b"BCZ1")
     payload = subprocess.run(
@@ -87,9 +96,7 @@ def unpack(checkpoint, vocab, alphabet, changed=None):
                 words = np.frombuffer(tail, "<u8", height * wi, offset)
                 offset += words.nbytes
                 matrices.append(words)
-            if changed is not None:
-                # The stored words are XOR deltas from the initialization.
-                changed.append([int(np.bitwise_count(w).sum()) for w in matrices])
+            differences = [0] * len(matrices)
             for i in [1, 3, 0, 2]:
                 words = matrices[i]
                 z = np.arange(
@@ -97,10 +104,28 @@ def unpack(checkpoint, vocab, alphabet, changed=None):
                 ) * np.uint64(0x9E3779B97F4A7C15) + np.uint64(seed)
                 z = (z ^ (z >> 30)) * np.uint64(0xBF58476D1CE4E5B9)
                 z = (z ^ (z >> 27)) * np.uint64(0x94D049BB133111EB)
-                words ^= z ^ (z >> 31)
+                random = z ^ (z >> 31)
+                if tile_mask is not None:
+                    tiles = (len(words) + 2047) // 2048
+                    literal = np.repeat(
+                        tile_mask[tile_index : tile_index + tiles], 2048
+                    )[: len(words)]
+                    literal = literal.astype(bool)
+                    if changed is not None:
+                        differences[i] = int(
+                            np.bitwise_count(words[literal] ^ random[literal]).sum()
+                        ) + int(np.bitwise_count(words[~literal]).sum())
+                    random[literal] = 0
+                    tile_index += tiles
+                elif changed is not None:
+                    differences[i] = int(np.bitwise_count(words).sum())
+                words ^= random
                 index += len(words)
+            if changed is not None:
+                changed.append(differences)
             offset += 4 * ((7 + mh) * d + h * (t + 1))
         assert offset == len(tail)
+        assert tile_mask is None or 0 <= len(tile_mask) - tile_index < 8
     raw = tag + b"\n" + header + b"\n" + body[:8] + rows.tobytes() + tail
     return io.BufferedReader(io.BytesIO(raw))
 

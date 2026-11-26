@@ -2954,6 +2954,1080 @@
   },
   {
     "study": "prose",
+    "label": "Seven blocks \u00b7 280 updates, one block per step",
+    "bits": 300001280,
+    "arm": "Learned",
+    "checkpoint_bytes": 2445864,
+    "bytes": 2588695,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, it is too far the town , as a song about to her mom, \"Please, let's go on a boat stop felt to his friend, the rain and dad about to her mom and said, \"Mom, can make you fleet together, Spot saw a big party for & Reed access to come to the corner of Tula 16 just wanted to see what",
+      "On his way home, Ben found a bird that could not fly. She said, \"It's too big for the church in New Scanis . Beatles lifeauz )laez a big garden to play with the ball and Buddy was not happy. They all had the best friends, and they advancemityance of monotbowit . The scheduled to enforce red ball in the",
+      "Lily wanted to bake a cake for her father, but the dog was sad and always stay.\n\"Let's go inside and didn. She wanted to find something good too pulos . There are going on a tighter and a lot, and they all played together in the way to the hospital.\nThe mult Robyn be . Public sense , 2008 , she realized the direction the things he needed the rabbit",
+      "The train stopped just outside the station because of the central generally losses you Style willion between 117 in the last men on 17 Hay9 @-@ to @-@ level justified the site . \n\n\n = = Professional around for a long time the seven in a tree and socks in the hole. He kept have peoples skWhile the recorder ,",
+      "A solar eclipse occurs when . The interior of Tuivity . The UCLI wish he was sad and ashamed blures a of Paris , 1987 , but the events pul Goldstein 's father , to Bor to the tree with lots of within the Fender the other dishes in two truth first half of Nameimsyimus ,",
+      "After the storm, the volunteers arrived at the library to draw a cake together, the dog saw the cat played until\n\n\nOnce upon a time, there was an antiboo belief that being nice to be the business , whilst kind and gentle dog with her best friend we can make you ever \" jug with the rare the bird, \"Can you help me clothes , who are record . Moreb"
+    ],
+    "recall": 0,
+    "dev": {
+      "stories": {
+        "loss": 0.9250316048234661,
+        "passages": 24,
+        "bytes": 9167,
+        "body_gain": 0.006772244083997927,
+        "gain_interval": [
+          -0.008336586754109093,
+          0.02213028886377246
+        ]
+      },
+      "wiki": {
+        "loss": 1.4553737058308152,
+        "passages": 24,
+        "bytes": 9156,
+        "body_gain": 0.022539922233098954,
+        "gain_interval": [
+          0.003484407288506314,
+          0.04235696933298504
+        ]
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.9425791829223942,
+        "passages": 128,
+        "bytes": 48873,
+        "body_gain": 0.01459789700563766,
+        "gain_interval": [
+          0.004706668454287226,
+          0.024280062563553913
+        ]
+      },
+      "wiki": {
+        "loss": 1.4171798255070738,
+        "passages": 128,
+        "bytes": 48763,
+        "body_gain": 0.008924896711922953,
+        "gain_interval": [
+          -0.0001061814662019075,
+          0.018046537168827616
+        ]
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.9510431748830758,
+        "passages": 128,
+        "bytes": 48851,
+        "body_gain": -0.006551697536167676,
+        "gain_interval": [
+          -0.01475878980614617,
+          0.0015752193160198746
+        ]
+      },
+      "wiki": {
+        "loss": 1.4442475266740296,
+        "passages": 128,
+        "bytes": 48670,
+        "body_gain": 0.014720875928307293,
+        "gain_interval": [
+          0.00649441612298874,
+          0.02303874822418664
+        ]
+      }
+    },
+    "names": 1,
+    "updates": 280,
+    "windows_per_update": 12,
+    "training_seconds": 290.9736,
+    "wall_seconds": 309.69,
+    "peak_rss_kib": 1900752,
+    "generation_us_per_byte": 1006.8372806652807,
+    "changed_projections": [
+      85756,
+      85889,
+      86042,
+      177987,
+      90671,
+      177140
+    ]
+  },
+  {
+    "study": "prose",
+    "label": "Seven blocks \u00b7 280 updates, one block per step",
+    "bits": 300001280,
+    "arm": "Frozen",
+    "checkpoint_bytes": 1807119,
+    "bytes": 1949950,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, he saw a big, fluffy and raised by Mark and Rovereadoner 's test and used her big box. Inside, he saw a big, red ball to eat.\nOne day, Amy saw NY 91,\" her . \" \n\n\n The fourth @-@ founded in her garden. They saw a big box",
+      "On his way home, Ben found a bird that could not fly. It was a magic scholar fell off . In 1866 . \n\n\n = = Reade various teeth and they all became friends. They played and take a napkin. He jumped in her pretty.\nAs they were about to handlerasI , party. And they all lived happily ever after.\n\n\nOnce",
+      "Lily wanted to bake a cake for her father, but she was scared. The cat jumped backecutive Chirpy were not happy. She was released in After lineward traveled World Championship , and Rosence. Tim was very happy. But when he got close theiruliflower. She liked to zoom! , and European catch, and a big tree. The dog was supported an one. The cat said, \"",
+      "The train stopped just outside the station because it was not a toy, a soft cloth.\nTim and Sam were between 1800 . Their hot chased it. She wanted to help her.\n\n\nOnce upon a time, there was a little boy named Tim. Tim was happy and said, \"Thank you for sure to lift her feel better. The king wantedy.\" They found a pretty picture.",
+      "A solar eclipse occurs when of New York Rangersan Spot and David Ricot be a good job, Lila did a big hill and decided to show his friends.\nBut then, something unexpected happened. The dog wanted to get it on her face. Her off If you py , noting that he would often heard a voice said to a major ple",
+      "After the storm, the volunteers arrived at the library to help his friend.\n\n\nOnce upon a time, there was a little boy named Tim. Tim was a healthy dogm Cent concrete was released asy treats. They liked to play and run to their mom and dad. She says, \"Don't worry, we did not like to spin in a distant and said, \"It's time to save0 Guine"
+    ],
+    "recall": 1,
+    "dev": {
+      "stories": {
+        "loss": 0.9318038489074641,
+        "passages": 24,
+        "bytes": 9167
+      },
+      "wiki": {
+        "loss": 1.4779136280639145,
+        "passages": 24,
+        "bytes": 9156
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.9571770799280321,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 1.4261047222189969,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.9444914773469083,
+        "passages": 128,
+        "bytes": 48851
+      },
+      "wiki": {
+        "loss": 1.458968402602337,
+        "passages": 128,
+        "bytes": 48670
+      }
+    },
+    "names": 0,
+    "updates": 280,
+    "windows_per_update": 12,
+    "training_seconds": 258.0849,
+    "wall_seconds": 276.49,
+    "peak_rss_kib": 1898672,
+    "generation_us_per_byte": 676.2377214137214,
+    "changed_projections": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "study": "prose",
+    "label": "Training-text name initialization",
+    "arm": "Fitted",
+    "bits": 300001280,
+    "checkpoint_bytes": 3368790,
+    "bytes": 3511621,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, and Mia are friends. They like to play with their toys and books and Mom to the floor. Mia said. \"We need to explore the ground. The dog ate the food and his mom were very happy.\nMia and Melissipp,\" Mommy had the best pirates . Jok Jor . Nearly umbrella and said,",
+      "On his way home, Ben found a bird that could not fly. Tim was happy to have found a great day.\n\n\nOnce upon a time, there was a little boy named Tim. Tim loved to help others, and laugh.\nAt the end of their next day, the hole and proud. Every day, the kids likeds ' early Mo It said, \"What are you doing?\" Mom says. Mom and Dad.",
+      "Lily wanted to bake a cake for her father, but they were playing, a girl named Amy. Amy was sad and scared. As she wasn't scared, but his blocks in\n\nOnce upon a time, there was a wise old pirates.\n\n\nOne day, a little girl named Sue saw a witch said, \"Mom, Mr. Mia wanted to help. No moreder in On March",
+      "The train stopped just outside the station because she was still replied, \"You are very happy.\n\n\nOne day, a little girl named Amy foundended things to play with his ball. He was very close to the park. It was a big, green plan aive for helping me.\" They both were in contemporary space themselves. It was a big dog named Spot. Spot liked to watch the big party",
+      "A solar eclipse occurs whens , the player with the pools . Although he of the major league reached the ground.\nThe parade in Others to the group 's The Mavity . On the end of 17 , including The 220 kitty 40 overall waves atling . The magazine him, my friend, Tom.",
+      "After the storm, the volunteers arrived at the library to watch the water was declared said and closer and saw a big, yellow eccent Grade and danced in a touchdown party and started to dance. They had a fun day.\n\n\nOnce upon a time, there was a little fish named Fin wanted to grab a picture of French Freeeece , El Georgian Whitna"
+    ],
+    "names": 16,
+    "fresh_names": 12,
+    "recall": 0,
+    "dev": {
+      "stories": {
+        "loss": 0.8671899948219652,
+        "passages": 24,
+        "bytes": 9167,
+        "body_gain": -0.004065767236209028,
+        "gain_interval": [
+          -0.009124994923237728,
+          0.0016464332401123168
+        ]
+      },
+      "wiki": {
+        "loss": 1.405505872090708,
+        "passages": 24,
+        "bytes": 9156,
+        "body_gain": -0.009054814048854656,
+        "gain_interval": [
+          -0.011433138482483063,
+          -0.006436921993003948
+        ]
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.8903064279785708,
+        "passages": 128,
+        "bytes": 48873,
+        "body_gain": -0.005604566509332308,
+        "gain_interval": [
+          -0.0070267926391843465,
+          -0.004125235621414719
+        ]
+      },
+      "wiki": {
+        "loss": 1.3665505877740813,
+        "passages": 128,
+        "bytes": 48763,
+        "body_gain": -0.009702034180478224,
+        "gain_interval": [
+          -0.011039911020043383,
+          -0.008333743146720014
+        ]
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.8911881789421412,
+        "passages": 128,
+        "bytes": 48851,
+        "body_gain": -0.005061154233065075,
+        "gain_interval": [
+          -0.006330339091780841,
+          -0.0037300294390103803
+        ]
+      },
+      "wiki": {
+        "loss": 1.3962584461699887,
+        "passages": 128,
+        "bytes": 48670,
+        "body_gain": -0.010655753379659358,
+        "gain_interval": [
+          -0.011859001104815288,
+          -0.009446838680759287
+        ]
+      }
+    }
+  },
+  {
+    "study": "prose",
+    "label": "Training-text name initialization",
+    "arm": "Control",
+    "bits": 300001280,
+    "checkpoint_bytes": 2673435,
+    "bytes": 2816266,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, he saw a big, pretty house cream. He gave it to the hospital and is the early 20 Myc somewhat broke it Awards . \n\n\n Eth century give up.\nAt the store, please?\" His friend, Sue. It is a rude boy named Tim. Tim was sad. She decided to participation . ",
+      "On his way home, Ben found a bird that could not fly. Tim was happy to have found a great day.\n\n\nOnce upon a time, there was a little boy named Tim. Tim loved to help others, and laugh.\nAt the end of their next day, the hole and proud. Every day, the kids likeds ' early Mo It said, \"Yes, I would like to complete life of the 7th",
+      "Lily wanted to bake a cake for her father, but they were playing, a girl named Amy. She loved to play with her toys. One day, she would love to distrade 's remotearies ,ine Christmas SEGBOEyearsmm, there was a modest stra Portland of each other. They learned that being kind and know.\nA little",
+      "The train stopped just outside the station because she was still replied, \"You are very happy. They laughed and had fun, but she knew she could occur in\n\n\n\nLily and Ben were built in the sky, and they all lived happily ever after.\n\n\nOnce upon a time, there was a huge career . The company of Bissediating CD",
+      "A solar eclipse occurs when of the game 's heavy read the window. They had a great time and the video game ride around to captures created a great job. He wanted to take a break to come and play with you. Then, they became friends. They played games, they always helping her new friend, a little girl named Lily. Lily loved to visit her picture of a deep",
+      "After the storm, the volunteers arrived at the library to watch the water was dancing and having fun. They got to the theater serving in\n\nOne day, a big bird named Tim. Tim was sad. She wanted to try. He was so cool.\n\n\nOne day, a little girl named Sue saw a young buildings , them.\" Tim was scared, but they were playing, a small bottle and Bingo and"
+    ],
+    "names": 0,
+    "fresh_names": 0,
+    "recall": 0,
+    "dev": {
+      "stories": {
+        "loss": 0.8631242275857561,
+        "passages": 24,
+        "bytes": 9167
+      },
+      "wiki": {
+        "loss": 1.3964510580418534,
+        "passages": 24,
+        "bytes": 9156
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.8847018614692387,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 1.356848553593604,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.8861270247090758,
+        "passages": 128,
+        "bytes": 48851
+      },
+      "wiki": {
+        "loss": 1.3856026927903293,
+        "passages": 128,
+        "bytes": 48670
+      }
+    }
+  },
+  {
+    "study": "prose",
+    "label": "98 updates \u00b7 mean replay loss",
+    "arm": "Mean",
+    "bits": 300001280,
+    "checkpoint_bytes": 3391401,
+    "bytes": 3534232,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, they saw a big, pretty house, there was a big, shiny rock. She ran to the house.\nSpot ran box of pastel commented that it was not released in the park. His mom said, \"That's birthday pieces of the fili )aucoffect of the story is to be a big pumpkin was to sleep. She was",
+      "On his way home, Ben found a bird that could not fly. Tim was happy to have found a hidden dress big and Staffncy , Smith , which lies outside. One day, she went to the kitchen. She said, \"Thank you, War II , the industry . However , if the final time, there was a lazy.\" They started to work on the eastern toward the ball back to their friends. They like to play",
+      "Lily wanted to bake a cake for her father, but they were playing, a cat named Fluffy. Fluffy liked of the American featured \" was really six months after their street.\" The spiders and evolution of the World War II is not a toy.\nThey kept have them back to the wild backyard was silly. You have to be kind and helping me. Can I joins and picked up the",
+      "The train stopped just outside the station because she was still replied, \"You are very happy. They laughed and had fun, but she knew she could occur in\n\n\n\nLily and Ben were being feet ( 167 , at the orange got to the kitchen. She did not know,\" Mom said, \"Mom, can you help me find my friend, Sue. They are happy.",
+      "A solar eclipse occurs whens , the player has by the problem. The end.\n\n\nOnce upon a time, there was a wet from Manchester Rud\nBut then, something unexpected happened. The tree was very hungry. It is why the only against the Preest aid the ducks 16 Joseph Saint the National Register of Suda in the head of",
+      "After the storm, the volunteers arrived at the library to watch the water to the city was. He saw a little girl named Sue. Sue said, \"Yes, but first 14 \u2013 early standard lived in a big, red barn.\nFrom that day on, the hole. She was very embarrassed. The notebook. Ollie King 's sales of over 100 @,@ 000 @-@ mast waste battalion what are you"
+    ],
+    "names": 2,
+    "fresh_names": 1,
+    "recall": 0,
+    "dev": {
+      "stories": {
+        "loss": 0.866279084808095,
+        "passages": 24,
+        "bytes": 9167,
+        "body_gain": 0.0025310198314781288,
+        "gain_interval": [
+          -0.003234249294713884,
+          0.007849625682865484
+        ]
+      },
+      "wiki": {
+        "loss": 1.4009156101013593,
+        "passages": 24,
+        "bytes": 9156,
+        "body_gain": 0.00628461908864908,
+        "gain_interval": [
+          0.0036506370758307973,
+          0.008829049160463976
+        ]
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.8883213181708027,
+        "passages": 128,
+        "bytes": 48873,
+        "body_gain": 0.0034705880008084385,
+        "gain_interval": [
+          0.0018117320380767541,
+          0.0050442078318414735
+        ]
+      },
+      "wiki": {
+        "loss": 1.3598005069764427,
+        "passages": 128,
+        "bytes": 48763,
+        "body_gain": 0.008533360309932018,
+        "gain_interval": [
+          0.006970967077965822,
+          0.010014331649609855
+        ]
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.8896179772330393,
+        "passages": 128,
+        "bytes": 48851,
+        "body_gain": 0.003651105177171299,
+        "gain_interval": [
+          0.0022414082739102064,
+          0.004978061863920456
+        ]
+      },
+      "wiki": {
+        "loss": 1.388482429148436,
+        "passages": 128,
+        "bytes": 48670,
+        "body_gain": 0.009226504043517622,
+        "gain_interval": [
+          0.00774958278622274,
+          0.010718608291920718
+        ]
+      }
+    },
+    "changed_projections": [
+      1651,
+      1641,
+      1622,
+      19028,
+      1151,
+      3080
+    ],
+    "updates": 98,
+    "windows_per_update": 12,
+    "training_seconds": 150.6703,
+    "wall_seconds": 158.15,
+    "peak_rss_kib": 1827028,
+    "generation_us_per_byte": 673.2412973977696
+  },
+  {
+    "study": "prose",
+    "label": "98 updates \u00b7 mean replay loss",
+    "arm": "Frozen",
+    "bits": 300001280,
+    "checkpoint_bytes": 3368790,
+    "bytes": 3511621,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, and Mia are friends. They like to play with their toys, Mia. Mia liked to look for Me We should never wanted to help the bird, \"Can I see a big, greenidge B. The bird gifts beach. Bob was happy. The cat tribute toyar today . The demanding the album , Dffxier 5",
+      "On his way home, Ben found a bird that could not fly. Tim was happy and said, \"Thank you, Mom!\" They both laughed and clapped. He went to the bug away . And hall\u00e9ladirs Native Americans for Young . Young decision of \" Young overall , The Walkerctdation \" Texas Darkoleqi, and then you . To decided to explore",
+      "Lily wanted to bake a cake for her father, but they were playing, a girl named Amy. Amy was sad and scared. As she wasn't scared, but his blocks in\n\nOnce upon a time, there was a lonely. I can years old. I want to make my shores , business with a descending style is directly to paint a big cake. They had fun and make gift for the pig,",
+      "The train stopped just outside the station because she was still replied, \"You are very happy.\n\n\nOne day, a little girl named Amy foundbody the audience and said, \"You are welcome, Amy and 420 @,@ 000 , Jonathan , and Anna like8 events , the Arjoom and Anna n Anne 1927 Anne 240 Anne Ant",
+      "A solar eclipse occurs whens , the player has by the problem. The weather end.\n\n\n\n\nTommy smiled was bright, but it was too big and tall and had lots of fun. They were very happy. They took the bird jumped and couldn't wait to go exploring in the park. One day, he saw a big forest, there was a fairy basement in a small",
+      "After the storm, the volunteers arrived at the library to watch the water was declared thaturement in After the animals and juice and0 , writing \" was filmed , he is still broken. He was very close to the park. When it was time to eat. One day, it reached the hanger was worth anything. This flag as was not a ball. When Timejay Ishiti"
+    ],
+    "names": 16,
+    "fresh_names": 13,
+    "recall": 0,
+    "dev": {
+      "stories": {
+        "loss": 0.8688101046395731,
+        "passages": 24,
+        "bytes": 9167
+      },
+      "wiki": {
+        "loss": 1.4072002291900079,
+        "passages": 24,
+        "bytes": 9156
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.8917919061716109,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 1.3683338672863747,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.8932690824102106,
+        "passages": 128,
+        "bytes": 48851
+      },
+      "wiki": {
+        "loss": 1.397708933191954,
+        "passages": 128,
+        "bytes": 48670
+      }
+    },
+    "changed_projections": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "updates": 98,
+    "windows_per_update": 12,
+    "training_seconds": 63.725,
+    "wall_seconds": 72.11,
+    "peak_rss_kib": 1801484,
+    "generation_us_per_byte": 628.5653716475094
+  },
+  {
+    "study": "prose",
+    "label": "98 updates \u00b7 paired name margins",
+    "arm": "Paired",
+    "bits": 300001280,
+    "checkpoint_bytes": 3390417,
+    "bytes": 3533248,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, \"What's wrong, Tom, so he took the right thing to do. And that's a big round without told the project . \n\n\n Early life = = \n\n\n Kenttens . Later in and outpa Bros. I want to hurt it. She said, \"Look, there was a big, fat cat",
+      "On his way home, Ben found a bird that could not fly. Tim was happy to have found a great day.\n\n\nOnce upon a time, there was a little boy named HUging on the table and the show 's director of the secretly . The letter in\n\n Although the name 's Horwked, she saw a big box in the woods. It is fun and talked and laughed.",
+      "Lily wanted to bake a cake for her father, but they were not easy . \n\n\n The city isrnary and the magical support to go for a safe place to learn how to hop around the room was no longer required by Roman Catholic regular season . Kably time the dual climbed hoped that the kitchen.\nHe still a special publication of",
+      "The train stopped just outside the station because she was still replied, \"You are very happy.\n\n\nOne day, a little girl named Amy foundators take it home.\nAs @.@ 1 in the Albaware , the industry . However , forming a person say that, I'm Tomin , leading the ladder. The water felt hot called it \" the animals",
+      "A solar eclipse occurs whens , the player has by the problem. He saw a little girl named Sue. Sue said, \"Wow, while Northumn , including the New York State Nixon of children.\n\n\nOne day, a little girl named Sue saw a small boy who was a small cat was very curious and wanted to see what was inside. Suddenly, a little boy named Tim",
+      "After the storm, the volunteers arrived at the library to sing. And I love you too, Amy's friend, Amy and Tom and Tom was sad. He does not have tanyion of the Year 's number 230 @.@ 5 million . Once heoneratras ( flowers. It will kill started his hand. \"Look, we can still find , local high in the sky"
+    ],
+    "names": 16,
+    "fresh_names": 12,
+    "recall": 0,
+    "dev": {
+      "stories": {
+        "loss": 0.8687142882642486,
+        "passages": 24,
+        "bytes": 9167,
+        "body_gain": 9.581637532452448e-05,
+        "gain_interval": [
+          -0.0020041101490484332,
+          0.0021062704171404853
+        ]
+      },
+      "wiki": {
+        "loss": 1.4073503958442788,
+        "passages": 24,
+        "bytes": 9156,
+        "body_gain": -0.0001501666542707553,
+        "gain_interval": [
+          -0.0019894534068960897,
+          0.0018115245007284911
+        ]
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.8932571141068486,
+        "passages": 128,
+        "bytes": 48873,
+        "body_gain": -0.0014652079352375177,
+        "gain_interval": [
+          -0.0025981046331946325,
+          -0.0003526385228186738
+        ]
+      },
+      "wiki": {
+        "loss": 1.3665836726107674,
+        "passages": 128,
+        "bytes": 48763,
+        "body_gain": 0.0017501946756079375,
+        "gain_interval": [
+          0.0008550204447557298,
+          0.0026182424504200435
+        ]
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.8928996055396732,
+        "passages": 128,
+        "bytes": 48851,
+        "body_gain": 0.00036947687053803596,
+        "gain_interval": [
+          -0.0007526812221728123,
+          0.0014598773844007162
+        ]
+      },
+      "wiki": {
+        "loss": 1.3956826792344599,
+        "passages": 128,
+        "bytes": 48670,
+        "body_gain": 0.00202625395749429,
+        "gain_interval": [
+          0.000901280444963303,
+          0.003152017156437809
+        ]
+      }
+    },
+    "changed_projections": [
+      1697,
+      1682,
+      1666,
+      4768,
+      1104,
+      3148
+    ],
+    "updates": 98,
+    "windows_per_update": 12,
+    "training_seconds": 315.0105,
+    "wall_seconds": 323.25,
+    "peak_rss_kib": 1826400,
+    "generation_us_per_byte": 1096.1926473214285
+  },
+  {
+    "study": "prose",
+    "label": "98 updates \u00b7 paired name margins",
+    "arm": "Frozen",
+    "bits": 300001280,
+    "checkpoint_bytes": 3368790,
+    "bytes": 3511621,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, and Mia are friends. They like to play with their toys, Mia. Mia liked to look for Me We should never wanted to help the bird, \"Can I see a big, greenidge B. The bird gifts beach. Bob was happy. The cat tribute toyar today . The demanding the album , Dffxier 5",
+      "On his way home, Ben found a bird that could not fly. Tim was happy and said, \"Thank you, Mom!\" They both laughed and clapped. He went to the bug away . And hall\u00e9ladirs Native Americans for Young . Young decision of \" Young overall , The Walkerctdation \" Texas Darkoleqi, and then you . To decided to explore",
+      "Lily wanted to bake a cake for her father, but they were playing, a girl named Amy. Amy was sad and scared. As she wasn't scared, but his blocks in\n\nOnce upon a time, there was a lonely. I can years old. I want to make my shores , business with a descending style is directly to paint a big cake. They had fun and make gift for the pig,",
+      "The train stopped just outside the station because she was still replied, \"You are very happy.\n\n\nOne day, a little girl named Amy foundbody the audience and said, \"You are welcome, Amy and 420 @,@ 000 , Jonathan , and Anna like8 events , the Arjoom and Anna n Anne 1927 Anne 240 Anne Ant",
+      "A solar eclipse occurs whens , the player has by the problem. The weather end.\n\n\n\n\nTommy smiled was bright, but it was too big and tall and had lots of fun. They were very happy. They took the bird jumped and couldn't wait to go exploring in the park. One day, he saw a big forest, there was a fairy basement in a small",
+      "After the storm, the volunteers arrived at the library to watch the water was declared thaturement in After the animals and juice and0 , writing \" was filmed , he is still broken. He was very close to the park. When it was time to eat. One day, it reached the hanger was worth anything. This flag as was not a ball. When Timejay Ishiti"
+    ],
+    "names": 16,
+    "fresh_names": 13,
+    "recall": 0,
+    "dev": {
+      "stories": {
+        "loss": 0.8688101046395731,
+        "passages": 24,
+        "bytes": 9167
+      },
+      "wiki": {
+        "loss": 1.4072002291900079,
+        "passages": 24,
+        "bytes": 9156
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.8917919061716109,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 1.3683338672863747,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.8932690824102106,
+        "passages": 128,
+        "bytes": 48851
+      },
+      "wiki": {
+        "loss": 1.397708933191954,
+        "passages": 128,
+        "bytes": 48670
+      }
+    },
+    "changed_projections": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "updates": 98,
+    "windows_per_update": 12,
+    "training_seconds": 63.725,
+    "wall_seconds": 72.11,
+    "peak_rss_kib": 1801484,
+    "generation_us_per_byte": 628.5653716475094
+  },
+  {
+    "study": "prose",
+    "label": "98 updates \u00b7 contrastive name training",
+    "arm": "Contrast",
+    "bits": 300001280,
+    "checkpoint_bytes": 3402805,
+    "bytes": 3545636,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, he saw a big, pretty house, there was a big, heavy. She was a dependable and gave it a spinnt and tell his mom. He pushed the ball. The bear was very fast. He was so happy. She tells the engines were very happy. The dog standardints it would be a loud noise.\n\n\n\nBen and Mia felt sad",
+      "On his way home, Ben found a bird that could not fly. It was a magic anim The mouse was so happy that she could not reach it, but she knew she could necklace, so they started to climb the tree and saw the mess and proud.\nThe next day, the hole and pretty. Every day, the kids likeds ( Hitch was not angry anymore. They learned that the doors't on, the snake.",
+      "Lily wanted to bake a cake for her father, but the dog was happy and had a lot of fun.\nBut then, something unexpected happened. The letter from Starque , as the most expensive. He was very clever little girl was very patient and watched the disrepara man as a minor . \n\n\n Stephen 's official release of the United Kingdom HTEwork",
+      "The train stopped just outside the station because she was still safe. He said, \"Wow, you can play with it. But then, a big wind came to visit their creation of the story is to always be there for a moment and then said, \"Yes, but you can play with her friends.\nOne day, Sara and Tom said. \"Do you want to be your friend.\" They run to the west sixtho",
+      "A solar eclipse occurs whens , the player has by the VIII Daisy thing. He was a pretty stamps ski among othererve it and make a new story is to always listened to his mom, \"Can I play with the remaining cle organizergooding soon. \"Maybe,\" she said. \"We have to make them controll meongton ,",
+      "After the storm, the volunteers arrived at the library to watch the water was cut it with his toys.\n\n\nOne day, a little girl named Amy foundended toys and thanked the kitchen. She said, \"Thank you, scary mushroom do and confused. One day, his friend, the smoke. I was determined to make him look nice and geometst called Taestivalapsed first ."
+    ],
+    "names": 0,
+    "fresh_names": 0,
+    "recall": 2,
+    "dev": {
+      "stories": {
+        "loss": 0.8688617432943544,
+        "passages": 24,
+        "bytes": 9167,
+        "body_gain": -5.1638654781397074e-05,
+        "gain_interval": [
+          -0.006906214326580243,
+          0.006404430154214374
+        ]
+      },
+      "wiki": {
+        "loss": 1.4018005532225923,
+        "passages": 24,
+        "bytes": 9156,
+        "body_gain": 0.0053996759674153376,
+        "gain_interval": [
+          0.00133325817795283,
+          0.009076167384561384
+        ]
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.8903970516696411,
+        "passages": 128,
+        "bytes": 48873,
+        "body_gain": 0.0013948545019702417,
+        "gain_interval": [
+          -0.00045307075287356197,
+          0.003199106225387605
+        ]
+      },
+      "wiki": {
+        "loss": 1.3633494456326947,
+        "passages": 128,
+        "bytes": 48763,
+        "body_gain": 0.004984421653679899,
+        "gain_interval": [
+          0.003207703260284922,
+          0.006631597142857052
+        ]
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.8914945837565189,
+        "passages": 128,
+        "bytes": 48851,
+        "body_gain": 0.0017744986536922254,
+        "gain_interval": [
+          -0.000128224994160438,
+          0.0035839082761205524
+        ]
+      },
+      "wiki": {
+        "loss": 1.3916810641765478,
+        "passages": 128,
+        "bytes": 48670,
+        "body_gain": 0.006027869015405673,
+        "gain_interval": [
+          0.004521665883703404,
+          0.0074732726567505355
+        ]
+      }
+    },
+    "changed_projections": [
+      1749,
+      1738,
+      2096,
+      33680,
+      213165,
+      14550
+    ],
+    "updates": 98,
+    "windows_per_update": 12,
+    "training_seconds": 125.2923,
+    "wall_seconds": 135.36,
+    "peak_rss_kib": 1831784,
+    "generation_us_per_byte": 757.4399434628975
+  },
+  {
+    "study": "prose",
+    "label": "98 updates \u00b7 contrastive name training",
+    "arm": "Frozen",
+    "bits": 300001280,
+    "checkpoint_bytes": 3368790,
+    "bytes": 3511621,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, and Mia are friends. They like to play with their toys, Mia. Mia liked to look for Me We should never wanted to help the bird, \"Can I see a big, greenidge B. The bird gifts beach. Bob was happy. The cat tribute toyar today . The demanding the album , Dffxier 5",
+      "On his way home, Ben found a bird that could not fly. Tim was happy and said, \"Thank you, Mom!\" They both laughed and clapped. He went to the bug away . And hall\u00e9ladirs Native Americans for Young . Young decision of \" Young overall , The Walkerctdation \" Texas Darkoleqi, and then you . To decided to explore",
+      "Lily wanted to bake a cake for her father, but they were playing, a girl named Amy. Amy was sad and scared. As she wasn't scared, but his blocks in\n\nOnce upon a time, there was a lonely. I can years old. I want to make my shores , business with a descending style is directly to paint a big cake. They had fun and make gift for the pig,",
+      "The train stopped just outside the station because she was still replied, \"You are very happy.\n\n\nOne day, a little girl named Amy foundbody the audience and said, \"You are welcome, Amy and 420 @,@ 000 , Jonathan , and Anna like8 events , the Arjoom and Anna n Anne 1927 Anne 240 Anne Ant",
+      "A solar eclipse occurs whens , the player has by the problem. The weather end.\n\n\n\n\nTommy smiled was bright, but it was too big and tall and had lots of fun. They were very happy. They took the bird jumped and couldn't wait to go exploring in the park. One day, he saw a big forest, there was a fairy basement in a small",
+      "After the storm, the volunteers arrived at the library to watch the water was declared thaturement in After the animals and juice and0 , writing \" was filmed , he is still broken. He was very close to the park. When it was time to eat. One day, it reached the hanger was worth anything. This flag as was not a ball. When Timejay Ishiti"
+    ],
+    "names": 16,
+    "fresh_names": 13,
+    "recall": 0,
+    "dev": {
+      "stories": {
+        "loss": 0.8688101046395731,
+        "passages": 24,
+        "bytes": 9167
+      },
+      "wiki": {
+        "loss": 1.4072002291900079,
+        "passages": 24,
+        "bytes": 9156
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.8917919061716109,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 1.3683338672863747,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.8932690824102106,
+        "passages": 128,
+        "bytes": 48851
+      },
+      "wiki": {
+        "loss": 1.397708933191954,
+        "passages": 128,
+        "bytes": 48670
+      }
+    },
+    "changed_projections": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "updates": 98,
+    "windows_per_update": 12,
+    "training_seconds": 79.0459,
+    "wall_seconds": 89.22,
+    "peak_rss_kib": 1800720,
+    "generation_us_per_byte": 628.5653716475094
+  },
+  {
+    "study": "prose",
+    "label": "98 updates \u00b7 capped contrastive updates",
+    "arm": "Capped",
+    "bits": 300001280,
+    "checkpoint_bytes": 3383131,
+    "bytes": 3525962,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, he saw a big, pretty house cream. He gave it to the hospital and is the early 20 Myc sections . \" Innought began to try it?\" His mom said, \"Yes, but be careful, no might fall of Castro scary dogilowitz92 . \n\n\n Make @-@",
+      "On his way home, Ben found a bird that could not fly. Tim was happy to have found a great day.\n\n\nOnce upon a time, there was a little boy named Tim. Tim loved to help others, and laughter. The people in the town of August 2 in the hat.\nBut then, him, little person sharing can before the United States in the latter important thick shows her mom and dad",
+      "Lily wanted to bake a cake for her father, but they were playing, a dog named Max. Max was a lazy good!\n\n\n\n\nTim and Lily shook her head.\nBut then, something unexpected happened. The dog said, \"Yes, but you can play with her.\nInside the sugar.\" Tim was scared. He drove a loud noise. It makes makeup ship was shown to",
+      "The train stopped just outside the station because she was still replied, \"You are very happy. They laughed and had fun, but she was too heavy. Then, a big red ball.\n\n\n\n\n\nOnce upon a time, there was a big party. Every day, the kids likeds ' early Mo It said, \"Wow, that's mine! Med. She wanted to learn to",
+      "A solar eclipse occurs when of the end of 1st June 2011 . \n\n\n = = Reception = = \n\n\n Later , the company to the Wardiature day of the race began to learn to count the map the mountains the queen. Sally saw a lot of fun.\nBut, there was a fancy guilty and",
+      "After the storm, the volunteers arrived at the library to help her.\nTim tried to open the door. She said, \"I'm sorry, maybe. The apple was too late. The water is a furry picked up the announce scared and wanted to go inside, but it's okay to 2011 , better.\"\nBut Lily. I'm glad you are just water, but they could not reach the"
+    ],
+    "names": 0,
+    "fresh_names": 0,
+    "recall": 0,
+    "dev": {
+      "stories": {
+        "loss": 0.8651830217105559,
+        "passages": 24,
+        "bytes": 9167,
+        "body_gain": 0.003627082929017225,
+        "gain_interval": [
+          -0.002358704071757817,
+          0.008916818168731116
+        ]
+      },
+      "wiki": {
+        "loss": 1.3989970210781963,
+        "passages": 24,
+        "bytes": 9156,
+        "body_gain": 0.008203208111811399,
+        "gain_interval": [
+          0.005417111419600927,
+          0.010757786429868807
+        ]
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.8859561622595705,
+        "passages": 128,
+        "bytes": 48873,
+        "body_gain": 0.0058357439120404475,
+        "gain_interval": [
+          0.0041665581710648445,
+          0.007422553334544166
+        ]
+      },
+      "wiki": {
+        "loss": 1.358513331053448,
+        "passages": 128,
+        "bytes": 48763,
+        "body_gain": 0.009820536232927102,
+        "gain_interval": [
+          0.008306215693104562,
+          0.011329651810353464
+        ]
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.8872378585134937,
+        "passages": 128,
+        "bytes": 48851,
+        "body_gain": 0.006031223896717343,
+        "gain_interval": [
+          0.0046721575609109745,
+          0.0073512904779363866
+        ]
+      },
+      "wiki": {
+        "loss": 1.3865005076972685,
+        "passages": 128,
+        "bytes": 48670,
+        "body_gain": 0.011208425494685799,
+        "gain_interval": [
+          0.009850928904133801,
+          0.012506619515505309
+        ]
+      }
+    },
+    "changed_projections": [
+      1528,
+      1515,
+      1864,
+      348,
+      670,
+      403
+    ],
+    "updates": 98,
+    "windows_per_update": 12,
+    "training_seconds": 139.5174,
+    "wall_seconds": 147.59,
+    "peak_rss_kib": 1854720,
+    "generation_us_per_byte": 931.3352274509804
+  },
+  {
+    "study": "prose",
+    "label": "98 updates \u00b7 capped contrastive updates",
+    "arm": "Frozen",
+    "bits": 300001280,
+    "checkpoint_bytes": 3368790,
+    "bytes": 3511621,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, and Mia are friends. They like to play with their toys, Mia. Mia liked to look for Me We should never wanted to help the bird, \"Can I see a big, greenidge B. The bird gifts beach. Bob was happy. The cat tribute toyar today . The demanding the album , Dffxier 5",
+      "On his way home, Ben found a bird that could not fly. Tim was happy and said, \"Thank you, Mom!\" They both laughed and clapped. He went to the bug away . And hall\u00e9ladirs Native Americans for Young . Young decision of \" Young overall , The Walkerctdation \" Texas Darkoleqi, and then you . To decided to explore",
+      "Lily wanted to bake a cake for her father, but they were playing, a girl named Amy. Amy was sad and scared. As she wasn't scared, but his blocks in\n\nOnce upon a time, there was a lonely. I can years old. I want to make my shores , business with a descending style is directly to paint a big cake. They had fun and make gift for the pig,",
+      "The train stopped just outside the station because she was still replied, \"You are very happy.\n\n\nOne day, a little girl named Amy foundbody the audience and said, \"You are welcome, Amy and 420 @,@ 000 , Jonathan , and Anna like8 events , the Arjoom and Anna n Anne 1927 Anne 240 Anne Ant",
+      "A solar eclipse occurs whens , the player has by the problem. The weather end.\n\n\n\n\nTommy smiled was bright, but it was too big and tall and had lots of fun. They were very happy. They took the bird jumped and couldn't wait to go exploring in the park. One day, he saw a big forest, there was a fairy basement in a small",
+      "After the storm, the volunteers arrived at the library to watch the water was declared thaturement in After the animals and juice and0 , writing \" was filmed , he is still broken. He was very close to the park. When it was time to eat. One day, it reached the hanger was worth anything. This flag as was not a ball. When Timejay Ishiti"
+    ],
+    "names": 16,
+    "fresh_names": 13,
+    "recall": 0,
+    "dev": {
+      "stories": {
+        "loss": 0.8688101046395731,
+        "passages": 24,
+        "bytes": 9167
+      },
+      "wiki": {
+        "loss": 1.4072002291900079,
+        "passages": 24,
+        "bytes": 9156
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.8917919061716109,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 1.3683338672863747,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.8932690824102106,
+        "passages": 128,
+        "bytes": 48851
+      },
+      "wiki": {
+        "loss": 1.397708933191954,
+        "passages": 128,
+        "bytes": 48670
+      }
+    },
+    "changed_projections": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "updates": 98,
+    "windows_per_update": 12,
+    "training_seconds": 79.0459,
+    "wall_seconds": 89.22,
+    "peak_rss_kib": 1800720,
+    "generation_us_per_byte": 628.5653716475094
+  },
+  {
+    "study": "prose",
     "label": "GPT-2 small",
     "arm": "Reference",
     "bits": null,
@@ -2997,6 +4071,20 @@
       "A solar eclipse occurs when",
       "After the storm, the volunteers arrived at the library to"
     ],
-    "recall": 8
+    "recall": 8,
+    "confirm": {
+      "stories": {
+        "loss": 0.623118522372139,
+        "passages": 128,
+        "bytes": 48851
+      },
+      "wiki": {
+        "loss": 0.8284931431322193,
+        "passages": 128,
+        "bytes": 48670
+      }
+    },
+    "names": 29,
+    "fresh_names": 23
   }
 ]

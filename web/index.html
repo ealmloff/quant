@@ -25,13 +25,13 @@ pre{font:12px/1.4 var(--mono);white-space:pre-wrap;margin:0;background:var(--bg)
 <main>
 <section class="card full" id="prosePanel">
 <h2>What does the trained transformer body contribute?</h2>
-<p>Each pair uses the same initial signs, tokenizer, batches and training schedule. The frozen arm holds the attention and MLP matrices, their thresholds and the attention offsets fixed. Each test domain contains 128 held-out passages. Loss is the canonical token loss per UTF-8 byte of continuation. Lower is better.</p>
+<p>Each end-to-end comparison starts at identical weights and uses the same batches. The frozen arm holds the attention and MLP matrices, thresholds and attention offsets fixed. The name-initialization rows compare the same embedding and head before and after fitting two blocks to names in training text. Each test domain contains 128 held-out passages. Loss is the canonical token loss per UTF-8 byte of continuation. Lower is better.</p>
 <div style="overflow-x:auto"><table id="proseRows"></table></div>
 <details open><summary>Matched prompt continuations</summary>
 <div class="controls"><label>Model <select id="proseModel"></select></label><label>Prompt <select id="prosePrompt"></select></label></div>
 <pre id="proseSample"></pre>
 </details>
-<p class="muted">Recall counts how many of 12 prompt pairs prefer the correct continuation for both assignments of a fact. The binary decoder retains 16–32 input symbols and uses the same seed, temperature 0.8 and top-p 0.92 in both arms. GPT-2 uses its native tokenizer and context window.</p>
+<p class="muted">The fresh split contains 128 additional passages per domain, disjoint from development and test. The name-swapping task uses the same roster on both passage sets. Facts and names count pairs where both prompt assignments favor their matching continuation. The binary decoder retains 16–32 input symbols and uses the same seed, temperature 0.8 and top-p 0.92 in both arms. GPT-2 uses its native tokenizer and context window.</p>
 </section>
 <section class="card full" id="scalePanel">
 <h2>300 million binary weights</h2>
@@ -338,9 +338,9 @@ async function loadContextResults() {
   const fmt = (x, digits) => Number.isFinite(x) ? x.toFixed(digits) : '—';
   const prose = all.filter(r => r.study === 'prose');
   table(document.querySelector('#proseRows'),
-    ['Fit','Body','Weight signs','Stored bytes','Stories (test)','Wikipedia (test)','Recall pairs'],
+    ['Fit','Body','Weight signs','Stored bytes','Stories (test)','Wikipedia (test)','Stories (fresh)','Wikipedia (fresh)','Facts','Names (test)','Names (fresh)'],
     prose.map(r => [r.label, r.arm, r.bits?.toLocaleString() || '—', r.bytes?.toLocaleString() || '—',
-      fmt(r.test.stories.loss,4), fmt(r.test.wiki.loss,4), r.recall+'/12']));
+      fmt(r.test.stories.loss,4), fmt(r.test.wiki.loss,4), fmt(r.confirm?.stories.loss,4), fmt(r.confirm?.wiki.loss,4), r.recall+'/12', Number.isInteger(r.names) ? r.names+'/30' : '—', Number.isInteger(r.fresh_names) ? r.fresh_names+'/25' : '—']));
   if (prose.length) {
     const model = document.querySelector('#proseModel'), prompt = document.querySelector('#prosePrompt');
     prose.forEach((r,i) => model.add(new Option(r.label+' · '+r.arm, i)));

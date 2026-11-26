@@ -16,7 +16,7 @@ PROMPTS = [
 ]
 
 
-def passages(data, split, count):
+def passages(data, split, count, *, excluded=(), seed=1701):
     import pyarrow.parquet as pq
 
     stories = (data / "stories-valid.txt").read_text().split("<|endoftext|>")[1:-1]
@@ -30,6 +30,8 @@ def passages(data, split, count):
             if len(text) < 420:
                 continue
             digest = hashlib.sha256(text.encode()).hexdigest()
+            if digest in excluded:
+                continue
             if domain == "stories" and (int(digest, 16) % 2 == 0) != (split == "dev"):
                 continue
             boundary = text.find(" ", 64, 128)
@@ -37,7 +39,7 @@ def passages(data, split, count):
             if end != -1 and boundary != -1:
                 candidates[digest] = (text[:boundary], text[boundary:end])
         pool = sorted(candidates)
-        random.Random(1701).shuffle(pool)
+        random.Random(seed).shuffle(pool)
         assert len(pool) >= count
         for digest in pool[:count]:
             prefix, suffix = candidates[digest]
@@ -88,10 +90,24 @@ if __name__ == "__main__":
     p.add_argument("data", type=Path)
     p.add_argument("out", type=Path)
     p.add_argument("--reference", type=Path)
+    p.add_argument(
+        "--confirm",
+        action="store_true",
+        help="Use fresh passages excluding the committed development and test manifests",
+    )
     args = p.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    for split, n in [("dev", 24), ("test", 128)]:
-        rows = passages(args.data, split, n)
+    excluded = set()
+    if args.confirm:
+        for split in ("dev", "test"):
+            manifest = Path(__file__).with_name("benchmark") / f"{split}.json"
+            excluded.update(row["id"] for row in json.loads(manifest.read_text()))
+    for split, n in (
+        [("confirm", 128)] if args.confirm else [("dev", 24), ("test", 128)]
+    ):
+        rows = passages(
+            args.data, split, n, excluded=excluded, seed=53681 if args.confirm else 1701
+        )
         (args.out / f"{split}.json").write_text(json.dumps(rows))
         if args.reference:
             result = reference(args.reference, rows, split == "test")

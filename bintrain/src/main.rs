@@ -23,6 +23,8 @@ mod tree_head;
 mod unary_init;
 mod gate_fit;
 mod frozen_gates;
+mod gated_decode;
+mod block_search;
 mod projection_cache;
 mod residual_fit;
 mod context_vocab;
@@ -127,6 +129,23 @@ unsafe fn hd64(x: &[u64], w: &[u64], wi: usize, out: &mut [u32; 64]) {
             let c = pc256(_mm256_xor_si256(xv, _mm256_loadu_si256(w.as_ptr().add(4 * k) as *const __m256i)));
             let s = _mm256_add_epi64(c, _mm256_unpackhi_epi64(c, c));
             out[2 * k] = _mm256_extract_epi64(s, 0) as u32; out[2 * k + 1] = _mm256_extract_epi64(s, 2) as u32;
+        }
+    } else if wi == 32 {
+        // Eight 256-bit XORs per 2,048-bit row. Each byte sum is at
+        // most 64, so reduce to 64-bit lanes only once per row.
+        let lut = _mm256_setr_epi8(0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4,0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4);
+        let mask = _mm256_set1_epi8(15);
+        for (dst,row) in out.iter_mut().zip(w.chunks_exact(32)) {
+            let mut sum = _mm256_setzero_si256();
+            for j in (0..32).step_by(4) {
+                let v = _mm256_xor_si256(_mm256_loadu_si256(x.as_ptr().add(j).cast()), _mm256_loadu_si256(row.as_ptr().add(j).cast()));
+                let low = _mm256_shuffle_epi8(lut, _mm256_and_si256(v, mask));
+                let high = _mm256_shuffle_epi8(lut, _mm256_and_si256(_mm256_srli_epi16(v, 4), mask));
+                sum = _mm256_add_epi8(sum, _mm256_add_epi8(low, high));
+            }
+            let lanes = _mm256_sad_epu8(sum, _mm256_setzero_si256());
+            let pair = _mm_add_epi64(_mm256_castsi256_si128(lanes), _mm256_extracti128_si256(lanes, 1));
+            *dst = (_mm_extract_epi64(pair, 0) + _mm_extract_epi64(pair, 1)) as u32;
         }
     } else if wi % 4 == 0 {
         for k in 0..64 {
@@ -419,7 +438,7 @@ impl Lin {
     }
 }
 struct Layer { frozen: Option<(frozen_gates::Gates, frozen_gates::Gates)>, qkv: Lin, ao: Lin, m1: Lin, m2: Lin, att: Vec<i32> } // att = H thresholds then H*T relative biases
-struct Model { active_layer: Option<usize>, recall_strength:i32, soft:Option<soft_targets::Teacher>, rank_fallback:bool, skip:Option<lexical_skip::Skip>, unary_groups:Option<Vec<u8>>, tree:Option<tree_head::Tree>, context_vocab:Option<context_vocab::ContextVocab>, attention_channels:u64, previous_keys:bool, noise: Option<head::Noise>, self_attention_only: bool, attention_fallback: bool, d: usize, w: usize, v: usize, rule: Rule, emb: BitT, layers: Vec<Layer>, head: BitT, hb: Vec<i32>, wa: i32, fin: Option<Lin>, hw: usize, embedding: embedding::Layout }
+struct Model { gated_decode: bool, active_layer: Option<usize>, recall_strength:i32, soft:Option<soft_targets::Teacher>, rank_fallback:bool, skip:Option<lexical_skip::Skip>, unary_groups:Option<Vec<u8>>, tree:Option<tree_head::Tree>, context_vocab:Option<context_vocab::ContextVocab>, attention_channels:u64, previous_keys:bool, noise: Option<head::Noise>, self_attention_only: bool, attention_fallback: bool, d: usize, w: usize, v: usize, rule: Rule, emb: BitT, layers: Vec<Layer>, head: BitT, hb: Vec<i32>, wa: i32, fin: Option<Lin>, hw: usize, embedding: embedding::Layout }
 
 struct LT { runner:Vec<u32>, q_cache: Option<projection_cache::Cache>, m_cache: Option<projection_cache::Cache>, q: Vec<u64>, qwin: Vec<u64>, y: Vec<u64>, raw1: Vec<u64>, win1: Vec<u64>, mid: Vec<u64>, h: Vec<u64>, hwin: Vec<u64>, raw2: Vec<u64>, win2: Vec<u64>, sel: Vec<u32>, near: Vec<u32>, margins: Vec<majority::Margin> }
 struct Tape { soft_rows:[usize;T], skip: Vec<i32>, head_rng: Rng, gs: Vec<i32>, xc: Vec<u64>, zf: Vec<i32>, xs: Vec<u64>, l: Vec<LT>, g: Vec<i32>, gmid: Vec<i32>, gy: Vec<i32>, gq: Vec<i32>, zq: Vec<i32>, za: Vec<i32>, z1: Vec<i32>, z2: Vec<i32>, xb: Vec<i32>, tmp: Vec<i32>, gb: Vec<i32> }
@@ -450,7 +469,7 @@ impl Model {
         let hx = HX.load(std::sync::atomic::Ordering::Relaxed);
         // optional wide readout: the head reads hx*d thresholded features of the final stream instead of the stream itself
         let (fin, hw) = if hx > 0 { TERN.store(1f64.to_bits(), std::sync::atomic::Ordering::Relaxed); FAND.store(1, std::sync::atomic::Ordering::Relaxed); (Some(Lin::new(if DR.load(std::sync::atomic::Ordering::Relaxed) > 0 { (L + 1) * w } else { w }, hx * d, wmul, rng)), hx * w) } else { (None, w) };
-        Model { active_layer:None, recall_strength:0, soft:None, rank_fallback:false, skip:None, unary_groups:None, tree:None, context_vocab:None, attention_channels:0, previous_keys:false, noise: None, self_attention_only: false, attention_fallback: false, d, w, v, rule, emb: BitT::new(embedding.storage_rows(), w, rng), layers, head: BitT::new(v, hw, rng), hb: vec![0; v], wa: ((d / H) as f64).sqrt().round() as i32, fin, hw, embedding }
+        Model { gated_decode:false, active_layer:None, recall_strength:0, soft:None, rank_fallback:false, skip:None, unary_groups:None, tree:None, context_vocab:None, attention_channels:0, previous_keys:false, noise: None, self_attention_only: false, attention_fallback: false, d, w, v, rule, emb: BitT::new(embedding.storage_rows(), w, rng), layers, head: BitT::new(v, hw, rng), hb: vec![0; v], wa: ((d / H) as f64).sqrt().round() as i32, fin, hw, embedding }
     }
     fn tape(&self) -> Tape {
         let (w, d) = (self.w, self.d);
@@ -533,6 +552,8 @@ impl Model {
                 let gates = &mut t.raw1[p*2*w..p*2*w+k*w];
                 if let Some((ao, _)) = &ly.frozen {
                     ao.apply(attention, gates);
+                } else if self.gated_decode {
+                    gated_decode::apply(&ly.ao, attention, self.attention_channels, gates);
                 } else {
                     ly.ao.apply(attention, gates, &mut t.win1[p*2*w..p*2*w+k*w]);
                 }
@@ -559,6 +580,8 @@ impl Model {
             let gates = &mut t.raw2[p*2*w..p*2*w+k*w];
             if let Some((_, m2)) = &ly.frozen {
                 m2.apply(hidden, gates);
+            } else if self.gated_decode {
+                gated_decode::apply(&ly.m2, hidden, 0, gates);
             } else {
                 ly.m2.apply(hidden, gates, &mut t.win2[p*2*w..p*2*w+k*w]);
             }
@@ -667,9 +690,9 @@ impl Model {
                 if foil.is_some() {
                     for e in &mut errors { *e *= 8; }
                 }
-                if let Some(teacher)=&self.soft {teacher.smooth(tp.soft_rows[p],target,&mut errors);}
+                if let Some(teacher)=self.soft.as_ref().filter(|_| foil.is_none()) {teacher.smooth(tp.soft_rows[p],target,&mut errors);}
                 let hd = self.hw * 64;
-                if self.noise.is_none() && head::packed_votes() {
+                if foil.is_none() && self.noise.is_none() && head::packed_votes() {
                     self.head.head_back(&ex[..self.hw], &errors[..self.v], &mut tp.tmp[..hd]);
                 } else {
                     unpack(&ex[..self.hw], &mut tp.xb[..hd]);
@@ -1066,7 +1089,7 @@ fn main() {
     if let Some(path) = kv.get("load") { m.load_weights(path.as_ref(), &vocab_header).expect("load model weights"); }
     if let Some(path) = kv.get("repack") {
         assert!(kv.contains_key("load"));
-        m.write_weights(path.as_ref(), &vocab_header, kv.contains_key("compact"), init_seed).expect("repack checkpoint");
+        m.write_weights(path.as_ref(), &vocab_header, kv.contains_key("compact"), init_seed, kv.contains_key("mixedseed")).expect("repack checkpoint");
         return;
     }
     if let Some(path)=kv.get("lexcal") {
@@ -1083,6 +1106,9 @@ fn main() {
         return;
     }
     if standalone {
+        m.gated_decode = kv.get("gatedecode").is_none_or(|v| v != "0")
+            && matches!(m.rule, Rule::Gate) && m.d >= 512
+            && m.layers.iter().all(|ly| [&ly.ao, &ly.m2].iter().all(|l| l.b.m.is_empty() && l.b.wi == l.xin));
         for layer in &mut m.layers {
             if matches!(m.rule, Rule::Gate) && m.attention_channels == 0 {
                 layer.frozen = frozen_gates::Gates::compile(&layer.ao, d)
@@ -1227,6 +1253,19 @@ fn main() {
     let rotate = kv.get("rotateblocks").is_some_and(|value| value == "1");
     assert!(!rotate || (L > 0 && frozen_emb && loc == 0 && !kv.get("opt").is_some_and(|opt| opt == "eggroll")),
         "rotateblocks requires a frozen embedding and terminal LM loss");
+    let training_swaps = kv.get("trainswaps").map(|path| {
+        assert!(rotate && m.fin.is_none() && m.tree.is_none() && frozen_head && repeat.is_none() && teacher.is_none());
+        let pairs = block_search::decode_pairs(fs::read(path).expect("read paired training windows"), m.v);
+        assert!(!pairs.is_empty(), "paired training requires counterfactual windows");
+        pairs
+    });
+    let mut block_search = kv.get("blockverify").map(|value| {
+        assert!(rotate && frozen_head && frozen_emb && m.fin.is_none() && m.skip.is_none() && !bos);
+        let replay = kv.get("verifyreplay").map_or_else(Vec::new, |path| fs::read(path).expect("read verification replay"));
+        assert!(m.tree.is_none() && ends.len()==1, "block verification needs one continuous corpus and a categorical head");
+        let swaps = kv.get("verifyswaps").map_or_else(Vec::new, |path| fs::read(path).expect("read paired verification windows"));
+        block_search::Search::new(value.parse().expect("blockverify window count"), seed, replay, swaps, m.v)
+    });
     let mut acc = m.gradient_storage(!frozen_emb); let ntens = acc.len();
     let mut es = kv.get("opt").filter(|v| *v == "eggroll").map(|_| eggroll::Search {
         pairs: f("pairs", 8.0) as usize, stride: f("stride", 8.0) as usize, rng: Rng(seed ^ 0x5e1ec7),
@@ -1301,10 +1340,19 @@ fn main() {
         let defer = m.deferred(); let isdef: Vec<bool> = (0..ntens).map(|i| defer.iter().any(|d| d.0 == i)).collect(); let isd = &isdef;
         let guide=teacher.as_ref();
         let repeats=repeat.as_ref();
+        let swaps = training_swaps.as_deref();
         let res: Vec<(f64, HashMap<usize, Rec>)> = std::thread::scope(|sc| {
             let hs: Vec<_> = tapes.iter_mut().zip(grads.iter_mut()).zip(starts.chunks(chunk)).map(|((tp, gr), part)| sc.spawn(move || {
                 for (i, g) in gr.iter_mut().enumerate() { if !isd[i] { g.fill(0) } }
                 let l = part.iter().map(|&st| {
+                    if let Some(records) = swaps.filter(|_| st%3==0) {
+                        let num_pairs = records.len()/(2*(T+1));
+                        let pair = st/6%num_pairs;
+                        let side = st/3%2;
+                        let start = (2*pair+side)*(T+1);
+                        let foil = records[(2*pair+1-side)*(T+1)+T];
+                        return mr.train_guided(&records[start..start+T+1], tp, gr, loc, None, Some(foil));
+                    }
                     if let Some((examples,period))=repeats.filter(|(_,period)| st % period == 0) {
                         let (seq, foil) = examples.example(tr, st / period);
                         return mr.train_guided(&seq,tp,gr,loc,None,Some(foil));
@@ -1337,6 +1385,9 @@ fn main() {
         let prog = step as f64 / steps as f64; let hyst = hyst_p; let sched = rend + (1.0 - rend) * 0.5 * (1.0 + (std::f64::consts::PI * prog).cos());
         let nused = starts.chunks(chunk).count();
         let vstarts: Vec<usize> = (0..ver).map(|_| rng.below(tr.len() - T - 1)).collect(); let mut vbase = f64::NAN;
+        let before_flips = nflip;
+        let proposal = block_search.as_mut().filter(|_| !frozen_body)
+            .map(|s| s.propose(&mut m, &mut tapes, tr, active_layer.unwrap()));
         for id in 0..ntens {
             if inactive(id) { continue; }
             if (frozen_emb && id == 0) || (body_only && id < 3) || (frozen_head && (1..=2).contains(&id)) || (frozen_body && (3..3+9*L).contains(&id)) {
@@ -1400,7 +1451,13 @@ fn main() {
                 for i in 0..a.len() { if a[i].saturating_abs() >= tau { t[i] -= a[i].signum(); a[i] = 0 } }
             }
         }
+        if let (Some(search), Some(proposal)) = (&mut block_search, proposal) {
+            if !search.accept(&mut m, &mut tapes, tr, proposal) { nflip = before_flips; }
+        }
         train_secs += ts.elapsed().as_secs_f64();
+    }
+    if let Some(search) = &block_search {
+        eprintln!("verified layer proposals: {} accepted, {} rejected", search.accepted, search.rejected);
     }
     if let Some(rounds) = kv.get("fitgates") {
         gate_fit::fit(&mut m, tr, rounds.parse().unwrap(), f("fitwindows", 2048.) as usize);
@@ -1470,7 +1527,7 @@ fn main() {
     }
     let ps = [0.0, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2];
     let weights_path = format!("{outdir}/binwa_{rule_s}_{d}_{seed}_{method}.weights");
-    m.write_weights(weights_path.as_ref(), &vocab_header,kv.contains_key("compact"),init_seed).expect("save model weights");
+    m.write_weights(weights_path.as_ref(), &vocab_header,kv.contains_key("compact"),init_seed,kv.contains_key("mixedseed")).expect("save model weights");
     if fit_only {
         let extra = format!(",\"training_seconds\":{train_secs:.4}");
         write(&st_log, &train, &vals, &secs_at, &flips_out, &extra, true);

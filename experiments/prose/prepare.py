@@ -43,7 +43,7 @@ def chunk(iterator, minimum):
     return b"\n\n".join(parts) + b"\n\n" if parts else b""
 
 
-def prepare(data, out, mib, symbols=SYMBOLS, short=SHORT):
+def prepare(data, out, mib, symbols=SYMBOLS, short=SHORT, codebook=None):
     pieces = short + (symbols - short) * symbols
     assert 0 < short < symbols < 256 and pieces >= 256
     out.mkdir(parents=True, exist_ok=True)
@@ -55,6 +55,12 @@ def prepare(data, out, mib, symbols=SYMBOLS, short=SHORT):
                 if not part:
                     raise ValueError("training source exhausted")
                 f.write(part)
+    if codebook:
+        raw = codebook.read_bytes()
+        if not raw.startswith(b"PCD1" + bytes([symbols, short])):
+            raise ValueError("codebook dimensions differ from requested codec")
+        (out / "pieces.bin").write_bytes(raw)
+        return
     with (out / "train.raw").open("rb") as f:
         sample = f.read(12 * 1024**2).decode(errors="ignore")
     bpe = Tokenizer(models.BPE())
@@ -98,5 +104,8 @@ if __name__ == "__main__":
     p.add_argument("--mib", type=int, default=256)
     p.add_argument("--symbols", type=int, default=SYMBOLS)
     p.add_argument("--short", type=int, default=SHORT)
+    p.add_argument(
+        "--codebook", type=Path, help="Reuse an existing PCD1 tokenizer exactly"
+    )
     a = p.parse_args()
-    prepare(a.data, a.out, a.mib, a.symbols, a.short)
+    prepare(a.data, a.out, a.mib, a.symbols, a.short, a.codebook)

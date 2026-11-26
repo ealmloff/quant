@@ -42,3 +42,42 @@ The 50,369,634-byte interleaved training corpus has SHA-256 `083556e17185da928e3
 The benchmark uses 24 development and 128 test passages per domain. Each model conditions on the supplied prefix and scores the same subsequent UTF-8 bytes. The reported value is the NLL of its canonical target tokenization divided by target bytes. The binary context rolls back to 16 symbols when its 32-symbol tape fills. GPT-2 uses its full prefix. The six samples use temperature 0.8, top-p 0.92 and seed 42. The twelve additional recall templates change one fact and score both possible continuations in both directions. The files ending in `-cont.json` contain the four losses per pair and both free-running color continuations.
 
 `benchmark.py` rebuilds the held-out manifest and scores the original GPT-2 small checkpoint. `score.py` runs the binary decoder with the same passages. `results.py` checks the passage IDs and byte counts and bootstraps whole paired passages. The intervals measure passage variation for one training seed. `check.py` independently evaluates normalized small-model probabilities from ordinary checkpoints. `check_seven.py` checks the independent seeded unpacker, ordinary reloads and two conditional prefix scores at width 2,048. `restore_body.py` transplants selected initial projection signs into a learned ordinary checkpoint while preserving the learned embedding, head, thresholds and attention offsets.
+
+## Training attention and MLP projections on prose
+
+The coordinate run uses 280 rotating updates of 12 windows, with the terminal language-model loss propagated through the upper blocks to the selected block. Both arms use identical input embeddings and train the head. The learned checkpoint improves both test domains. The result carries over to Wikipedia on the disjoint confirmation split and reverses on stories. The six projections are Q, K, V, attention output, MLP input and MLP output. The per-block sign audits compare against the matched frozen fit.
+
+The 98-update experiments start from the same fitted two-block name retrieval initialization. The embedding and head stay fixed in both arms. Five subsequent blocks start with trainable residual gates. The model retains 16 to 32 symbols under the sliding decoder. All predictions use its native transformer blocks and categorical head. The name spelling list is derived from training text. The benchmark uses a fixed roster of names on different passages, so the fresh recall measure tests passage generalization within that roster.
+
+| Training method | Stories test | Wikipedia test | Stories confirmation | Wikipedia confirmation | Name pairs, test | Name pairs, confirmation |
+|---|---:|---:|---:|---:|---:|---:|
+| Frozen body | 0.8918 | 1.3683 | 0.8933 | 1.3977 | 16/30 | 13/25 |
+| Accept updates by mean training replay loss | 0.8883 | 1.3598 | 0.8896 | 1.3885 | 2/30 | 1/25 |
+| Require both swapped-name logit margins | 0.8933 | 1.3666 | 0.8929 | 1.3957 | 16/30 | 12/25 |
+| Contrastive name training, capped flips | 0.8860 | 1.3585 | 0.8872 | 1.3865 | 0/30 | 0/25 |
+| GPT-2 small | 0.6178 | 0.8005 | 0.6231 | 0.8285 | 29/30 | 23/25 |
+
+The paired-margin rule checks both directions on sampled *training* pairs. An integer margin below 8 must stay at least as high. A margin above 8 can fall to 8. The caps on individual rows and columns act on the gradient-proposed sign flips. Accepted steps also update integer thresholds and attention offsets. A rejected step restores the active block's signs, thresholds and offsets. Both the accumulated optimizer statistics and the training RNG advance. Each result uses one training seed. The dashboard includes every fixed prompt and paired passage intervals. Free generation still switches characters and topics.
+
+For the 280-update and 98-update fits use the published 240-symbol tokenizer. Prepare a 256 MiB mixed corpus for the embedding dictionary and a 930 MiB mix for the training-only target dictionary. The requests are in alternating half-MiB chunks rounded up to document boundaries. The measured raw files contain 268,666,447 and 976,035,415 bytes respectively. Reuse the trained codebook when rebuilding both tables.
+
+```bash
+p=experiments/prose
+python "$p/prepare.py" "$DATA" "$WORK" --mib 256 --symbols 240 --short 192 --codebook "$p/coordinate-seven/pieces.bin"
+python "$p/prepare.py" "$DATA" "$WORK/teacher" --mib 930 --symbols 240 --short 192 --codebook "$p/coordinate-seven/pieces.bin"
+bash "$p/run.sh" coordinate-seven frozen "$WORK"
+bash "$p/run.sh" coordinate-seven learned "$WORK"
+bash "$p/verified.sh" initialize "$WORK"
+for arm in frozen mean paired contrast-frozen contrast capped; do
+    bash "$p/verified.sh" "$arm" "$WORK"
+done
+```
+
+The frozen contrastive schedule reproduces the ordinary frozen weights byte for byte. The name fit can be rebuilt from the coordinate frozen checkpoint. Its control and fitted variants share the same embeddings and head. The verified frozen initialization opens later gate thresholds after fitting names, so its scores differ from the name-only fit. Verified checkpoints use BMX1 to store each body tile as literal packed signs or its XOR delta from seeded signs according to which compresses smaller. The decoder reconstructs the same ordinary weights in either case.
+
+```bash
+BL=7 BH=32 BMH=1 RUSTFLAGS='-C target-cpu=native' cargo run --release --locked --manifest-path bintrain/Cargo.toml --bin bintrain -- \
+  codec="$p/coordinate-seven/pieces.bin" contexts="$p/coordinate-seven/contexts.bin" \
+  d=2048 ls=12 previous=1 attfallback=1 attchannels=0 load="$p/verified-seven/paired.bmx" \
+  'prompt=Mia put the key in the blue box. When she came back,' max_new_tokens=96 temperature=.8 top_p=.92 sample_seed=42
+```
