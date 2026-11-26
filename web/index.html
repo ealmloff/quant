@@ -26,7 +26,12 @@ pre{font:12px/1.4 var(--mono);white-space:pre-wrap;margin:0;background:var(--bg)
 <section class="card full" id="prosePanel">
 <h2>What does the trained transformer body contribute?</h2>
 <p>Each end-to-end comparison starts at identical weights and uses the same batches. The frozen arm holds the attention and MLP matrices, thresholds and attention offsets fixed. The name-initialization rows compare the same embedding and head before and after fitting two blocks to names in training text. Each test domain contains 128 held-out passages. Loss is the canonical token loss per UTF-8 byte of continuation. Lower is better.</p>
-<div style="overflow-x:auto"><table id="proseRows"></table></div>
+<h3>Final checkpoint on previously unscored passages</h3>
+<p>The audit uses another 128 stories and 128 Wikipedia passages, drawn after the final MLP fit. The sampled-name columns count pairs where generation starts with the matching name under both assignments, using the full vocabulary.</p>
+<div style="overflow-x:auto"><table id="proseAudit"></table></div>
+<p id="copyAblation" class="muted"></p>
+<details><summary>All body-training comparisons</summary>
+<div style="overflow-x:auto"><table id="proseRows"></table></div></details>
 <details open><summary>Matched prompt continuations</summary>
 <div class="controls"><label>Model <select id="proseModel"></select></label><label>Prompt <select id="prosePrompt"></select></label></div>
 <pre id="proseSample"></pre>
@@ -337,6 +342,18 @@ async function loadContextResults() {
   const name = r => (r.kind === 'binary' ? 'Binary' : r.kind)+' '+r.width+' × '+r.layers;
   const fmt = (x, digits) => Number.isFinite(x) ? x.toFixed(digits) : '—';
   const prose = all.filter(r => r.study === 'prose');
+  table(document.querySelector('#proseAudit'),
+    ['Body','Stories (audit)','Wikipedia (audit)','Ranked names (test / fresh)','Sampled names (test / fresh)'],
+    prose.filter(r => r.audit).map(r => [r.arm === 'Mlp' ? 'Fitted query and MLP' : r.arm === 'Reference' ? r.label : r.arm,
+      fmt(r.audit.stories.loss,4),fmt(r.audit.wiki.loss,4),r.names+'/30 · '+r.fresh_names+'/25',
+      r.sampled_names.test+'/30 · '+r.sampled_names.confirm+'/25']));
+  const copy = prose.find(r => r.ablate_copy)?.ablate_copy;
+  if (copy) {
+    document.querySelector('#copyAblation').textContent = 'Disabling the strong name-retrieval heads lowered audit loss to '+
+      fmt(copy.off.audit.stories.loss,4)+' on stories and '+fmt(copy.off.audit.wiki.loss,4)+' on Wikipedia. Ranked name recall fell to '+
+      copy.off.names+'/30 and '+copy.off.fresh_names+'/25. Always querying for a name gave '+fmt(copy.on.audit.stories.loss,4)+' and '+
+      fmt(copy.on.audit.wiki.loss,4)+' with '+copy.on.names+'/30 and '+copy.on.fresh_names+'/25 names.';
+  }
   table(document.querySelector('#proseRows'),
     ['Fit','Body','Weight signs','Stored bytes','Stories (test)','Wikipedia (test)','Stories (fresh)','Wikipedia (fresh)','Facts','Names (test)','Names (fresh)'],
     prose.map(r => [r.label, r.arm, r.bits?.toLocaleString() || '—', r.bytes?.toLocaleString() || '—',
@@ -344,6 +361,8 @@ async function loadContextResults() {
   if (prose.length) {
     const model = document.querySelector('#proseModel'), prompt = document.querySelector('#prosePrompt');
     prose.forEach((r,i) => model.add(new Option(r.label+' · '+r.arm, i)));
+    const fitted = prose.findIndex(r => r.arm === 'Mlp');
+    if (fitted >= 0) model.selectedIndex = fitted;
     prose[0].prompts.forEach((p,i) => prompt.add(new Option(p,i)));
     const sample = () => document.querySelector('#proseSample').textContent = prose[model.value].samples[prompt.value];
     model.onchange = prompt.onchange = sample;

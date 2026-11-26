@@ -1,0 +1,36 @@
+frozen 1.126617 19/64
+block-7 1.126532 19 True
+block-6 1.126714 19 False
+6-q-0 1.126390 19 True
+6-k-0 1.126375 19 True
+6-v-0 1.126509 19 False
+6-ao-1 1.126444 19 False
+6-m1-0 1.126553 19 False
+6-m2-1 1.126363 19 True
+6-offsets 1.126340 19 True
+block-5 1.126306 19 True
+block-4 1.126319 19 False
+4-q-0 1.126292 19 True
+4-k-0 1.126606 19 False
+4-v-0 1.126552 19 False
+4-ao-1 1.126512 19 False
+4-m1-0 1.126352 19 False
+4-m2-1 1.126535 19 False
+4-offsets 1.126292 19 False
+block-3 1.126790 19 False
+3-q-0 1.126797 19 False
+3-k-0 1.126445 19 False
+3-v-0 1.126176 20 True
+3-ao-0 1.126173 20 True
+3-ao-1 1.126164 20 True
+3-m1-0 1.126622 20 False
+3-m2-1 1.126223 20 False
+3-offsets 1.126164 20 False
+block-1 1.115640 1 False
+1-v-0 1.120989 5 False
+1-ao-0 1.120991 5 False
+1-m1-0 1.124952 19 False
+1-m2-0 1.115964 0 False
+1-offsets 1.126164 20 False
+["block-7", "6-q-0", "6-k-0", "6-m2-1", "6-offsets", "block-5", "4-q-0", "3-v-0", "3-ao-0", "3-ao-1"]
+228.54 809.87 372384

@@ -55,6 +55,9 @@ The 98-update experiments start from the same fitted two-block name retrieval in
 | Accept updates by mean training replay loss | 0.8883 | 1.3598 | 0.8896 | 1.3885 | 2/30 | 1/25 |
 | Require both swapped-name logit margins | 0.8933 | 1.3666 | 0.8929 | 1.3957 | 16/30 | 12/25 |
 | Contrastive name training, capped flips | 0.8860 | 1.3585 | 0.8872 | 1.3865 | 0/30 | 0/25 |
+| Selected gradient updates | 0.8919 | 1.3681 | 0.8931 | 1.3976 | 16/30 | 13/25 |
+| Selected updates and fitted query | 0.8919 | 1.3682 | 0.8931 | 1.3976 | 16/30 | 13/25 |
+| Selected updates, fitted query and MLP | 0.8880 | 1.3649 | 0.8898 | 1.3942 | 16/30 | 13/25 |
 | GPT-2 small | 0.6178 | 0.8005 | 0.6231 | 0.8285 | 29/30 | 23/25 |
 
 The paired-margin rule checks both directions on sampled *training* pairs. An integer margin below 8 must stay at least as high. A margin above 8 can fall to 8. The caps on individual rows and columns act on the gradient-proposed sign flips. Accepted steps also update integer thresholds and attention offsets. A rejected step restores the active block's signs, thresholds and offsets. Both the accumulated optimizer statistics and the training RNG advance. Each result uses one training seed. The dashboard includes every fixed prompt and paired passage intervals. Free generation still switches characters and topics.
@@ -68,7 +71,7 @@ python "$p/prepare.py" "$DATA" "$WORK/teacher" --mib 930 --symbols 240 --short 1
 bash "$p/run.sh" coordinate-seven frozen "$WORK"
 bash "$p/run.sh" coordinate-seven learned "$WORK"
 bash "$p/verified.sh" initialize "$WORK"
-for arm in frozen mean paired contrast-frozen contrast capped; do
+for arm in frozen mean paired contrast-frozen contrast capped selected query mlp; do
     bash "$p/verified.sh" "$arm" "$WORK"
 done
 ```
@@ -80,4 +83,27 @@ BL=7 BH=32 BMH=1 RUSTFLAGS='-C target-cpu=native' cargo run --release --locked -
   codec="$p/coordinate-seven/pieces.bin" contexts="$p/coordinate-seven/contexts.bin" \
   d=2048 ls=12 previous=1 attfallback=1 attchannels=0 load="$p/verified-seven/paired.bmx" \
   'prompt=Mia put the key in the blue box. When she came back,' max_new_tokens=96 temperature=.8 top_p=.92 sample_seed=42
+```
+
+## When should a query retrieve a name?
+
+Starting from the 98-update capped fit, the selector tries whole blocks and then individual projection groups. It keeps a change when continuation loss falls on 192 training passages and every previously correct calibration name pair stays correct. It kept changes in five blocks. The selected checkpoint recovered the original 16/30 and 13/25 ranked name pairs. Its held-out loss was within 0.0003 nats/byte of the frozen body on all four test and confirmation measurements.
+
+The copy fitter samples 98,304 windows for fitting and another 32,768 windows for calibration from the training prefix. For each eligible position it estimates the change in categorical loss from increasing the earlier name's first-symbol logit by one or five residual bits. This estimate uses the embedding and head scores, omits interactions with the suffix retrieval bank, and counts a repeated first symbol as a match. The weak query bank learns a threshold over 64 residual features. The first block's MLP learns five conjunctions of signs to enable the stronger query. Each decision is realized by binary weights and integer thresholds in the existing blocks. The inference checkpoint contains 3,375,688 bytes, plus 79,546 tokenizer bytes and 63,285 context-dictionary bytes.
+
+Relative to the matched frozen fit, the final checkpoint changes 33,928 Q, 853 K, 974 V, 139 attention-output, 10,511 MLP-input and 2,157 MLP-output signs. The fit took 147.59 seconds for the capped gradient updates, 228.54 seconds for selection using six scorer processes, and 16.78 seconds for query and MLP calibration. Those times exclude the shared retrieval initialization, corpus preparation and evaluation. The query and MLP stages reproduced the same ordinary checkpoints on a second run.
+
+After fitting, a further 128 stories and 128 Wikipedia passages were sampled from the held-out sources, excluding all earlier passage IDs. On this audit the frozen checkpoint scored 0.87720 and 1.36512 nats/byte, the fitted query and MLP scored 0.87367 and 1.36115, and GPT-2 scored 0.61850 and 0.81332. Paired 95% passage-bootstrap intervals for the body gain were [0.00284, 0.00425] and [0.00320, 0.00470]. All comparisons use one training seed.
+
+Two ablations isolate the strong name-retrieval bank. Disabling its values improves audit loss further to 0.87017 and 1.35509, while ranked name recall drops to 6/30 and 6/25. Forcing its queries to always seek a name worsens loss to 0.88405 and 1.37481, with 16/30 and 12/25 names. The conditional MLP preserves more recall than disabling the bank and avoids some unnecessary copies.
+
+An unrestricted continuation test uses both assignments of every name prompt, 16 new symbols, seed 42, temperature 0.8 and top-p 0.92. A pair counts when both generations start with the correct full name. The fitted model scored 0/30 and 0/25, the frozen body 1/30 and 0/25, and GPT-2 4/30 and 2/25. In the separate 12-pair fact test the fitted model ranked the correct fact in both directions on 0/12 pairs. It generated “the door” following both the red-box and blue-box prompts. All six longer samples, paired losses and free-running outputs are included.
+
+Rebuild the additional passage manifest and GPT-2 reference with the same local data and GPT-2 small weights.
+
+```bash
+python experiments/prose/benchmark.py "$DATA" "$WORK/audit" --audit --reference "$GPT2"
+for split in test confirm; do
+    python experiments/prose/sample_names.py --gpt2 "$GPT2" "experiments/prose/benchmark/$split.json" "$WORK/gpt2-$split-sampled.json"
+done
 ```

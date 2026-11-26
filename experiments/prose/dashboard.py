@@ -15,6 +15,16 @@ def names(p):
     return sum(pair["correct"] == 2 for pair in read(p))
 
 
+def sampled_names(path, arm):
+    return {
+        split: sum(
+            all(row["matches"] for row in pair)
+            for pair in read(path / f"{arm}-{split}-sampled.json")
+        )
+        for split in ("test", "confirm")
+    }
+
+
 def update():
     site = ROOT.parents[1] / "web/context-results.json"
     rows = read(site)
@@ -106,8 +116,22 @@ def update():
             "capped",
             "frozen",
         ),
+        (
+            "verified-seven",
+            "Capped updates · training-text selection",
+            "selected",
+            "frozen",
+        ),
+        (
+            "verified-seven",
+            "Selected updates · fitted attention query",
+            "query",
+            "frozen",
+        ),
+        ("verified-seven", "Selected updates · fitted query and MLP", "mlp", "frozen"),
     ]
     files = ROOT / "coordinate-seven"
+    selected = {"selected", "query", "mlp"}
     for folder, label, learned, control in specs:
         path = ROOT / folder
         for arm in (learned, control):
@@ -139,8 +163,8 @@ def update():
             if folder == "verified-seven":
                 schedule = (
                     "contrast-frozen"
-                    if arm == control and learned in ("contrast", "capped")
-                    else arm
+                    if arm == control and learned in {"contrast", "capped", *selected}
+                    else "capped" if arm in selected else arm
                 )
                 stats = read(path / f"{schedule}-training.json")
                 wall, _, rss = (
@@ -167,6 +191,35 @@ def update():
                         float(x[4]) * 1e6 / int(x[0]) for x in perf
                     ),
                 )
+                if arm in selected:
+                    stages = ["selected"] + ([arm] if arm != "selected" else [])
+                    result["calibration_seconds"] = sum(
+                        float(
+                            (path / f"{stage}-fit.txt")
+                            .read_text()
+                            .splitlines()[-1]
+                            .split()[0]
+                        )
+                        for stage in stages
+                    )
+                    result["wall_seconds"] += result["calibration_seconds"]
+                    # The selector runs six scorers. The single-process RSS in
+                    # its timing log does not measure their combined memory.
+                    result["gradient_fit_peak_rss_kib"] = result.pop("peak_rss_kib")
+                if learned == "mlp":
+                    result["audit"] = aggregate(
+                        path, arm, "audit", control if arm == learned else None
+                    )
+                    result["sampled_names"] = sampled_names(path, arm)
+                if arm == "mlp":
+                    result["ablate_copy"] = {
+                        mode: dict(
+                            audit=aggregate(path, mode, "audit"),
+                            names=names(path / f"{mode}-names.json"),
+                            fresh_names=names(path / f"{mode}-fresh-names.json"),
+                        )
+                        for mode in ("off", "on")
+                    }
             rows.append(result)
     path = ROOT / "benchmark"
     gpt = prior["GPT-2 small", "Reference"]
@@ -179,6 +232,8 @@ def update():
     gpt["recall"] = sum(
         x[i] < x[i + 1] and x[i + 3] < x[i + 2] for i in range(0, len(x), 4)
     )
+    gpt["audit"] = aggregate(path, "gpt2", "audit")
+    gpt["sampled_names"] = sampled_names(path, "gpt2")
     gpt["samples"] = read(path / "gpt2-test.json")["samples"]
     rows.append(gpt)
     site.write_text(json.dumps(rows, indent=2) + "\n")

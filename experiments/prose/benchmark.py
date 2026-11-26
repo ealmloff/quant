@@ -90,23 +90,35 @@ if __name__ == "__main__":
     p.add_argument("data", type=Path)
     p.add_argument("out", type=Path)
     p.add_argument("--reference", type=Path)
-    p.add_argument(
+    extra = p.add_mutually_exclusive_group()
+    extra.add_argument(
         "--confirm",
         action="store_true",
         help="Use fresh passages excluding the committed development and test manifests",
     )
+    extra.add_argument(
+        "--audit",
+        action="store_true",
+        help="Exclude development, test and confirmation before sampling 128 additional passages per domain",
+    )
     args = p.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     excluded = set()
-    if args.confirm:
-        for split in ("dev", "test"):
+    if args.confirm or args.audit:
+        for split in ("dev", "test", "confirm") if args.audit else ("dev", "test"):
             manifest = Path(__file__).with_name("benchmark") / f"{split}.json"
             excluded.update(row["id"] for row in json.loads(manifest.read_text()))
     for split, n in (
-        [("confirm", 128)] if args.confirm else [("dev", 24), ("test", 128)]
+        [("audit", 128)]
+        if args.audit
+        else [("confirm", 128)] if args.confirm else [("dev", 24), ("test", 128)]
     ):
         rows = passages(
-            args.data, split, n, excluded=excluded, seed=53681 if args.confirm else 1701
+            args.data,
+            split,
+            n,
+            excluded=excluded,
+            seed=91753 if args.audit else 53681 if args.confirm else 1701,
         )
         (args.out / f"{split}.json").write_text(json.dumps(rows))
         if args.reference:
