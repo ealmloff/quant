@@ -31,8 +31,15 @@ impl Model {
         .into_bytes()
     }
 
-    pub fn save_weights(&mut self, path: &Path, vocabulary: &[u8]) -> io::Result<()> {
+    pub fn write_weights(
+        &mut self,
+        path: &Path,
+        vocabulary: &[u8],
+        compact: bool,
+        seed: u64,
+    ) -> io::Result<()> {
         let mut data = self.header(vocabulary);
+        let offset = data.len() + 8;
         for id in 0..self.tensor_count() {
             if let Some(t) = self.bits(id) {
                 data.extend_from_slice(&(t.m.len() as u64).to_le_bytes());
@@ -45,14 +52,112 @@ impl Model {
                 }
             }
         }
+        if compact {
+            self.xor_initial_body(&mut data, offset - 8, seed)?;
+            let dict = self
+                .context_vocab
+                .as_ref()
+                .expect("compact requires contexts");
+            assert!(
+                dict.classes.iter().copied().eq(0..dict.parents.len()) && self.emb.m.is_empty()
+            );
+            let ordinal = self.unary_groups.as_ref().and_then(|group| {
+                crate::ordinal_codec::encode(&data, offset, &dict.parents, group, self.v).ok()
+            });
+            data = match ordinal {
+                Some(bytes) => bytes,
+                None => crate::context_codec::encode(data, offset, &dict.parents, self.w * 8)?,
+            };
+            let mut wrapper = b"BSZ1".to_vec();
+            wrapper.extend(seed.to_le_bytes());
+            wrapper.extend(data);
+            data = wrapper;
+        }
         let temporary = path.with_extension(format!("{}.tmp", std::process::id()));
         fs::write(&temporary, data)?;
         fs::rename(temporary, path)
     }
 
+    // Lin matrices are originally drawn in this order from one SplitMix64
+    // stream. The serialized seed makes unflipped body weights reproducible.
+    fn xor_initial_body(&self, data: &mut [u8], header: usize, seed: u64) -> io::Result<()> {
+        let mut rng = crate::Rng(seed);
+        let mut offset = header + 16 + 8 * (self.emb.w.len() + self.head.w.len()) + 4 * self.v;
+        for ly in &self.layers {
+            let mats = [&ly.qkv, &ly.ao, &ly.m1, &ly.m2];
+            let mut starts = [0; 4];
+            for (i, m) in mats.iter().enumerate() {
+                if !m.b.m.is_empty() {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidInput,
+                        "seeded storage requires binary weights",
+                    ));
+                }
+                starts[i] = offset + 8;
+                offset = starts[i] + m.b.w.len() * 8;
+            }
+            for i in [1, 3, 0, 2] {
+                let len = mats[i].b.w.len() * 8;
+                let slice = data
+                    .get_mut(starts[i]..starts[i] + len)
+                    .ok_or(io::ErrorKind::UnexpectedEof)?;
+                for word in slice.chunks_exact_mut(8) {
+                    for (b, mask) in word.iter_mut().zip(rng.next().to_le_bytes()) {
+                        *b ^= mask;
+                    }
+                }
+            }
+            offset += 4 * (ly.att.len() + mats.iter().map(|m| m.th.len()).sum::<usize>());
+        }
+        Ok(())
+    }
     pub fn load_weights(&mut self, path: &Path, vocabulary: &[u8]) -> io::Result<()> {
         let data = fs::read(path)?;
+        let (data, seed) = if data.starts_with(b"BSZ1") {
+            let mut bytes = &data[4..];
+            let seed = u64::from_le_bytes(read_number(&mut bytes)?);
+            if !(bytes.starts_with(b"BCZ1") || bytes.starts_with(b"BOZ1")) {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "invalid seeded checkpoint",
+                ));
+            }
+            (bytes.to_vec(), Some(seed))
+        } else {
+            (data, None)
+        };
         let header = self.header(vocabulary);
+        let data = if data.starts_with(b"BCZ1") || data.starts_with(b"BOZ1") {
+            let mut size = header.len();
+            for id in 0..self.tensor_count() {
+                size += if let Some(t) = self.bits(id) {
+                    8 + 8 * (t.w.len() + t.m.len())
+                } else {
+                    4 * self.ints(id).len()
+                };
+            }
+            let dict = self.context_vocab.as_ref().ok_or_else(|| {
+                io::Error::new(io::ErrorKind::InvalidData, "context vocabulary required")
+            })?;
+            if data.starts_with(b"BOZ1") {
+                crate::ordinal_codec::decode(
+                    &data,
+                    &header,
+                    &dict.parents,
+                    self.w * 8,
+                    self.v,
+                    size,
+                )?
+            } else {
+                crate::context_codec::decode(data, &header, &dict.parents, self.w * 8, size)?
+            }
+        } else {
+            data
+        };
+        let mut data = data;
+        if let Some(seed) = seed {
+            self.xor_initial_body(&mut data, header.len(), seed)?;
+        }
         let invalid = || {
             io::Error::new(
                 io::ErrorKind::InvalidData,

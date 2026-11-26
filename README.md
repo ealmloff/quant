@@ -2,6 +2,42 @@
 
 Experimental character-level transformers with binary weights, binary activations, and binary residual streams. The Rust trainer uses packed XOR/popcount forward passes, integer thresholds, integer backward signals, and integer weight-flip votes. Cross-entropy and sampling use floating point.
 
+## Standalone binary byte-context transformers
+
+On Tiny Shakespeare, a width-512 binary transformer with 25,993 input rows reached **1.60844 and 1.60752 nats/byte** across 111,520 held-out targets. The corresponding checkpoints and dictionaries occupy **185,257 and 184,902 bytes**. The strongest measured E2M1 subword transformer under a 224,148-byte cap reached **1.62582**. At 13,999 input rows, binary reached **1.63461 and 1.63300** at 105,129 and 105,376 bytes. The E2M1 subword model at 116,315 bytes reached **1.67976**. Each byte count includes the complete inference files.
+
+Each input ID denotes the longest known byte suffix of length at most eight ending at that position. A 32-character window starts with empty history. One eight-head causal attention block, a binary MLP, Boolean residual gates and a dense binary vocabulary projection predict every next byte. The output has 65 normalized probabilities. Forward matrices, hidden activations and residuals are packed signs. Dot products and thresholds are integers. Terminal softmax, vocabulary selection, initialization and gate-fitting statistics use floating point.
+
+The block's incremental contribution is small. Bypassing it in the two 25,993-row models gives **1.60902** on both seeds. Restricting attention to the current position gives **1.61186 and 1.61092**. At 13,999 and 33,993 rows, the block improves full loss on one seed and worsens it on the other. Per-window paired intervals, earlier-prefix swaps and all controls are available in the [context results](web/context-results.json).
+
+With the 25,993-row dictionary, the binary fits took 17.92–18.23 seconds on one pinned CPU, including 4.90 seconds for the shared vocabulary fit. The width-12, one-layer E2M1 control saw the same 31,648 training windows and reached 1.75061 at 230,578 bytes in 23.70 seconds. The width-32, two-layer E2M1 reached 1.62826 at 540,814 bytes in 75.79 seconds. On the full split, seed 1's paired loss reduction against that control was 0.02075 nats/byte (95% block-bootstrap interval 0.01076–0.03177). The interval describes validation text variation. Each E2M1 configuration used one seed.
+
+An inference specialization skips value and gate rows when their integer thresholds prove that the residual lane cannot change. For gates that can open, it tests the exact Hamming radius. Both binary seeds took 3.01–3.05 µs/byte through normalization, down from 4.18–4.19 with dense gates. The width-12 E2M1 took 2.74 µs/byte and the two-layer width-32 model took 8.64. Full-window losses match to the 12 decimal places written by the scorer.
+
+### Fitting the transformer
+
+1. Count training continuations for suffixes of up to eight bytes. Alternate 512-byte chunks between two folds. Smooth each conditional distribution toward its shorter suffix. Score candidate rows on held-out fold counts and penalized pooled likelihood, and select a suffix-closed vocabulary under the requested row budget.
+2. Allocate the binary residual lanes across output bytes. Each output head row has positive weights on its own lanes and negative weights elsewhere. Fit each embedding as a thermometer code for the smoothed target probabilities. A penalty for changing levels relative to the shorter suffix trades training cross-entropy for checkpoint bytes.
+3. Freeze the input and vocabulary matrices and use integer flip votes to train the attention and MLP. Then fit their output gates directly in Rust. For a lane owned by byte $j$, switching its sign changes the logit for $j$ relative to every other class by $\delta=\pm4s$, where $s$ is the logit scale. The cross-entropy gain at one position is $1_{y=j}\delta-\log(1+p_j(\exp(\delta)-1))$. Estimate a binary row from correlations between hidden signs and target-minus-sampled-class indicators. On fresh training windows, accumulate the gain by Hamming distance to the row and choose its firing threshold. Recompute probabilities between rounds. Gains for simultaneous gate installations are approximate.
+4. Store the embedding levels relative to their parent row and encode body matrices relative to their seeded initialization. Loading restores the ordinary packed weights. At 25,993 rows the sign matrices occupy **1,700,480 bytes** after decoding. The trainer also keeps byte signs for updates and allocates separate work buffers. Its peak RSS and that of the shared vocabulary fit are recorded separately.
+
+Both families receive the same input IDs and training-only target table for the same-context controls. The E2M1 initialization uses a frequency-weighted low-rank approximation to the target log probabilities, followed by CPU PyTorch AdamW with quantized forward weights. The single-layer controls match the binary fit's number of sampled 32-byte windows, including all windows used to propose and score binary gates. The two-layer controls receive 44,800 windows. The dataset and validation windows were reused during tuning.
+
+### Reproducing the context comparison
+
+Run from the repository root with CPU PyTorch, NumPy, zstd, GNU time and a Rust toolchain. Use an available CPU ID in place of 2. Each output directory caches completed runs. Use a fresh directory for new timings.
+
+```sh
+BL=1 BH=8 BMH=1 RUSTFLAGS='-C target-cpu=native' cargo build --release --manifest-path bintrain/Cargo.toml
+trainer=bintrain/target/release/bintrain
+taskset -c 2 python eval/context_benchmark.py --budget 14000 /tmp/ctx14 "$trainer" binary0 binary1 fp4-12 fp4-32-long
+taskset -c 2 python eval/context_benchmark.py --budget 26000 /tmp/ctx26 "$trainer"
+taskset -c 2 python eval/context_benchmark.py --budget 34000 /tmp/ctx34 "$trainer" binary0 binary1 fp4-32-long
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python eval/context_results.py /tmp/ctx14 /tmp/ctx26 /tmp/ctx34
+```
+
+Fit times include one vocabulary fit and process startup through writing the checkpoint. They exclude search and post-fit scoring. The benchmark also reports both formats with another zstd pass over each stored file. Inference timing includes context lookup, the whole block, all logits and normalization, after checkpoint loading. Binary evaluates a complete window in one forward pass. The Rust E2M1 implementation uses cached keys and values and FP32 arithmetic over decoded E2M1 weights. The measurement is window scoring on one CPU. [Trained checkpoints, dictionaries and per-window losses](experiments/contexts)
+
 ## Standalone binary piece transformers
 
 The transformer predicts every piece, including the initial distribution. Each network has learned binary input embeddings, causal multi-head Hamming attention, a binary MLP, Boolean residual gates and a learned binary output matrix. Distances and thresholds produce integer logits. The terminal softmax and the tokenizer's segmentation probabilities use floating point. Ranking noise-contrastive estimation uses 64 independently sampled noise IDs per target during training. Full-vocabulary inference reads every output row. All these results use the transformer alone.
@@ -9,6 +45,10 @@ The transformer predicts every piece, including the initial distribution. Each n
 A width-128, one-block transformer with 2,048 pieces reached 1.7265 and 1.7461 nats/byte on two seeds. Restricting attention to the current piece increased loss to 1.7604 and 1.7510. Both checkpoints use 98,360 bytes plus the same 14,857-byte vocabulary. For seed zero a single-core reproduction took 139.6 seconds, peaked at 25.4 MiB RSS and produced identical checkpoint bytes. Fitting the vocabulary originally took another 28.8 seconds. The 3-layer width-32 E2M1 control with the same vocabulary and deterministic segmentation scored 1.7706 at 126,059 bytes. The historical character-level E2M1 control scored 1.7589 at 115,272 bytes of packed matrices and scales, excluding its auxiliaries.
 
 At 4,096 pieces the previous-piece attention configuration scored 1.6818 and 1.6809 on two seeds, using 200,571 bytes including the vocabulary. Shared losses increased to 1.6852 and 1.6814 when attention could only read the current piece. Another sampled configuration reached 1.6758 and **improved** to 1.6730 with self-only attention. A vocabulary of 8,192 pieces gave 1.6812 at 388,640 bytes. Increasing vocabulary size alone did not reliably improve loss. The dashboard and [machine-readable results](web/piece-results.json) include individual runs and measured times. [Checkpoints and per-window losses](experiments/pieces)
+
+With the four sampled segmentations, frequency-initialized biases and a higher AdamW learning rate, E2M1 reached **1.6897 shared / 1.6798 full** at 116,315 bytes (2,048 pieces) and **1.6340 / 1.6258** at 224,148 bytes (4,096 pieces). These controls beat the binary checkpoints above on byte loss. The 4,096-piece binary model with lagged embeddings reached 1.6731 at 200,571 bytes and 1.6427 at 384,913 bytes when widened to 256. Initializing the two binary vocabulary matrices by fitting the adjacent-piece counts reached 1.6867 at width 128. Results use the same normalized byte decoder.
+
+For the frequency-initialized 4,096-piece control use `NL=3 BS=48 PIECE_BIAS_PRIOR=1 WEIGHT_LR=0.0025 LRB=0.0025`, 3,800 steps, seed zero, and the sampled training segmentations. The compact frequency-initialized control uses two layers and 3,500 updates.
 
 ### Measurement and reproduction
 

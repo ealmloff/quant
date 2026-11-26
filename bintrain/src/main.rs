@@ -1,7 +1,8 @@
 //! Fully binary transformer trained with Boolean-logic backpropagation.
 //! Forward: bit-packed weights and activations, XOR + popcount, integer thresholds.
 //! Backward: integer signals; each weight bit accumulates integer flip votes and flips when the votes win.
-//! No float latent weights. The only floats are the softmax at the output head (loss and its error signal).
+//! No latent floating-point weights. The terminal softmax, loss and optional
+//! data-driven initialization and gate-fitting statistics use floating point.
 use std::{collections::HashMap, env, fs, time::Instant};
 mod bitserial;
 mod lookup_votes;
@@ -17,6 +18,15 @@ mod optimizer;
 mod eggroll;
 mod joint;
 mod pieces;
+mod pair_init;
+mod tree_head;
+mod unary_init;
+mod gate_fit;
+mod frozen_gates;
+mod context_vocab;
+mod context_score;
+mod context_codec;
+mod ordinal_codec;
 mod fp4_inference;
 
 use fearless_simd::{dispatch, Level};
@@ -97,7 +107,11 @@ use std::arch::x86_64::*;
 /// Hamming distance of x (wi words) to each of 64 rows.
 #[target_feature(enable = "avx2,popcnt")]
 unsafe fn hd64(x: &[u64], w: &[u64], wi: usize, out: &mut [u32; 64]) {
-    if wi == 2 {
+    if wi == 1 {
+        for (dst, &row) in out.iter_mut().zip(w) {
+            *dst = (x[0] ^ row).count_ones();
+        }
+    } else if wi == 2 {
         let xv = _mm256_setr_epi64x(x[0] as i64, x[1] as i64, x[0] as i64, x[1] as i64);
         for k in 0..32 {
             let c = pc256(_mm256_xor_si256(xv, _mm256_loadu_si256(w.as_ptr().add(4 * k) as *const __m256i)));
@@ -369,8 +383,8 @@ impl Lin {
         }
     }
 }
-struct Layer { qkv: Lin, ao: Lin, m1: Lin, m2: Lin, att: Vec<i32> } // att = H thresholds then H*T relative biases
-struct Model { attention_channels:u64, previous_keys:bool, noise: Option<head::Noise>, self_attention_only: bool, attention_fallback: bool, d: usize, w: usize, v: usize, rule: Rule, emb: BitT, layers: Vec<Layer>, head: BitT, hb: Vec<i32>, wa: i32, fin: Option<Lin>, hw: usize, embedding: embedding::Layout }
+struct Layer { frozen: Option<(frozen_gates::Gates, frozen_gates::Gates)>, qkv: Lin, ao: Lin, m1: Lin, m2: Lin, att: Vec<i32> } // att = H thresholds then H*T relative biases
+struct Model { unary_groups:Option<Vec<u8>>, tree:Option<tree_head::Tree>, context_vocab:Option<context_vocab::ContextVocab>, attention_channels:u64, previous_keys:bool, noise: Option<head::Noise>, self_attention_only: bool, attention_fallback: bool, d: usize, w: usize, v: usize, rule: Rule, emb: BitT, layers: Vec<Layer>, head: BitT, hb: Vec<i32>, wa: i32, fin: Option<Lin>, hw: usize, embedding: embedding::Layout }
 
 struct LT { q: Vec<u64>, qwin: Vec<u64>, y: Vec<u64>, raw1: Vec<u64>, win1: Vec<u64>, mid: Vec<u64>, h: Vec<u64>, hwin: Vec<u64>, raw2: Vec<u64>, win2: Vec<u64>, sel: Vec<u32>, near: Vec<u32>, margins: Vec<majority::Margin> }
 struct Tape { head_rng: Rng, gs: Vec<i32>, xc: Vec<u64>, zf: Vec<i32>, xs: Vec<u64>, l: Vec<LT>, g: Vec<i32>, gmid: Vec<i32>, gy: Vec<i32>, gq: Vec<i32>, zq: Vec<i32>, za: Vec<i32>, z1: Vec<i32>, z2: Vec<i32>, xb: Vec<i32>, tmp: Vec<i32>, gb: Vec<i32> }
@@ -396,12 +410,12 @@ impl Model {
                 // optional prior: head h starts out selecting the token (h + 1) positions back
                 if pinit > 0 { for o in 0..T { att[H + h * T + o] = if o == h + 1 + (if pinit == 2 { H * li } else { 0 }) { 2 * sg } else { -sg } } }
             }
-            Layer { qkv: Lin::new(w, 3 * d, wmul, rng), ao, m1: Lin::new(w, MH * d, wmul, rng), m2, att }
+            Layer { frozen: None, qkv: Lin::new(w, 3 * d, wmul, rng), ao, m1: Lin::new(w, MH * d, wmul, rng), m2, att }
         }).collect();
         let hx = HX.load(std::sync::atomic::Ordering::Relaxed);
         // optional wide readout: the head reads hx*d thresholded features of the final stream instead of the stream itself
         let (fin, hw) = if hx > 0 { TERN.store(1f64.to_bits(), std::sync::atomic::Ordering::Relaxed); FAND.store(1, std::sync::atomic::Ordering::Relaxed); (Some(Lin::new(if DR.load(std::sync::atomic::Ordering::Relaxed) > 0 { (L + 1) * w } else { w }, hx * d, wmul, rng)), hx * w) } else { (None, w) };
-        Model { attention_channels:0, previous_keys:false, noise: None, self_attention_only: false, attention_fallback: false, d, w, v, rule, emb: BitT::new(embedding.storage_rows(), w, rng), layers, head: BitT::new(v, hw, rng), hb: vec![0; v], wa: ((d / H) as f64).sqrt().round() as i32, fin, hw, embedding }
+        Model { unary_groups:None, tree:None, context_vocab:None, attention_channels:0, previous_keys:false, noise: None, self_attention_only: false, attention_fallback: false, d, w, v, rule, emb: BitT::new(embedding.storage_rows(), w, rng), layers, head: BitT::new(v, hw, rng), hb: vec![0; v], wa: ((d / H) as f64).sqrt().round() as i32, fin, hw, embedding }
     }
     fn tape(&self) -> Tape {
         let (w, d) = (self.w, self.d);
@@ -410,8 +424,9 @@ impl Model {
         let hx = self.hw / w; let mx = MH.max(hx).max(3).max(L + 1);
         Tape { head_rng: Rng(7523), gs: vec![0; (L + 1) * T * d], xc: vec![0; T * (L + 1) * w], zf: vec![0; T * self.hw * 64], xs: vec![0; (L + 1) * T * w], l, g: vec![0; T * d], gmid: vec![0; T * d], gy: vec![0; T * d], gq: vec![0; T * 3 * d], zq: vec![0; T * 3 * d], za: vec![0; T * 2 * d], z1: vec![0; T * MH * d], z2: vec![0; T * 2 * d], xb: vec![0; T * mx * d], tmp: vec![0; mx * d], gb: vec![0; T * mx * d] }
     }
-    fn grad(&self) -> Grad {
-        let mut g = vec![vec![0; self.emb.s.len()], vec![0; self.head.s.len()], vec![0; self.v]];
+    fn grad(&self) -> Grad { self.gradient_storage(true) }
+    fn gradient_storage(&self, embedding: bool) -> Grad {
+        let mut g = vec![vec![0; if embedding { self.emb.s.len() } else { 0 }], vec![0; self.head.s.len()], vec![0; self.v]];
         for ly in &self.layers {
             for l in [&ly.qkv, &ly.ao, &ly.m1, &ly.m2] { g.push(vec![0; l.b.s.len()]) }
             for l in [&ly.qkv, &ly.ao, &ly.m1, &ly.m2] { g.push(vec![0; l.th.len()]) }
@@ -464,7 +479,13 @@ impl Model {
                 if !t.margins.is_empty() { t.margins[p * H + h] = majority::Margin::from_planes(&pl, cnt, eq); }
                 let o = p * self.d + h * dh; t.y[o >> 6] |= ((gt | eq) & if dh == 64 { !0 } else { (1u64 << dh) - 1 }) << (o & 63);
             }
-            ly.ao.apply(&t.y[p * w..(p + 1) * w], &mut t.raw1[p * 2 * w..p * 2 * w + k * w], &mut t.win1[p * 2 * w..p * 2 * w + k * w]);
+            let attention = &t.y[p*w..(p+1)*w];
+            let gates = &mut t.raw1[p*2*w..p*2*w+k*w];
+            if let Some((ao, _)) = &ly.frozen {
+                ao.apply(attention, gates);
+            } else {
+                ly.ao.apply(attention, gates, &mut t.win1[p*2*w..p*2*w+k*w]);
+            }
             if self.attention_channels!=0 {
                 for i in 0..w {
                     let gate=p*2*w+w+i;
@@ -477,13 +498,25 @@ impl Model {
                 fa += (s ^ nw).count_ones(); t.mid[p * w + i] = nw;
             }
             ly.m1.apply(&t.mid[p * w..(p + 1) * w], &mut t.h[p * MH * w..(p + 1) * MH * w], &mut t.hwin[p * MH * w..(p + 1) * MH * w]);
-            ly.m2.apply(&t.h[p * MH * w..(p + 1) * MH * w], &mut t.raw2[p * 2 * w..p * 2 * w + k * w], &mut t.win2[p * 2 * w..p * 2 * w + k * w]);
+            let hidden = &t.h[p*MH*w..(p+1)*MH*w];
+            let gates = &mut t.raw2[p*2*w..p*2*w+k*w];
+            if let Some((_, m2)) = &ly.frozen {
+                m2.apply(hidden, gates);
+            } else {
+                ly.m2.apply(hidden, gates, &mut t.win2[p*2*w..p*2*w+k*w]);
+            }
             for i in 0..w {
                 let s = t.mid[p * w + i]; let nw = self.rule.apply(s, t.raw2[p * 2 * w + i], t.raw2[p * 2 * w + w + i]);
                 fm += (s ^ nw).count_ones(); out[p * w + i] = nw;
             }
         }
         (fa, fm)
+    }
+    fn embedding_address(&self, tokens: &[u16], pos: usize, word: usize) -> usize {
+        match &self.context_vocab {
+            Some(vocab) => vocab.classes[vocab.row(tokens, pos)] * self.w + word,
+            None => self.embedding.address(tokens, pos, word),
+        }
     }
     fn forward(&self, toks: &[u16], tp: &mut Tape, noise: f64, nr: &mut Rng, fl: &mut [u64]) {
         self.forward_from(toks,tp,noise,nr,fl,0);
@@ -492,8 +525,13 @@ impl Model {
         let positions = toks.len().min(T);
         let (w, n) = (self.w, T * self.w);
         for p in start..positions {
-            for word in 0..w {
-                tp.xs[p * w + word] = self.emb.w[self.embedding.address(toks, p, word)];
+            let x = &mut tp.xs[p * w..(p + 1) * w];
+            if let Some(dict) = &self.context_vocab {
+                x.copy_from_slice(self.emb.row(dict.classes[dict.row(toks, p)]));
+            } else {
+                for (word, dst) in x.iter_mut().enumerate() {
+                    *dst = self.emb.w[self.embedding.address(toks, p, word)];
+                }
             }
         }
         for j in 0..=L {
@@ -516,6 +554,7 @@ impl Model {
     /// Logits; `ex` receives the bits the head actually read and `wn` their backward windows.
     fn logits_ex(&self, x: &[u64], out: &mut [f64], ex: &mut [u64], wn: &mut [u64]) {
         self.readout(x, ex, wn);
+        if let Some(tree)=&self.tree {tree.logits(self,ex,out);return}
         let scale = self.logit_scale();
         for (id, logit) in out.iter_mut().enumerate() {
             *logit = self.integer_logit(ex, id) as f64 * scale;
@@ -535,6 +574,7 @@ impl Model {
     /// Cross-entropy of the stream after block `lvl-1` read by the head. If `gr` is given, adds the head votes and the stream signal.
     fn head_loss(&self, tp: &mut Tape, lvl: usize, tgt: &[u16], mut gr: Option<&mut Grad>) -> f64 {
         let (w, d, n) = (self.w, self.d, T * self.w);
+        if let Some(tree)=&self.tree {return tree.loss(self,tp,lvl,tgt,gr)}
         let noise = self.noise.as_ref().filter(|_| gr.is_some());
         let count = noise.map_or(self.v, |n| n.count + 1);
         let mut logits = vec![0.0; count]; let lg = logits.as_mut_slice();
@@ -709,9 +749,12 @@ impl Model {
             if loc == 2 && l > 0 { tp.g.fill(0) }
         }
         for i in 0..nd { tp.g[i] += tp.gs[i] }
+        if gr[0].is_empty() {
+            return loss;
+        }
         for p in 0..T {
             for word in 0..self.w {
-                let index = self.embedding.address(toks, p, word);
+                let index = self.embedding_address(toks, p, word);
                 let votes = &mut gr[0][index * 64..][..64];
                 for (vote, &g) in votes.iter_mut().zip(&tp.g[p * d + word * 64..]) { *vote += g; }
             }
@@ -720,7 +763,7 @@ impl Model {
     }
     fn deferred(&self) -> Vec<(usize, usize, usize, usize, usize)> {
         let mut v = vec![]; if FAST.load(std::sync::atomic::Ordering::Relaxed) == 0 || ZQ.load(std::sync::atomic::Ordering::Relaxed) > 0 { return v }
-        if self.noise.is_none() && head::packed_votes() {
+        if self.tree.is_none() && self.noise.is_none() && head::packed_votes() {
             v.push((1, 2, &self.head as *const BitT as usize, self.v, self.hw * 64));
         }
         let mut add = |l: &Lin, wid: usize, tid: usize| if l.b.nb() == l.xin * 64 && l.b.nb() % 16 == 0 { v.push((wid, tid, l as *const Lin as usize, l.b.rows, l.b.nb())) };
@@ -808,7 +851,8 @@ fn main() {
     let tr = &all_train[..ntr];
     let mut vocab_header = chars.clone();
     if let Some(bpe) = &pieces { vocab_header.extend_from_slice(&bpe.signature().to_le_bytes()); }
-    let mut rng = Rng(seed.wrapping_mul(7919) + 1);
+    let init_seed = seed.wrapping_mul(7919).wrapping_add(1);
+    let mut rng = Rng(init_seed);
     LSC.store(f("ls", 1.0).to_bits(), std::sync::atomic::Ordering::Relaxed);
     GSG.store(f("gs", 3.0).to_bits(), std::sync::atomic::Ordering::Relaxed);
     TERN.store(f("tern", 1.0).to_bits(), std::sync::atomic::Ordering::Relaxed);
@@ -831,7 +875,18 @@ fn main() {
     EXACT.store(exact, std::sync::atomic::Ordering::Relaxed);
     let bos = kv.get("bos").map_or(pieces.is_some(), |x| x == "1");
     assert!(!bos || pieces.is_some(), "BOS training requires pieces");
-    let mut embedding = embedding::Layout::new(d / 64, v + usize::from(bos), f("ngram", 1.0) as usize, f("buckets", 1024.0) as usize);
+    let context_vocab = kv.get("contexts").map(|path| {
+        assert!(pieces.is_none() && !kv.contains_key("ngram") && !kv.contains_key("lags"));
+        let mut vocab = context_vocab::ContextVocab::load(path, &chars);
+        if let Some(mapping) = kv.get("classes") {
+            vocab.assign(mapping);
+        }
+        vocab_header.extend_from_slice(b"CTX1");
+        vocab_header.extend_from_slice(&vocab.signature.to_le_bytes());
+        vocab
+    });
+    let inputs=context_vocab.as_ref().map_or(v+usize::from(bos), |dict| dict.len());
+    let mut embedding = embedding::Layout::new(d / 64, inputs, f("ngram", 1.0) as usize, f("buckets", 1024.0) as usize);
     let context_words = kv.get("lags").map(|lags| lags.split(',')
         .map(|n| n.parse::<usize>().expect("lags must be comma-separated character offsets" )).collect::<Vec<_>>());
     if let Some(lags) = context_words {
@@ -840,6 +895,7 @@ fn main() {
         for (word, lag) in embedding.lags.iter_mut().enumerate() { *lag = lags[word * lags.len() / words]; }
     }
     let mut m = Model::new(d, v, rule, wmul, f("pinit", 0.0) as usize, embedding, &mut rng);
+    m.context_vocab = context_vocab;
     if let Some(n)=kv.get("attchannels"){
         let n=n.parse::<u32>().unwrap();assert!(n<=64 && matches!(rule, Rule::Gate));
         m.attention_channels=u64::MAX.checked_shr(64-n).unwrap_or(0);
@@ -853,17 +909,62 @@ fn main() {
     };
     { let (fw, bw, qw) = (f("fw", 1.0), f("bw", 1.0), f("qw", 1.0)); let sc = |l: &mut Lin, x: f64| l.wnd = ((l.wnd as f64 * x).round() as i32).max(1);
       if let Some(l) = m.fin.as_mut() { sc(l, fw) } for ly in m.layers.iter_mut() { sc(&mut ly.m2, bw); sc(&mut ly.ao, bw); sc(&mut ly.m1, qw); sc(&mut ly.qkv, qw) } }
-    if pieces.is_some() {
+    if pieces.is_some() || m.context_vocab.is_some() {
         let mut counts=vec![1u32;v];
         for &id in tr { counts[id as usize]+=1; }
         let scale=f("ls",1.) / ((m.hw*64) as f64).sqrt();
         for (bias,&count) in m.hb.iter_mut().zip(&counts) {
             *bias=((f64::from(count)*v as f64 / (tr.len()+v) as f64).ln()/scale).round() as i32;
         }
+        if let Some(path)=kv.get("tree") {
+            assert!(m.fin.is_none() && !kv.contains_key("pairinit") && !kv.contains_key("negatives") && !kv.contains_key("dr"));
+            let tree=tree_head::Tree::load(path,v,pieces.as_ref().unwrap().signature());
+            tree.initialize(&counts,&mut m.hb,scale);
+            if let Some(prior)=kv.get("treeprior").filter(|_|!kv.contains_key("load") && !kv.contains_key("bytewindows")) {
+                assert!(m.embedding.lags.iter().all(|l|*l==0));
+                tree.fit_pairs(&mut m,tr,&ends,prior.parse().unwrap(),3,&mut rng);
+            }
+            vocab_header.extend_from_slice(b"HTR1");vocab_header.extend_from_slice(&tree.signature.to_le_bytes());m.tree=Some(tree);
+        }
+    }
+    if let Some(path)=kv.get("unaryinit").filter(|_|!kv.contains_key("load") && !kv.contains_key("contextwindows")) {
+        unary_init::fit(&mut m,tr,path,f("codecost",0.),kv.contains_key("rowshift"));
+    }
+    if let Some(rounds) = kv.get("pairinit").filter(|_| !kv.contains_key("load") && !kv.contains_key("bytewindows") && !kv.contains_key("contextwindows")) {
+        assert!(pieces.is_some() || m.context_vocab.is_some(), "pair initialization requires a vocabulary");
+        pair_init::fit(&mut m, tr, &ends, rounds.parse().expect("positive pairinit rounds"), &mut rng);
     }
     let mut vr = Rng(1234); let nval = 256;
     let val: Vec<usize> = (0..nval).map(|_| vr.below(va.len() - T - 1)).collect();
     if let Some(path) = kv.get("load") { m.load_weights(path.as_ref(), &vocab_header).expect("load model weights"); }
+    if let Some(windows) = kv.get("contextwindows") {
+        let starts = if windows == "full" {
+            (0..va.len() - T).step_by(T).collect::<Vec<_>>()
+        } else {
+            fs::read_to_string(windows).expect("read validation windows")
+                .split_whitespace().map(|s| s.parse().expect("invalid start offset")).collect()
+        };
+        assert!(!starts.is_empty() && starts.iter().all(|&s| s < va.len() - T));
+        let control = kv.get("fp4context").map(|path| {
+            let dict = m.context_vocab.as_ref().expect("fp4context requires contexts");
+            fp4_inference::Transformer::load_vocab(
+                path, dict.signature, v, f("fp4d", 32.) as usize,
+                f("fp4layers", 2.) as usize, f("fp4heads", 4.) as usize, Some(dict.len()),
+            )
+        });
+        if control.is_none() && matches!(m.rule, Rule::Gate) && m.attention_channels == 0
+            && !kv.contains_key("densegates")
+        {
+            for layer in &mut m.layers {
+                layer.frozen = frozen_gates::Gates::compile(&layer.ao, d)
+                    .zip(frozen_gates::Gates::compile(&layer.m2, d));
+            }
+        }
+        let read_level = if kv.contains_key("bypass") { 0 } else { L };
+        m.self_attention_only = kv.contains_key("selfonly");
+        context_score::score(&m, control, va, &starts, kv.get("windowloss"), read_level);
+        return;
+    }
     if let Some(windows) = kv.get("bytewindows") {
         let bpe = pieces.as_ref().expect("bytewindows requires a tokenizer");
         let starts = if windows == "full" { (0..text.len()-cut-T).step_by(T).collect() }
@@ -891,6 +992,7 @@ fn main() {
     };
     assert!(!kv.contains_key("windows") || kv.contains_key("infer"), "windows requires infer");
     if let Some(reps) = kv.get("infer") {
+        m.self_attention_only = kv.contains_key("selfonly");
         let mut tape = m.tape();
         let starts = match kv.get("windows") {
             Some(path) => {
@@ -927,6 +1029,15 @@ fn main() {
             }
             return;
         }
+        if let Some(path) = kv.get("windowloss") {
+            use std::io::Write;
+            let mut out=std::io::BufWriter::new(fs::File::create(path).unwrap());
+            for &i in &starts {
+                m.forward(&va[i..i+T], &mut tape, 0.0, &mut Rng(0), &mut [0;2*L]);
+                let loss=m.head_loss(&mut tape,L,&va[i+1..=i+T],None)/T as f64;
+                writeln!(out,"{i} {loss:.9}").unwrap();
+            }
+        }
         let loss = vloss(&m, std::slice::from_mut(&mut tape), va, &starts);
         let time = inference_time(&m, &mut tape, va, &val, reps.parse().unwrap());
         println!("validation {loss:.5} logits_us_tok {time:.3}");
@@ -937,7 +1048,9 @@ fn main() {
         assert!(count>0 && pieces.is_some());
         m.noise = Some(head::Noise::new(count,tr,v));
     }
-    let mut acc = m.grad(); let ntens = acc.len();
+    let body_only=kv.get("bodyonly").is_some_and(|x|x=="1");
+    assert!(!body_only || kv.get("opt").is_none_or(|opt|opt!="eggroll"), "bodyonly requires vote training");
+    let mut acc = m.gradient_storage(!body_only); let ntens = acc.len();
     let mut es = kv.get("opt").filter(|v| *v == "eggroll").map(|_| eggroll::Search {
         pairs: f("pairs", 8.0) as usize, stride: f("stride", 8.0) as usize, rng: Rng(seed ^ 0x5e1ec7),
     });
@@ -953,7 +1066,7 @@ fn main() {
     } else { Vec::new() };
     let (ver, vg, vtol, vmin) = (f("ver", 0.0) as usize, f("vg", 1.0) as usize, f("vtol", 0.0), f("vmin", 3.0) as usize); let (mut vacc, mut vrej) = (0usize, 0usize);
     let mut tapes: Vec<Tape> = (0..threads).map(|worker| { let mut tape=m.tape(); tape.head_rng=Rng(7523 + worker as u64); tape }).collect();
-    let mut grads: Vec<Grad> = (0..if es.is_some() { 0 } else { threads }).map(|_| m.grad()).collect();
+    let mut grads: Vec<Grad> = (0..if es.is_some() { 0 } else { threads }).map(|_| m.gradient_storage(!body_only)).collect();
 
     let (mut st_log, mut train, mut vals, mut secs_at, mut flips_out) = (vec![], vec![], vec![], vec![], vec![]);
     let (t0, mut run, mut nrun, mut nflip, mut train_secs, mut par_secs) = (Instant::now(), 0.0, 0usize, 0u64, 0.0, 0.0);
@@ -977,6 +1090,7 @@ fn main() {
         let nt = (nval * T) as f64;
         (res.iter().map(|r| r.0).sum::<f64>() / nt, (0..2 * L).map(|i| res.iter().map(|r| r.1[i]).sum::<u64>() as f64 / (nt * m.d as f64)).collect())
     };
+
     for step in 0..=steps {
         if step % ev == 0 || step == steps {
             let (vl, fl) = evalv(&m, &mut tapes, 0.0);
@@ -1033,6 +1147,9 @@ fn main() {
         let nused = starts.chunks(chunk).count();
         let vstarts: Vec<usize> = (0..ver).map(|_| rng.below(tr.len() - T - 1)).collect(); let mut vbase = f64::NAN;
         for id in 0..ntens {
+            if body_only && id < 3 {
+                continue;
+            }
             let a = &mut acc[id];
             let big = a.len() > 1 << 16 && threads > 1; let pc = if big { a.len().div_ceil(threads) } else { a.len().max(1) };
             let gs = &grads[..nused];
@@ -1088,6 +1205,11 @@ fn main() {
         }
         train_secs += ts.elapsed().as_secs_f64();
     }
+    if let Some(rounds) = kv.get("fitgates") {
+        gate_fit::fit(&mut m, tr, rounds.parse().unwrap(), f("fitwindows", 2048.) as usize);
+        *vals.last_mut().expect("final validation point") = evalv(&m, &mut tapes, 0.).0;
+        *secs_at.last_mut().expect("final elapsed time") = t0.elapsed().as_secs_f64();
+    }
     let probe = f("probe", 0.0) as usize;
     if probe > 0 {
         // Does the vote predict the true effect of a flip? Flip single weight bits and measure the real loss change on the same batch.
@@ -1124,7 +1246,7 @@ fn main() {
     }
     let ps = [0.0, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2];
     let weights_path = format!("{outdir}/binwa_{rule_s}_{d}_{seed}_{method}.weights");
-    m.save_weights(weights_path.as_ref(), &vocab_header).expect("save model weights");
+    m.write_weights(weights_path.as_ref(), &vocab_header,kv.contains_key("compact"),init_seed).expect("save model weights");
     let nl: Vec<f64> = ps.iter().map(|&p| evalv(&m, &mut tapes, p).0).collect();
     let us_tok = inference_time(&m, &mut tapes[0], va, &val, 200);
     let mut fl = [0; 2 * L];
@@ -1137,7 +1259,8 @@ fn main() {
         ctx.push(c as u16); if let Some(b) = &pieces { sample.push_str(&String::from_utf8_lossy(&b.words[c])); } else { sample.push(chars[c] as char); }
     }
     let esc: String = sample.chars().map(|c| match c { '"' => "\\\"".to_string(), '\\' => "\\\\".to_string(), '\n' => "\\n".to_string(), c => c.to_string() }).collect();
-    let extra = format!(",\"noise_p\":{:?},\"noise_loss\":{:?},\"sample\":\"{}\",\"secs\":{:.1},\"ms_step\":{:.2},\"logits_us_tok\":{:.2}", ps, nl, esc, t0.elapsed().as_secs_f64(), train_secs * 1e3 / steps as f64, us_tok);
+    let ms_step = if steps == 0 { "null".to_owned() } else { format!("{:.2}", train_secs * 1e3 / steps as f64) };
+    let extra = format!(",\"noise_p\":{:?},\"noise_loss\":{:?},\"sample\":\"{}\",\"secs\":{:.1},\"ms_step\":{ms_step},\"logits_us_tok\":{:.2}", ps, nl, esc, t0.elapsed().as_secs_f64(), us_tok);
     let extra = if es.is_some() {
         let bytes = acc.iter().map(|v| std::mem::size_of_val(v.as_slice())).sum::<usize>();
         format!("{extra},\"momentum_bytes\":{bytes}")
@@ -1147,6 +1270,10 @@ fn main() {
         None => extra,
     };
     write(&st_log, &train, &vals, &secs_at, &flips_out, &extra, true);
+    if steps == 0 {
+        eprintln!("no vote steps, through-logits us/token {us_tok:.2}");
+        return;
+    }
     eprintln!("vote z density {:.3}", NZ[0].load(std::sync::atomic::Ordering::Relaxed) as f64 / NZ[1].load(std::sync::atomic::Ordering::Relaxed).max(1) as f64);
     eprintln!("ms/step (summed over threads): forward {:.1} train_seq-total {:.1} [back {:.1} vote-record {:.1}] | wall: row_votes {:.1} update+flip {:.1}", TM[0].load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e6 / steps as f64, (TM[0].load(std::sync::atomic::Ordering::Relaxed) + TM[3].load(std::sync::atomic::Ordering::Relaxed)) as f64 / 1e6 / steps as f64, TM[1].load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e6 / steps as f64, TM[2].load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e6 / steps as f64, TM[4].load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e6 / steps as f64, TM[5].load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e6 / steps as f64);
     if DBG.load(std::sync::atomic::Ordering::Relaxed) > 2 { let v: Vec<u64> = HZ.iter().map(|x| x.load(std::sync::atomic::Ordering::Relaxed)).collect(); let t: u64 = v.iter().sum(); eprintln!("|z| bit-length histogram (0 = zero): {:?}", v.iter().map(|&x| (x as f64 / t as f64 * 1000.0).round() / 1000.0).collect::<Vec<_>>()); }

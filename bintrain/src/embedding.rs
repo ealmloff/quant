@@ -4,7 +4,7 @@
 pub struct Layout {
     pub lags: Vec<usize>,
     vocabulary: usize,
-    max_order: usize,
+    pub(super) max_order: usize,
     buckets: usize,
     bank_words: usize,
 }

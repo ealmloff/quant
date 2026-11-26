@@ -12,13 +12,16 @@ from piece_control import Vocabulary
 
 
 class Reference:
-    def __init__(self, checkpoint, pieces):
-        with open(checkpoint, 'rb') as f:
+    def __init__(self, checkpoint, pieces, context=False, outputs=None):
+        with (checkpoint if hasattr(checkpoint, 'read') else open(checkpoint, 'rb')) as f:
             assert f.readline() == b'BGATES1\n'
             header = f.readline().decode()
             d, layers, heads, mh, t, rule, hw, dr, ls, wi = map(int, header.split()[:10])
-            assert (layers, t, rule, dr, wi) == (1, 32, 0, 0, d // 64)
+            assert (layers, t, rule, dr) == (1, 32, 0, 0)
+            self.context=context
             self.heads, self.d = heads, d
+            self.lags = ast.literal_eval(re.search(r'lags: (\[[^\]]*\])', header)[1])
+            assert 'max_order: 1,' in header
             self.scale = struct.unpack('<d',ls.to_bytes(8,'little'))[0] / (hw*64)**0.5
             signature=bytes(ast.literal_eval(header[header.rfind('} ')+2:].split(' best-key')[0]))
             self.channels,self.previous=0,False
@@ -29,8 +32,8 @@ class Reference:
             assert int.from_bytes(signature[-8:], 'little') == pieces.signature
             self.best = 'best-key' in header
             n_in = int(re.search(r'vocabulary: (\d+)', header).group(1))
-            v = len(pieces.words)
-            assert n_in == v+1
+            v = outputs if context else len(pieces.words)
+            assert n_in == (pieces.size if context else v+1)
             def bits(rows, cols):
                 assert f.read(8) == bytes(8)
                 raw = np.frombuffer(f.read(rows*cols//8),dtype=np.uint8)
@@ -40,10 +43,19 @@ class Reference:
             self.emb = bits(n_in, d)
             self.head = bits(v, hw*64)
             self.bias = ints(v)
-            self.qkv = bits(d*3,d)
-            self.ao = bits(d*2,d)
-            self.m1 = bits(mh*d,d)
-            self.m2 = bits(2*d,mh*d)
+            def projection(rows,cols):
+                packed=bits(rows,wi*64)
+                if wi*64==cols:
+                    return packed
+                dense=np.zeros((rows,cols),dtype=np.int32)
+                for row in range(rows):
+                    start=(row//64)*wi*64
+                    dense[row,(start+np.arange(wi*64))%cols]=packed[row]
+                return dense
+            self.qkv = projection(d*3,d)
+            self.ao = projection(d*2,d)
+            self.m1 = projection(mh*d,d)
+            self.m2 = projection(2*d,mh*d) if mh==1 else bits(2*d,mh*d)
             self.th = [ints(len(w)) for w in (self.qkv,self.ao,self.m1,self.m2)]
             self.att = ints(heads*(t+1))
             self.proj = self.proj_th = None
@@ -55,7 +67,10 @@ class Reference:
     def __call__(self, inputs):
         def sign(x):
             return np.where(x>=0,1,-1).astype(np.int32)
-        x = self.emb[inputs.numpy()[0]]
+        ids = inputs.numpy()[0]
+        pos = np.arange(len(ids))
+        x = np.concatenate([self.emb[ids[np.maximum(pos-lag,0)],i*64:(i+1)*64]
+                            for i,lag in enumerate(self.lags)], axis=1)
         n,d = x.shape
         q,k,v = sign(x @ self.qkv.T + self.th[0]).reshape(n,3,self.heads,-1).transpose(1,2,0,3)
         distance = np.arange(n)[:,None]-np.arange(n)
@@ -80,7 +95,9 @@ class Reference:
         x=np.where(gate>0,val,x)
         if self.proj is not None:
             x=sign(x @ self.proj.T+self.proj_th)
-        return torch.from_numpy(((x @ self.head.T+self.bias)*self.scale)[None])
+        assert np.all((x==1)|(x==-1))
+        stream=x if self.context else x[-1:]
+        return torch.from_numpy(((stream @ self.head.T+self.bias)*self.scale)[None])
 
 
 if __name__ == '__main__':

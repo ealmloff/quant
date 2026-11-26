@@ -167,11 +167,22 @@ impl Transformer {
         layers: usize,
         heads: usize,
     ) -> Self {
+        Self::load_vocab(path, signature, v, d, layers, heads, None)
+    }
+    pub fn load_vocab(
+        path: &str,
+        signature: u64,
+        v: usize,
+        d: usize,
+        layers: usize,
+        heads: usize,
+        inputs: Option<usize>,
+    ) -> Self {
         assert!(heads > 0 && d % heads == 0);
         let mut r = Reader(BufReader::new(File::open(path).unwrap()));
         let mut header = [0; 4];
         r.0.read_exact(&mut header).unwrap();
-        assert_eq!(&header, b"E2P1");
+        assert_eq!(&header, if inputs.is_some() { b"E2C1" } else { b"E2P1" });
         let mut stored = [0; 8];
         r.0.read_exact(&mut stored).unwrap();
         assert_eq!(
@@ -179,7 +190,7 @@ impl Transformer {
             signature,
             "tokenizer signature mismatch"
         );
-        for dimension in [v, d, layers, heads] {
+        for dimension in [v, d, layers, heads].into_iter().chain(inputs) {
             let mut field = [0; 4];
             r.0.read_exact(&mut field).unwrap();
             assert_eq!(
@@ -188,7 +199,7 @@ impl Transformer {
                 "E2M1 architecture mismatch"
             );
         }
-        let emb = r.matrix(v + 1, d);
+        let emb = r.matrix(inputs.unwrap_or(v + 1), d);
         let head = r.matrix(v, d);
         let scale = r.floats(1)[0];
         let bias = r.floats(v);

@@ -409,7 +409,7 @@ impl Softmax {
         }
     }
     fn predict(&mut self, m: &Model, tape: &mut Tape, ids: &[u16], out: &mut [f64]) {
-        if self.exp.is_empty() {
+        if m.tree.is_some() || self.exp.is_empty() {
             distribution(m, tape, ids, out);
             return;
         }

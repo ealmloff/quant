@@ -23,15 +23,29 @@ pre{font:12px/1.4 var(--mono);white-space:pre-wrap;margin:0;background:var(--bg)
 </style></head><body>
 <header><h1>Binary language models</h1><span class="muted">Character-level Tiny Shakespeare</span><span id="status" class="muted" style="margin-left:auto"></span></header>
 <main>
+<section class="card full" id="contextPanel">
+<h2>Standalone transformers with byte-context embeddings</h2>
+<p>Each model predicts the next byte from up to 32 characters. At each vocabulary size, binary and E2M1 receive identical context IDs. The binary transformer uses one eight-head causal attention block, a binary MLP and a binary vocabulary projection. Its embedding, hidden activations and residual stream are packed signs. Integer thresholds and biases turn binary dot products into decisions.</p>
+<div class="controls"><label>Compare full-validation loss by <select id="contextAxis"><option value="bytes">Stored bytes</option><option value="seconds">Single-core fit time</option></select></label></div>
+<div class="chart" style="height:260px"><canvas id="contextChart"></canvas></div>
+<h2>Best measured full-validation loss under each storage cap</h2>
+<div style="overflow-x:auto"><table id="contextFrontier"></table></div>
+<h2 style="margin-top:12px">Same-vocabulary fits</h2>
+<div style="overflow-x:auto"><table id="contextRows"></table></div>
+<details><summary>Fit, storage and attention checks</summary>
+<p>All fits include the same training-only vocabulary preparation and run serially on one pinned CPU. The sampled-window column includes both phases of direct gate fitting and all gradient updates after initialization. Vocabulary selection, initialization and gate fitting use floating-point statistics. Every fitted forward matrix and hidden stream is binary in the packed transformer. Stored bytes include the checkpoint and dictionary. Archive bytes give both files a further lossless zstd pass for both families. For example, the 25,993-row model expands into 1,700,480 bytes of packed signs plus auxiliary integers and headers.</p>
+<p>Full loss covers 111,520 targets. Self-only and bypass losses use the same checkpoint and full windows, with attention restricted to the current byte or with the whole block skipped. The validation text was reused during architecture selection. Timing covers all 65 normalized next-byte probabilities at every position. The packed path skips residual gate dot products when their thresholds make the outcome constant. The Rust E2M1 implementation caches keys and values and computes with weights decoded to FP32.</p>
+<div style="overflow-x:auto"><table id="contextAblations"></table></div>
+</details></section>
 <section class="card full" id="piecePanel">
-<h2>Standalone transformers</h2>
-<p>Each binary transformer has a 128-bit residual stream, one causal attention block with eight heads, a binary feed-forward layer and a learned vocabulary head. Training flips packed weights using integer votes. E2M1 controls use four-bit forward weights and floating-point activations. Every distribution in this table comes from the corresponding transformer.</p>
+<h2>Standalone transformers with subword pieces</h2>
+<p>Each binary transformer has a packed binary residual stream, one causal attention block with eight heads, a binary feed-forward layer and a learned vocabulary head. Training flips packed weights using integer votes. E2M1 controls use four-bit forward weights and floating-point activations. Every distribution in this table comes from the corresponding transformer.</p>
 <div class="controls"><label>Vocabulary <select id="pieceVocab"><option value="0">All sizes</option></select></label><label>Horizontal axis <select id="pieceAxis"><option value="bytes">Stored bytes</option><option value="seconds">Single-core fit time</option></select></label></div>
 <div class="chart" style="height:260px"><canvas id="pieceChart"></canvas></div>
 <div style="overflow-x:auto"><table id="pieceRows"></table></div>
 <details><summary>Scoring, timing and storage</summary>
 <p>Both implementations predict the same next 32 bytes given a held-out starting byte. Shared loss averages 1,280 fixed windows. Full loss averages 3,485 adjacent windows. The byte decoder retains every partial spelling. At a piece boundary it assigns the completed mass to the most likely completed history before querying the transformer again. This defines a normalized, causal beam-one predictor. Self-only loss uses the same checkpoint with attention restricted to the current piece.</p>
-<p>Bytes include the complete checkpoint, auxiliary parameters and front-coded vocabulary. Fit time includes one tokenizer fit. The binary timer includes process startup, text segmentation and final diagnostics. The E2M1 timer covers the training loop and exported sampled segmentations where used. Runs used one pinned CPU each, and some shared a core with other jobs. Timing excludes the architecture search. Inference reports the median of three warmed full-distribution trials on one core using the same Rust byte decoder. E2M1 decodes the weights to float32 before timing. The validation set was reused during architecture selection.</p></details></section>
+<p>Bytes include the complete checkpoint, auxiliary parameters and front-coded vocabulary. Fit time includes one tokenizer fit. The binary timer includes process startup, text segmentation and final diagnostics. E2M1 times include exported sampled segmentations. For the matched runs they estimate time through the packed checkpoint write using process time and the timestamps of the checkpoint and completed score file. Older runs report training-loop time. Runs used one pinned CPU each, and some shared a core with other jobs. Timing excludes the architecture search. Inference reports the median of three warmed full-distribution trials on one core using the same Rust byte decoder. E2M1 decodes the weights to float32 before timing. The validation set was reused during architecture selection.</p></details></section>
 <section class="card full" id="suffixPanel"><h2>Binary suffix gates and four-bit transformers</h2>
 <p>Each point uses the same 40,960 held-out character predictions. The binary sizes include complete checkpoints. The E2M1 sizes include packed forward weights and a half-precision scale per 32 weights. The float32 reference uses measured loss and an assumed four bits per weight. Both transformer sizes exclude auxiliary parameters.</p>
 <label>Compare loss by <select id="suffixAxis"><option value="bytes">Stored bytes</option><option value="seconds">Single-core fit time</option></select></label>
@@ -63,7 +77,7 @@ pre{font:12px/1.4 var(--mono);white-space:pre-wrap;margin:0;background:var(--bg)
 </details></section>
 <section class="card"><h2>Training step time</h2><p class="muted">Width 512, one block, batch 128. Each measurement covers 32 steps on the same batch sequence with CPU affinity pinned. The vote kernels produced byte-identical checkpoints and validation loss 2.52287.</p><table id="kernelTimes"></table></section>
 <section class="card"><h2>Inference through logits</h2><p class="muted">Single-core prefill of one 32-character context, including the readout and vocabulary head. Float timings use CPU PyTorch at float32 precision.</p><table id="prefillTimes"></table></section>
-<section class="card full" id="contextPanel" hidden>
+<section class="card full" id="prefixProbePanel" hidden>
 <div class="controls"><h2 style="margin:0">Does earlier context improve prediction?</h2><label>Keep the last <select id="probeSuffix"><option value="4">4 characters</option><option value="1">1 character</option></select></label></div>
 <p class="muted">Each held-out target is scored with its original 32-character context and with four non-overlapping donor contexts ending in the same suffix. A positive loss increase means the original prefix helped. Intervals cluster neighboring targets in groups of 1,024 characters.</p>
 <div style="max-height:340px;overflow:auto"><table id="probeRows"></table></div></section>
@@ -156,7 +170,7 @@ function drawContext() {
   const field = probeSuffix.value === '4' ? 'context_probe' : 'context_probe_one';
   const rows = raw.filter(r => r[field]?.changed_logits != null)
     .sort((a, b) => a.d - b.d || last(a.steps) - last(b.steps) || a.name.localeCompare(b.name));
-  contextPanel.hidden = !rows.length;
+  prefixProbePanel.hidden = !rows.length;
   probeRows.innerHTML = '<tr><th>Run</th><th>Blocks</th><th>Full validation</th><th>Targets used</th><th>Original loss</th><th>Swapped loss</th><th>Increase ± 95% interval</th><th>Changed logits (% swaps)</th><th>Empty heads (% original)</th></tr>' +
     rows.map(r => {
       const p = r[field];
@@ -283,6 +297,62 @@ async function loadBenchmarks() {
     prefill.map(r => '<tr><td>'+r.kind+'</td><td>'+r.width+'</td><td>'+r.layers+'</td><td>'+r.us_tok.map(t => t.toFixed(2)).join(', ')+'</td></tr>').join('');
 }
 loadBenchmarks().catch(console.error);
+async function loadContextResults() {
+  const rows = await (await fetch('context-results.json')).json();
+  const table = (element, headings, cells) => {
+    const header = element.createTHead().insertRow();
+    for (const heading of headings) {
+      const th = document.createElement('th');
+      th.textContent = heading;
+      header.append(th);
+    }
+    const body = element.createTBody();
+    for (const values of cells) {
+      const row = body.insertRow();
+      for (const value of values) row.insertCell().textContent = value;
+    }
+  };
+  const name = r => (r.kind === 'binary' ? 'Binary' : r.kind)+' '+r.width+' × '+r.layers;
+  const pieces = await (await fetch('piece-results.json')).json();
+  const models = [...rows.map(r => ({family:r.kind, source:"byte contexts", label:name(r)+' · '+r.context_rows.toLocaleString()+' contexts',
+    bytes:r.stored_bytes, loss:r.full, seconds:r.fit_seconds})), ...pieces.map(p => ({
+    family:p.kind === 'E2M1' ? 'E2M1' : 'binary', source:'pieces', label:p.kind+' · '+p.vocabulary.toLocaleString()+' pieces',
+    bytes:p.bytes, loss:p.full, seconds:p.seconds}))].filter(m => Number.isFinite(m.loss));
+  const best = (family, cap) => {
+    const m = models.filter(m => m.family===family && m.bytes<=cap).sort((a,b) => a.loss-b.loss)[0];
+    return m ? m.loss.toFixed(4)+' · '+m.label+' · '+m.bytes.toLocaleString()+' B · '+m.seconds.toFixed(1)+' s' : '—';
+  };
+  table(document.querySelector('#contextFrontier'), ['Checkpoint + vocabulary cap','Best binary','Best E2M1'],
+    [116315,185257,224148,250000,750000].map(cap => [cap.toLocaleString()+' B', best('binary',cap), best('E2M1',cap)]));
+  table(document.querySelector('#contextRows'),
+    ['Transformer','Contexts','Seed','Sampled windows','Stored bytes','Archive bytes','Single-core fit (s)','Shared loss','Full loss','µs/byte'],
+    rows.map(r => [name(r), r.context_rows.toLocaleString(), r.seed, r.sampled_windows.toLocaleString(), r.stored_bytes.toLocaleString(), r.archived_bytes.toLocaleString(),
+      r.fit_seconds.toFixed(1), r.shared.toFixed(4), r.full.toFixed(4), r.us_per_byte.toFixed(2)]));
+  table(document.querySelector('#contextAblations'),
+    ['Contexts','Binary seed','Intact loss','Self-only loss','Block bypass loss','Eight-byte suffix swap Δ ± 95% interval'],
+    rows.filter(r => r.kind === 'binary').map(r => [r.context_rows.toLocaleString(), r.seed, r.full.toFixed(5), r.self.toFixed(5), r.bypass.toFixed(5),
+      r.swap.delta.toFixed(4)+' ± '+r.swap.ci95_half_width.toFixed(4)]));
+  const chart = new Chart(contextChart, {type:'scatter', data:{datasets:[]}, options:{
+    responsive:true, maintainAspectRatio:false, animation:false,
+    scales:{x:{type:'logarithmic', title:{display:true}}, y:{title:{display:true,text:'Full-validation loss (nats/byte)'}}},
+    plugins:{tooltip:{callbacks:{label:item => item.raw.label+' · '+item.parsed.y.toFixed(4)}}}
+  }});
+  function updateChart() {
+    const axis = contextAxis.value;
+    chart.data.datasets = ['binary','E2M1'].flatMap((family, i) =>
+      ['byte contexts','pieces'].map((source, j) => ({
+        label:(i ? 'E2M1' : 'Binary')+' · '+source, backgroundColor:[BC,FC][i],
+        pointStyle:j ? 'triangle' : 'circle', pointRadius:4,
+        data:models.filter(m => m.family===family && m.source===source && m[axis]>0)
+          .map(m => ({x:m[axis], y:m.loss, label:m.label}))
+      })));
+    chart.options.scales.x.title.text = axis==='bytes' ? 'Checkpoint + vocabulary (bytes)' : 'Fit time (seconds)';
+    chart.update();
+  }
+  contextAxis.onchange = updateChart;
+  updateChart();
+}
+loadContextResults().catch(console.error);
 async function loadPieceResults() {
   const rows = await (await fetch('piece-results.json')).json();
   for (const v of [...new Set(rows.map(r => r.vocabulary))].sort((a,b)=>a-b)) {
