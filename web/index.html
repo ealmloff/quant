@@ -21,9 +21,20 @@ pre{font:12px/1.4 var(--mono);white-space:pre-wrap;margin:0;background:var(--bg)
 .bit{width:22px;height:20px;border:1px solid var(--border);border-radius:3px;display:inline-flex;align-items:center;justify-content:center;font:10px var(--mono);flex:none}
 .bit.in{cursor:pointer}.bit.p{background:var(--text);color:var(--surface)}.bit.chg{outline:2px solid var(--accent);outline-offset:-1px}.bit.i{background:var(--bg)}a{color:var(--accent)}
 </style></head><body>
-<header><h1>Fully binary transformer</h1><span class="muted">Binary weights, activations and residual stream, trained with Boolean backprop; character-level Tiny Shakespeare</span><span id="status" class="muted" style="margin-left:auto"></span></header>
+<header><h1>Binary language models</h1><span class="muted">Character-level Tiny Shakespeare</span><span id="status" class="muted" style="margin-left:auto"></span></header>
 <main>
-<section class="card full"><div class="controls"><h2 style="margin:0">Scaling: fully binary against float</h2><label>Training steps <select id="budget"><option value="0">All</option><option>600</option><option>1600</option><option>3200</option><option>6400</option></select></label><span class="muted" id="scnote"></span><span class="muted" style="margin-left:auto">float bits per weight</span><span id="fbsel"></span></div>
+<section class="card full" id="suffixPanel"><h2>Binary suffix gates and four-bit transformers</h2>
+<p>Each point uses the same 40,960 held-out character predictions. The binary sizes include complete checkpoints. The E2M1 sizes include packed forward weights and a half-precision scale per 32 weights. The float32 reference uses measured loss and an assumed four bits per weight. Both transformer sizes exclude auxiliary parameters.</p>
+<div class="chart" style="height:255px"><canvas id="suffixChart"></canvas></div>
+<h2>Single-core fits</h2>
+<div style="overflow-x:auto"><table id="suffixRows"></table></div>
+<p id="hybridResult"></p>
+<details style="margin-bottom:12px"><summary>Generated text from the 1.17 MB combined model</summary><pre id="jointSample"></pre></details>
+<h2>Weight-only E2M1 training</h2><div style="overflow-x:auto"><table id="fp4Rows"></table></div>
+<p class="muted">E2M1 uses CPU PyTorch with FP32 activations, master weights and AdamW. Intervals resample contiguous blocks of 2,048 validation characters. Each transformer configuration uses one training seed. A dash marks a suspended training timer.</p>
+<details><summary>How the suffix gates learn</summary><p>A suffix and a character-tree branch address two sets of Boolean gates. A gate earns an excitatory or inhibitory vote when that vote saves enough training cross-entropy. Each XOR filter implements those decisions with learned binary synapses. The character tree groups targets with similar preceding text. The terminal readout sums votes and normalizes each branch.</p>
+<p>Training and validation use disjoint text. Both models see at most 32 preceding characters. The suffix fit scans the training text for each stage, while the transformer samples 13.1M character targets over 3,200 AdamW updates. Timings cover one fit and exclude hyperparameter search.</p></details></section>
+<section class="card full"><div class="controls"><h2 style="margin:0">Transformer scaling</h2><label>Training steps <select id="budget"><option value="0">All</option><option>600</option><option>1600</option><option>3200</option><option>6400</option></select></label><span class="muted" id="scnote"></span><span class="muted" style="margin-left:auto">float bits per weight</span><span id="fbsel"></span></div>
 <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px"><div><div class="muted">Final validation loss against stored model size. Each dot is one run; each line joins the runs that beat every smaller model of their kind.</div><div class="chart" style="height:320px"><canvas id="cs"></canvas></div></div>
 <div><div class="controls" style="margin:0"><span class="muted">Validation loss during training, against</span><button id="st_c" class="on">core-seconds</button><button id="st_s">steps</button></div><div class="chart" style="height:320px"><canvas id="ct"></canvas></div></div></div>
 <p class="muted" style="margin:8px 0 0">Size counts binary weights and excludes integer thresholds and biases. Float loss is measured in float32. The selector changes assumed storage per float weight. Each size point is a completed run at the chosen step budget. The time chart shows the lowest final validation loss at each width and kind. Core-seconds multiply elapsed wall time by training threads, including time spent sharing the machine. The width-256, four-layer float run at batch 128 includes a suspended session and is omitted from the time chart.</p></section>
@@ -164,7 +175,7 @@ function drawOptimizers() {
     kron:'Factored normalization', kron_balanced:'Factored normalization + degree caps',
     polar16:'Tile polar direction', prox4:'Proximal penalty ×4', prox16:'Proximal penalty ×16',
     prox64:'Proximal penalty ×64', radius1:'Adaptive radius ×1', radius16:'Adaptive radius ×16',
-    frequency:'Normalize by past flip frequency'
+    frequency:'Normalize by past flip frequency', eggroll:'Binary EGGROLL · 8 pairs', eggroll32:'Binary EGGROLL · 32 pairs'
   };
   const experiments = [];
   for (const r of raw) {
@@ -262,6 +273,26 @@ async function loadBenchmarks() {
     prefill.map(r => '<tr><td>'+r.kind+'</td><td>'+r.width+'</td><td>'+r.layers+'</td><td>'+r.us_tok.map(t => t.toFixed(2)).join(', ')+'</td></tr>').join('');
 }
 loadBenchmarks().catch(console.error);
+async function loadSuffix() {
+  const {rows,controls=[],best_joint} = await (await fetch('suffix-results.json')).json();
+  const num = x=>x.toLocaleString('en-US');
+  const dataset=(label,color,points,line=true)=>({label,data:points,borderColor:color,backgroundColor:color,pointRadius:4,showLine:line});
+  const fp4=controls.filter(c=>c.rep==='fp4');
+  const data=[dataset('Binary suffix gates',BC,rows.map(r=>({x:r.bytes,y:r.paired}))),
+    dataset('Binary gates + transformer','#597cb3',[
+      ...rows.map(r=>({x:r.hybrid_bytes,y:r.hybrid_loss})),
+      {x:best_joint.hybrid_bytes,y:best_joint.hybrid_loss}]),
+    dataset('Float32 loss at four bits',FC,rows.map(r=>({x:r.float_bytes,y:r.float_loss}))),
+    dataset('E2M1 forward weights','#8444a0',fp4.map(r=>({x:r.bytes_with_scales,y:r.loss})))];
+  new Chart(suffixChart,{type:'scatter',data:{datasets:data},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{type:'logarithmic',title:{display:true,text:'Stored bytes (log scale)'}},y:{title:{display:true,text:'Nats per character'}}},plugins:{legend:{position:'bottom'}}}});
+  suffixRows.innerHTML='<tr><th>Binary model</th><th>Bytes</th><th>Shared loss</th><th>Full loss</th><th>Fit (s)</th><th>Full distribution (µs/char)</th><th>Sampling (µs/char)</th><th>Float width × layers</th><th>4-bit bytes</th><th>Float loss</th><th>Float fit (s)</th></tr>'+
+    rows.map(r=>`<tr><td>${r.name}</td><td>${num(r.bytes)}</td><td><b>${r.paired.toFixed(4)}</b></td><td>${r.full.toFixed(4)}</td><td>${r.seconds.toFixed(1)}</td><td>${r.inference_us.toFixed(1)}</td><td>${r.sample_us.toFixed(1)}</td><td>${r.float_width} × ${r.float_layers}</td><td>${num(r.float_bytes)}</td><td>${r.float_loss.toFixed(4)}</td><td>${r.float_seconds==null?'—':num(Math.round(r.float_seconds))}</td></tr>`).join('');
+  const best=best_joint || rows[rows.length-1];
+  hybridResult.textContent=`Adding a separately trained binary transformer at the output gives ${best.hybrid_loss.toFixed(4)} at ${num(best.hybrid_bytes)} bytes. The two fits took ${best.hybrid_seconds.toFixed(1)} seconds in total. The output mixture was chosen on a development split inside the training corpus.`;
+  jointSample.textContent=best.sample || '';
+  fp4Rows.innerHTML='<tr><th>Width × layers</th><th>Bytes incl. scales</th><th>Shared loss</th><th>Full loss</th><th>Fit (s)</th><th>Smaller binary model</th><th>Full loss reduction (95% interval)</th></tr>'+fp4.map(c=>`<tr><td>${c.width} × ${c.layers}</td><td>${num(c.bytes_with_scales)}</td><td>${c.loss.toFixed(4)}</td><td>${c.full_loss.toFixed(4)}</td><td>${c.seconds.toFixed(0)}</td><td>${c.binary}</td><td>${c.full_advantage.toFixed(4)} (${c.full_advantage_ci95.map(x=>x.toFixed(4)).join(' to ')})</td></tr>`).join('');
+}
+loadSuffix().catch(console.error);
 async function load(){try{raw=await (await fetch('api/exp')).json();drawExp()}catch(e){console.error(e)}try{runs=await (await fetch('api/runs')).json();draw()}catch(e){}if(!runs.length||runs.some(r=>!r.done)||true)setTimeout(load,5000)}
 budget.onchange=showall.onchange=drawExp;fbsel.innerHTML=[4,8,16,32].map(b=>`<button data-b="${b}" class="${b==fbits?'on':''}">${b}</button>`).join(' ');fbsel.querySelectorAll('button').forEach(b=>b.onclick=()=>{fbits=+b.dataset.b;fbsel.querySelectorAll('button').forEach(x=>x.className=x==b?'on':'');drawExp()});st_c.onclick=()=>{tmode='secs';st_c.className='on';st_s.className='';drawExp()};st_s.onclick=()=>{tmode='steps';st_s.className='on';st_c.className='';drawExp()};
 load();

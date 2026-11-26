@@ -4,7 +4,9 @@ rep, rule, seed = sys.argv[1], sys.argv[2], int(sys.argv[3])
 steps = int(sys.argv[4]) if len(sys.argv) > 4 else 3000
 d = int(sys.argv[5]) if len(sys.argv) > 5 else 256
 L, H, T, B = int(os.environ.get('NL', 4)), int(os.environ.get('NH', 4)), 32, int(os.environ.get('BS', 32))
-BINW, BINA = rep != 'float', rep == 'binwa'
+BINW, BINA = rep not in ('float','fp4'), rep == 'binwa'
+if rep == 'fp4':
+    from eval.fp4 import ste as fp4_weight
 torch.manual_seed(seed); torch.set_num_threads(1)
 E = os.environ.get
 HB, GI, LRB, STE, WS = int(E('HB', 1)), float(E('GI', -3)), float(E('LRB', 1e-3)), E('STE', 'clip'), float(E('WS', 0.05))
@@ -36,7 +38,8 @@ class Lin(nn.Module):
     def forward(s, x):
         if BINW:  # +-1 weights; gain and bias fold into an integer threshold when the output is binarized
             return (x @ bsign(s.w).t()) * (s.i ** -0.5) * s.g + s.b
-        return x @ s.w.t() + s.b
+        weight = fp4_weight(s.w) if rep == 'fp4' else s.w
+        return x @ weight.t() + s.b
 
 
 K = 2 if rule in ('gate', 'maj', 'tog', 'latch') else 1          # outputs per sublayer
@@ -107,7 +110,7 @@ class Model(nn.Module):
         s.blocks = nn.ModuleList([Block() for _ in range(L)])
         s.head = nn.Parameter(torch.randn(V, d) * (WS if BINW else d ** -0.5)); s.scale = nn.Parameter(torch.tensor(1.0)); s.hb = nn.Parameter(torch.zeros(V))
     def forward(s, x, stats=None, noise=0.0, gen=None):
-        e = s.emb[x]
+        e = (fp4_weight(s.emb) if rep == 'fp4' else s.emb)[x]
         if BINW: st = bsign(e)
         else: st = e if rule in ('sum', 'clip') else torch.tanh(e)
         flips = [] if stats is not None else None
@@ -117,7 +120,7 @@ class Model(nn.Module):
         if stats is not None: stats['flips'] = flips
         if stats is not None: stats['levels'] = int(st.unique().numel()); stats['maxabs'] = float(st.abs().max())
         r = s.blocks[0].read(st)
-        w = bsign(s.head) if BINW else s.head
+        w = bsign(s.head) if BINW else fp4_weight(s.head) if rep == 'fp4' else s.head
         return (r @ w.t()) * (d ** -0.5 if BINW else 1.0) * s.scale + s.hb * HB
 
 TRAIN = True
@@ -171,6 +174,21 @@ for it in range(steps + 1):
     run = loss.item() if run is None else 0.98 * run + 0.02 * loss.item()
 
 TRAIN = False; m.eval(); ctx = va[:T][None].clone(); g = torch.Generator().manual_seed(0); gen = []
+if E('FINAL_WINDOWS'):
+    # Independent scoring, after all parameter updates. Keep one loss per
+    # window to allow paired uncertainty estimates on the same target text.
+    with torch.no_grad():
+        offsets = [int(i) for i in open(E('FINAL_WINDOWS')).read().split()]
+        def score_windows(starts):
+            losses = []
+            for offset in range(0, len(starts), B):
+                pos = torch.tensor(starts[offset:offset+B])[:, None] + torch.arange(T)
+                scores = m(va[pos]).reshape(-1, V)
+                ce = F.cross_entropy(scores, va[pos+1].flatten(), reduction='none')
+                losses.extend(ce.reshape(-1, T).mean(1).tolist())
+            return losses
+        out['window_losses'] = score_windows(offsets)
+        out['full_window_losses'] = score_windows(list(range(0, len(va)-T, T)))
 with torch.no_grad():
     for _ in range(300):
         p = F.softmax(m(ctx[:, -T:])[0, -1], -1); nx = torch.multinomial(p, 1, generator=g)

@@ -24,6 +24,8 @@ VARIANTS = {
     "radius1": "opt=radius opt_gain=1",
     "radius16": "opt=radius opt_gain=16",
     "frequency": "opt=frequency",
+    "eggroll": "opt=eggroll pairs=8 stride=8",
+    "eggroll32": "opt=eggroll pairs=32 stride=16",
 }
 
 

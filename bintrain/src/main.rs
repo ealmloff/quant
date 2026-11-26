@@ -14,6 +14,8 @@ mod head;
 mod local_code;
 mod context_probe;
 mod optimizer;
+mod eggroll;
+mod joint;
 use fearless_simd::{dispatch, Level};
 
 const L: usize = envn(option_env!("BL"), 4);
@@ -808,22 +810,50 @@ fn main() {
             }
             None => full_windows.unwrap_or_else(|| val.clone()),
         };
+        if let Some(path) = kv.get("joint") {
+            let gates = bintrain::suffix::Model::load(path);
+            assert_eq!(gates.vocab, chars);
+            let shares: Vec<_> = s("shares", "0.1").split(',')
+                .map(|v| v.parse().expect("invalid transformer share")).collect();
+            if let Some(prompt) = kv.get("prompt") {
+                assert_eq!(shares.len(), 1);
+                joint::generate(&m, &gates, prompt, f("generate", 200.0) as usize, shares[0]);
+                return;
+            }
+            let bench = f("jointbench", 0.0) as usize;
+            assert!(bench == 0 || shares.len() == 1);
+            if kv.get("development").is_some_and(|v| v == "1") {
+                assert!(kv.contains_key("ntr"));
+                let held = &data[tr.len()..data.len() * 9 / 10];
+                let windows = (0..held.len() - T).step_by(T).collect::<Vec<_>>();
+                joint::score(&m, &gates, held, &windows, &shares, bench);
+            } else {
+                joint::score(&m, &gates, va, &starts, &shares, bench);
+            }
+            return;
+        }
         let loss = vloss(&m, std::slice::from_mut(&mut tape), va, &starts);
         let time = inference_time(&m, &mut tape, va, &val, reps.parse().unwrap());
         println!("validation {loss:.5} logits_us_tok {time:.3}");
         return;
     }
     let mut acc = m.grad(); let ntens = acc.len();
-    let mut optimizer = optimizer::Optimizer::new(&kv, ntens);
+    let mut es = kv.get("opt").filter(|v| *v == "eggroll").map(|_| eggroll::Search {
+        pairs: f("pairs", 8.0) as usize, stride: f("stride", 8.0) as usize, rng: Rng(seed ^ 0x5e1ec7),
+    });
+    let mut optimizer = if es.is_none() { optimizer::Optimizer::new(&kv, ntens) } else { None };
     let mut previous_votes: Vec<_> = acc.iter().enumerate().map(|(id, a)| {
         optimizer.as_ref().filter(|o| o.needs_metric() && o.applies(id) && m.bits(id).is_some())
             .map(|_| vec![0; a.len()])
     }).collect();
     let weight_bits: usize = (0..ntens).filter_map(|id| m.bits(id).map(|b| 64 * (b.w.len() + b.m.len()))).sum();
-    let hyst_p = f("hyst", 1.0) as usize; let rown = f("rown", 0.0) as usize; let ldec = f("ldec", 1.0); let mut conf: Vec<Vec<u8>> = acc.iter().map(|a| vec![1u8; a.len()]).collect();
+    let hyst_p = f("hyst", 1.0) as usize; let rown = f("rown", 0.0) as usize; let ldec = f("ldec", 1.0);
+    let mut conf: Vec<Vec<u8>> = if hyst_p > 1 && es.is_none() {
+        acc.iter().map(|a| vec![1u8; a.len()]).collect()
+    } else { Vec::new() };
     let (ver, vg, vtol, vmin) = (f("ver", 0.0) as usize, f("vg", 1.0) as usize, f("vtol", 0.0), f("vmin", 3.0) as usize); let (mut vacc, mut vrej) = (0usize, 0usize);
     let mut tapes: Vec<Tape> = (0..threads).map(|_| m.tape()).collect();
-    let mut grads: Vec<Grad> = (0..threads).map(|_| m.grad()).collect();
+    let mut grads: Vec<Grad> = (0..if es.is_some() { 0 } else { threads }).map(|_| m.grad()).collect();
 
     let (mut st_log, mut train, mut vals, mut secs_at, mut flips_out) = (vec![], vec![], vec![], vec![], vec![]);
     let (t0, mut run, mut nrun, mut nflip, mut train_secs, mut par_secs) = (Instant::now(), 0.0, 0usize, 0u64, 0.0, 0.0);
@@ -864,6 +894,12 @@ fn main() {
             if let Some(buffer) = previous { buffer.copy_from_slice(a); }
         }
         let starts: Vec<usize> = (0..bsz).map(|_| rng.below(tr.len() - T - 1)).collect();
+        if let Some(search) = &mut es {
+            let schedule = rend + (1.0-rend)*0.5*(1.0+(std::f64::consts::PI*step as f64/steps as f64).cos());
+            let (loss, flips) = search.step(&mut m, &mut tapes, tr, &starts, &mut acc, dec, r0*schedule, rb*schedule);
+            nrun += 1; run += loss; nflip += flips as u64; train_secs += ts.elapsed().as_secs_f64();
+            continue;
+        }
         let chunk = (bsz + threads - 1) / threads; let mr = &m;
         let defer = m.deferred(); let isdef: Vec<bool> = (0..ntens).map(|i| defer.iter().any(|d| d.0 == i)).collect(); let isd = &isdef;
         let res: Vec<(f64, HashMap<usize, Rec>)> = std::thread::scope(|sc| {
@@ -992,6 +1028,10 @@ fn main() {
     }
     let esc: String = sample.chars().map(|c| match c { '"' => "\\\"".to_string(), '\\' => "\\\\".to_string(), '\n' => "\\n".to_string(), c => c.to_string() }).collect();
     let extra = format!(",\"noise_p\":{:?},\"noise_loss\":{:?},\"sample\":\"{}\",\"secs\":{:.1},\"ms_step\":{:.2},\"logits_us_tok\":{:.2}", ps, nl, esc, t0.elapsed().as_secs_f64(), train_secs * 1e3 / steps as f64, us_tok);
+    let extra = if es.is_some() {
+        let bytes = acc.iter().map(|v| std::mem::size_of_val(v.as_slice())).sum::<usize>();
+        format!("{extra},\"momentum_bytes\":{bytes}")
+    } else { extra };
     let extra = match full_windows {
         Some(starts) => format!("{extra},\"full_val\":{:.5}", vloss(&m, &mut tapes, va, &starts)),
         None => extra,

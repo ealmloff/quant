@@ -1,0 +1,239 @@
+{
+  "rows": [
+    {
+      "name": "compact",
+      "settings": "cost=3 gain=4 rounds=3 order=6 tree=0.1",
+      "bytes": 94479,
+      "seconds": 6.4975,
+      "paired": 1.7177894,
+      "full": 1.7152509774556677,
+      "inference_us": 8.1531,
+      "float_width": 64,
+      "float_layers": 4,
+      "float_bytes": 102464,
+      "float_loss": 1.7348538637161255,
+      "float_seconds": 495.39279341697693,
+      "hybrid_loss": 1.70776862,
+      "hybrid_bytes": 124997,
+      "hybrid_seconds": 23.2975,
+      "inference_trials_us": [
+        8.2456,
+        8.1462,
+        8.1531
+      ],
+      "sha256": "34fd78947c4552a50e112f8aebdec4adb12556e763079f7fccd72bf79657d1b7",
+      "sample_trials_us": [
+        2.695944110164419,
+        3.06784123997204,
+        1.5563999599544331
+      ],
+      "sample_us": 2.695944110164419
+    },
+    {
+      "name": "middle",
+      "settings": "cost=1.8 gain=3 rounds=5 order=7 families=3 tree=0.03",
+      "bytes": 174748,
+      "seconds": 15.6178,
+      "paired": 1.6423876,
+      "full": 1.640039605727119,
+      "inference_us": 19.8361,
+      "float_width": 128,
+      "float_layers": 2,
+      "float_bytes": 204928,
+      "float_loss": 1.6819348812103272,
+      "float_seconds": 705.8044135570526,
+      "hybrid_loss": 1.64051171,
+      "hybrid_bytes": 205266,
+      "hybrid_seconds": 32.4178,
+      "inference_trials_us": [
+        19.897,
+        19.8227,
+        19.8361
+      ],
+      "sha256": "c787dab48235485542654a9701c4c3669024e36ee2b1ce86b740c5b70e62b070",
+      "sample_trials_us": [
+        8.043257090030238,
+        8.057686290121637,
+        4.274031550157815
+      ],
+      "sample_us": 8.043257090030238
+    },
+    {
+      "name": "wide",
+      "settings": "cost=0.9 gain=3 rounds=5 order=8 families=3 tree=0.03",
+      "bytes": 360851,
+      "seconds": 19.1117,
+      "paired": 1.6102488,
+      "full": 1.6073607638370166,
+      "inference_us": 22.1326,
+      "float_width": 128,
+      "float_layers": 4,
+      "float_bytes": 401536,
+      "float_loss": 1.629240381717682,
+      "float_seconds": 1442.1621325016022,
+      "hybrid_loss": 1.60026057,
+      "hybrid_bytes": 391369,
+      "hybrid_seconds": 35.911699999999996,
+      "inference_trials_us": [
+        22.1868,
+        22.1326,
+        22.1225
+      ],
+      "sha256": "1d86c98f3308978191134bd9dd8794a96e143efd0e41c54dd7ce80b4f7c747af",
+      "sample_trials_us": [
+        4.964342460152693,
+        9.043359900242649,
+        9.156448150170036
+      ],
+      "sample_us": 9.043359900242649
+    },
+    {
+      "name": "largest",
+      "settings": "cost=0.35 gain=2 rounds=7 order=8 families=3 tree=0.02",
+      "bytes": 1065617,
+      "seconds": 25.771,
+      "paired": 1.5812826,
+      "full": 1.5763195272588248,
+      "inference_us": 30.4566,
+      "float_width": 256,
+      "float_layers": 4,
+      "float_bytes": 1589504,
+      "float_loss": 1.5962835550308228,
+      "float_seconds": null,
+      "hybrid_loss": 1.57167419,
+      "hybrid_bytes": 1096135,
+      "hybrid_seconds": 42.571,
+      "inference_trials_us": [
+        30.5129,
+        30.2471,
+        30.4566
+      ],
+      "sha256": "ac30ee33197ac9970a3811cc302cbd4fe0013c0876767edd60dc763616a05eaf",
+      "sample_trials_us": [
+        7.6739843701943755,
+        6.692162699764594,
+        6.807350189774297
+      ],
+      "sample_us": 6.807350189774297,
+      "hybrid_full": 1.56661199
+    }
+  ],
+  "best_joint": {
+    "hybrid_loss": 1.57124793,
+    "full_loss": 1.56636718,
+    "hybrid_bytes": 1165821,
+    "hybrid_seconds": 156.671,
+    "share": 0.15,
+    "dev_share_losses": [
+      "transformer_share 0 loss 1.59009643",
+      "transformer_share 0.05 loss 1.58432397",
+      "transformer_share 0.1 loss 1.58046532",
+      "transformer_share 0.15 loss 1.57861893",
+      "transformer_share 0.2 loss 1.57889162",
+      "transformer_share 0.25 loss 1.58139889",
+      "transformer_share 1 loss 1.98793417"
+    ],
+    "inference_trials_us": [
+      39.27,
+      40.116,
+      39.03
+    ],
+    "sample": "My lord, act all not be seem teart as this troublet, and to one soN: I heard in such pray thee, having the another way: for babe,\nThe duke\nLike earnets much deser my love: youtur suppped, once thee here; to make her brother\nSir, thou be unsistancin than\nHe white bal\nBecoffing swound at would of it?\n\nLUCENTIO"
+  },
+  "controls": [
+    {
+      "rep": "fp4",
+      "width": 64,
+      "seed": 0,
+      "loss": 1.7588514694012702,
+      "full_loss": 1.7539153701947785,
+      "binary_shared_loss": 1.7177893682773437,
+      "seconds": 537.1288690567017,
+      "full_advantage": 0.03866439273911141,
+      "block_characters": 2048,
+      "full_advantage_ci95": [
+        0.03205416082551516,
+        0.045213939221204265
+      ],
+      "binary": "compact",
+      "layers": 4,
+      "bytes_with_scales": 115272,
+      "predecoded_distribution_trials_us": [
+        41.64,
+        41.53,
+        41.53
+      ],
+      "predecoded_decode_trials_us": [
+        1706.53,
+        1724.96,
+        1416.55
+      ],
+      "source": "experiments/suffix/controls/fp4_sum_64_0_ste.json"
+    },
+    {
+      "rep": "float",
+      "width": 64,
+      "seed": 0,
+      "loss": 1.7348538673948497,
+      "full_loss": 1.7350738608341134,
+      "binary_shared_loss": 1.7177893682773437,
+      "seconds": 495.39279341697693,
+      "full_advantage": 0.01982288337844635,
+      "block_characters": 2048,
+      "full_advantage_ci95": [
+        0.01475037983469999,
+        0.025003818022196686
+      ],
+      "binary": "compact",
+      "layers": 4,
+      "source": "experiments/suffix/controls/float_sum_64_0_ste.json"
+    },
+    {
+      "rep": "fp4",
+      "width": 128,
+      "seed": 0,
+      "loss": 1.691096050804481,
+      "full_loss": 1.6893276773361086,
+      "binary_shared_loss": 1.6423875573984374,
+      "seconds": 753.8123366832733,
+      "full_advantage": 0.04928807160899235,
+      "block_characters": 2048,
+      "full_advantage_ci95": [
+        0.03951817761251947,
+        0.06065477093658207
+      ],
+      "binary": "middle",
+      "layers": 2,
+      "bytes_with_scales": 230544,
+      "predecoded_distribution_trials_us": [
+        39.02,
+        32.04,
+        31.63
+      ],
+      "predecoded_decode_trials_us": [
+        1121.83,
+        1393.38,
+        1368.67
+      ],
+      "source": "experiments/suffix/controls/fp4_sum_128_0_ste.json"
+    },
+    {
+      "rep": "float",
+      "width": 128,
+      "seed": 0,
+      "loss": 1.6819348454941063,
+      "full_loss": 1.6769996386005341,
+      "binary_shared_loss": 1.6423875573984374,
+      "seconds": 705.8044135570526,
+      "full_advantage": 0.036960032873417925,
+      "block_characters": 2048,
+      "full_advantage_ci95": [
+        0.026504709065973065,
+        0.04984750314412469
+      ],
+      "binary": "middle",
+      "layers": 2,
+      "source": "experiments/suffix/controls/float_sum_128_0_ste.json"
+    }
+  ]
+}

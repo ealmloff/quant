@@ -2,6 +2,85 @@
 
 Experimental character-level transformers with binary weights, binary activations, and binary residual streams. The Rust trainer uses packed XOR/popcount forward passes, integer thresholds, integer backward signals, and integer weight-flip votes. Cross-entropy and sampling use floating point.
 
+## Directly fitting binary suffix gates
+
+On Tiny Shakespeare a suffix model with Boolean gates trained in seconds on one CPU core. It improved on the best measured float transformer under each of the four weight caps below. Loss is negative log likelihood in nats per character on the same 1,280 windows (40,960 targets). The float column here retains float32 quality and charges only four bits per embedding or matrix weight. Binary sizes include the complete serialized model, including the learned tree, filter seeds and stage gains.
+
+| Binary checkpoint | Bytes | Shared loss | Full split | Fit, s | Float width × layers | Four-bit bytes | Float shared loss |
+|---|---:|---:|---:|---:|---|---:|---:|
+| Compact | 94,479 | 1.7178 | 1.7153 | 6.5 | 64 × 4 | 102,464 | 1.7349 |
+| Middle | 174,748 | 1.6424 | 1.6400 | 15.6 | 128 × 2 | 204,928 | 1.6819 |
+| Wide | 360,851 | 1.6102 | 1.6074 | 19.1 | 128 × 4 | 401,536 | 1.6292 |
+| Largest | 1,065,617 | 1.5813 | 1.5763 | 25.8 | 256 × 4 | 1,589,504 | 1.5963 |
+
+The suffix fits are deterministic. A second fit reproduced all four files byte for byte. Another single-core fit of the largest model took 18.3 seconds and peaked at 252 MiB RSS. Times exclude search and validation rescoring. Float references use 3,200 updates at batch 128 and one seed per configuration. The suffix learner repeatedly scans the same training corpus, with one scan to select each stage's gates and another to apply them. The two methods have different token-processing budgets. Both restrict predictions to at most 32 preceding characters and reserve the final tenth for validation. Full-split scoring covers 111,520 targets in contiguous 32-character windows.
+
+### Fitting rule
+
+A causal suffix and a character-tree node identify a candidate feature. Its excitatory and inhibitory gates can add or subtract a fixed integer vote. For a given stage, let \(z_i\) be the existing branch logit, \(y_i\) the binary branch label, and \(I_k\) the examples addressed by feature \(k\). For each sign \(s\in\{-1,1\}\), accumulate the saving
+
+\[
+G_s(k)=\sum_{i\in I_k} [\ell(y_i,z_i)-\ell(y_i,z_i+s g)].
+\]
+
+Here \(g\) is the stage gain in logit units. A small fixed-point lookup table supplies per-example logistic-loss differences. Gates whose savings exceed the configured storage penalty enter the bank for that sign. The next stage trains against the updated votes, including occasional filter false positives. The tree groups characters with similar distributions of preceding text. Exact and case-folded suffixes share evidence across occurrences. The larger configurations also use word length and case.
+
+Each bank is a static XOR filter. Three addressed cells contribute eight independent bitwise XORs. A Boolean equality gate fires when their parity bits match the query fingerprint. Peeling the training keys gives an exact assignment for inserted keys and occasional false positives for other keys. The fit uses integer statistics and floating-point loss tables and tree costs. The forward features are Boolean, the readout accumulates signed integers, and the terminal readout converts branch scores to probabilities. This is a suffix-based character model with a learned output tree. It has no transformer blocks or binary residual stream of its own.
+
+At inference, groups with the same suffix and seed reuse the hash across banks. Full-distribution inference on the largest checkpoint fell from 77.6 to 30.5 µs per character. To generate a character, the standalone sampler evaluates only the visited tree nodes using conditional inverse-CDF sampling.
+
+### Adding a binary transformer
+
+An independently trained one-block packed transformer uses the ordinary binary residual stream. The terminal readout scales its logits by 0.15 and the gates' log probabilities by 0.85 and normalizes over the vocabulary. The coefficient was selected on the final 5% of the training portion using models fit only to the preceding text. Refitting on the training portion and adding a width-128 transformer gives **1.5717** at **1,096,135 bytes** and **42.6 seconds** total fit time. A width-256 transformer gives **1.5712** on the shared windows and **1.5664** on the full split, using **1,165,821 bytes** and **156.7 seconds**. The two fits in each pair ran separately on one core. The measured advantage applies to these character models and this corpus.
+
+### Binary EGGROLL experiment
+
+EGGROLL evaluates low-rank ES perturbations and accumulates reward-weighted outer products. For binary matrices we sample sparse row and column sign vectors and install either sign of their outer product on its support. The remaining weights retain their original values. The two legal candidates differ by a rank-one matrix. Each pair sees identical text. After restoring the base weights, we add the signed loss difference times the outer product to integer momentum and project it into a Hamming-budgeted flip. The implementation evaluates packed candidates explicitly. The paper's batched low-rank floating-point evaluation speedup does not carry over to this implementation. [Official EGGROLL description](https://eshyperscale.github.io/)
+
+| Update at width 256 | Pairs | Shared loss | Wall time on 4 threads |
+|---|---:|---:|---:|
+| Existing vote ranking | — | 1.77386 | 28.6 s |
+| Binary EGGROLL, stride 8 | 8 | 3.80869 | 31.3 s |
+| Binary EGGROLL, stride 16 | 32 | 3.82077 | 33.7 s |
+
+These runs use seed 0, four-character embeddings, 303,744 packed weight bytes, and 600 updates of 64 sampled training windows per update. Each ES pair evaluates its share of the batch twice. EGGROLL retains 9,733,412 bytes of signed integer momentum, including thresholds and biases. Sparse candidates and selection scratch use additional temporary memory. The poor loss here motivated fitting each suffix gate on the examples it affects.
+
+### Reproduce the suffix and four-bit comparisons
+
+Run from the repository root. Choose an available logical CPU for `taskset`. The benchmark requires a new output directory. Re-scoring the saved files checks the training result independently of the fitting loop.
+
+```sh
+BMH=1 BL=1 BH=8 RUSTFLAGS="-C target-cpu=native" CARGO_TARGET_DIR=bt-egg \
+  cargo build --release --locked --manifest-path bintrain/Cargo.toml
+taskset -c 0 python3 eval/suffix_benchmark.py /tmp/suffix-reproduction
+taskset -c 0 bt-egg/release/bintrain d=128 hx=2 attfallback=1 ls=0.6 wmul=1.5 \
+  r0=3e-3 dec=6 pinit=1 rb=0.1 bsz=32 steps=600 threads=1 ev=200 \
+  name=transformer128 out=/tmp/suffix-reproduction
+bt-egg/release/suffix_gates dev=0 load=experiments/suffix/largest.weights \
+  'prompt=My lord, ' generate=300
+bt-egg/release/bintrain d=128 hx=2 attfallback=1 ls=0.6 \
+  load=experiments/suffix/transformer128.weights infer=1 \
+  joint=experiments/suffix/largest.weights shares=0,0.15,1 \
+  windows=eval/float-b128-windows.txt
+NL=2 BS=128 FINAL_WINDOWS=eval/float-b128-windows.txt RUNS=/tmp/e2m1 \
+  taskset -c 0 python3 train.py fp4 sum 0 3200 128
+python3 eval/compare_suffix.py /tmp/suffix-reproduction/middle.windows \
+  /tmp/e2m1/fp4_sum_128_0_ste.json
+```
+
+The E2M1 control packs weights into nibbles (magnitudes 0, 0.5, 1, 1.5, 2, 3, 4, 6) with one FP16 absmax scale per 32 weights. Embeddings, linear matrices and the output head use these quantized values in every forward pass. CPU PyTorch emulates the matmuls in FP32 and trains FP32 master weights with AdamW and a straight-through derivative. Biases, output gain and attention offsets remain in floating point. The packed matrix budget is 4.5 bits per weight including scales. It excludes auxiliary parameters and training memory.
+
+| One-core comparison | Binary / E2M1 bytes | Shared loss, binary / E2M1 | Fit seconds, binary / E2M1 | Full-split loss reduction (95% interval) |
+|---|---:|---:|---:|---:|
+| Compact vs 64 × 4 | 94,479 / 115,272 | 1.7178 / 1.7589 | 6.5 / 537.1 | 0.0387 (0.0321–0.0452) |
+| Middle vs 128 × 2 | 174,748 / 230,544 | 1.6424 / 1.6911 | 15.6 / 753.8 | 0.0493 (0.0395–0.0607) |
+
+Each interval resamples paired contiguous blocks of 2,048 validation characters 5,000 times. It describes variation across held-out text for these trained models. The FP32 reruns took 495.4 and 705.8 seconds, respectively. Baseline fit times include periodic evaluations through the final update and exclude post-training rescoring and sampling. CPU affinity was pinned to one logical processor per fit, with other experiments sharing the host. Native four-bit training and inference kernels were not benchmarked.
+
+To reproduce the width-256 transformer component, use the same Rust command with `d=256 bsz=64 steps=1000` and a distinct output name. Both refits reproduced the published transformer checkpoints byte for byte. To reproduce the compact E2M1 control, use `NL=4` and width 64. The shared-window manifests, contiguous validation losses and training curves for the two E2M1 and two FP32 controls are available alongside the binary checkpoints.
+
+For a separate inference comparison, both implementations produced all 65 character probabilities at all 32 positions of each of the first 200 shared windows. Three alternating trials used the same logical CPU with batch one. The compact gates took a median 8.15 µs/character against 41.53 for the width-64 transformer. The middle gates took 19.84 against 32.04 for width 128. The PyTorch inference benchmark uses shape-matched E2M1 weights decoded once into resident FP32 matrices before timing. For example, run `NL=2 BENCH_MODE=distribution REPS=200 taskset -c 0 python3 benchf.py 128 1` and compare with `taskset -c 0 bt-egg/release/suffix_gates dev=0 load=experiments/suffix/middle.weights bench=200`.
+
 ## Run the dashboard
 
 ```sh
