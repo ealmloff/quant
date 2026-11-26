@@ -75,6 +75,8 @@ def publish(sources, destination, catalog):
                 }
             rows.append(row)
             print(budget, run.name, flush=True)
+    if catalog.exists():
+        rows.extend(r for r in json.loads(catalog.read_text()) if r.get("study") == "300M")
     catalog.write_text(json.dumps(rows, indent=2, allow_nan=False) + "\n")
 
 

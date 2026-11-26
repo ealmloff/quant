@@ -10,7 +10,7 @@ from context_vocab import ContextVocab
 from piece_reference import Reference
 
 
-def unpack(checkpoint, vocab, alphabet):
+def unpack(checkpoint, vocab, alphabet, changed=None):
     data = checkpoint.read_bytes()
     if data.startswith(b"BGATES1"):
         return io.BufferedReader(io.BytesIO(data))
@@ -87,6 +87,9 @@ def unpack(checkpoint, vocab, alphabet):
                 words = np.frombuffer(tail, "<u8", height * wi, offset)
                 offset += words.nbytes
                 matrices.append(words)
+            if changed is not None:
+                # The stored words are XOR deltas from the initialization.
+                changed.append([int(np.bitwise_count(w).sum()) for w in matrices])
             for i in [1, 3, 0, 2]:
                 words = matrices[i]
                 z = np.arange(

@@ -27,7 +27,7 @@ def select(parents, scores, budget):
     return np.flatnonzero(keep(high))
 
 
-def fit(text, budget, output):
+def fit(text, budget, output, folds=False):
     alphabet, ids = np.unique(np.frombuffer(text, np.uint8), return_inverse=True)
     v = len(alphabet)
     prior = (np.bincount(ids) + 1) / (len(ids) + v)
@@ -35,6 +35,7 @@ def fit(text, budget, output):
     previous_keys = np.array([0], np.uint64)
     previous = np.broadcast_to(prior, (3, 1, v)).astype("f")
     words, parents, scores, targets = [], [], [], []
+    fold_targets = [[], []]
     for depth in range(8):
         keys[depth:] |= (ids[: len(keys) - depth].astype(np.uint64) + 1) << (8 * depth)
         unique, ix, freq = np.unique(
@@ -70,6 +71,9 @@ def fit(text, budget, output):
         words.append(unique)
         parents.append(parent)
         targets.append(prob[2])
+        if folds:
+            for i in range(2):
+                fold_targets[i].append(prob[1 - i])
         previous_keys, previous = unique, prob
 
     selected = select(parents, scores, budget)
@@ -98,11 +102,18 @@ def fit(text, budget, output):
         header + np.concatenate(targets)[ids].astype("<f4").tobytes()
     )
 
+    if folds:
+        for i, rows in enumerate(fold_targets):
+            (output / f"held{i}-{budget}.bin").write_bytes(
+                header + np.concatenate(rows)[ids].astype("<f4").tobytes()
+            )
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("budget", type=int)
+    parser.add_argument("--folds", action="store_true")
     args = parser.parse_args()
     text = Path("input.txt").read_bytes()
-    fit(text[: len(text) * 9 // 10], args.budget, args.output)
+    fit(text[: len(text) * 9 // 10], args.budget, args.output, args.folds)

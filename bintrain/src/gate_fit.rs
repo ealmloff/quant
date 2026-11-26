@@ -11,7 +11,7 @@ fn gates(model: &mut Model, mlp: bool) -> &mut Lin {
     }
 }
 
-fn set_row(lin: &mut Lin, row: usize, weights: &[u64]) {
+pub(super) fn set_row(lin: &mut Lin, row: usize, weights: &[u64]) {
     let offset = row * lin.b.wi;
     lin.b.w[offset..offset + weights.len()].copy_from_slice(weights);
     for i in 0..weights.len() * 64 {

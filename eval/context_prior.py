@@ -30,6 +30,14 @@ def initialize(model, vocab, ids, train, path):
         * np.sqrt(d)
     )
     head = np.c_[(basis / wc).T, np.zeros(v)] * limit / np.sqrt(d)
+    if emb.shape[1] < d:
+        # With more hidden channels than output classes the SVD has fewer
+        # than d-1 directions. An isometric expansion uses all channels and
+        # preserves row norms and every pre-quantization output logit.
+        rng = np.random.default_rng(991)
+        rotation, _ = np.linalg.qr(rng.normal(size=(d, emb.shape[1])))
+        emb = emb @ rotation.T
+        head = head @ rotation.T
     with torch.no_grad():
         model.emb.copy_(torch.from_numpy(emb))
         model.head.copy_(torch.from_numpy(head))

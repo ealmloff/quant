@@ -987,5 +987,1385 @@
     "us_per_byte": 8.402,
     "checkpoint_sha256": "44c1461eca6c5a9d2c95a120f69258188f0e91ddbe5bc9201824e1bc1052ac37",
     "vocabulary_sha256": "2f12dc3de995de64901ba4f6e81fdbe0b2b1be7b344252f361d737c8547995fe"
+  },
+  {
+    "study": "300M",
+    "run": "smalllanes",
+    "label": "Width control",
+    "kind": "binary",
+    "width": 512,
+    "layers": 1,
+    "seed": 0,
+    "heads": 8,
+    "sampled_windows": 8192,
+    "threads": 1,
+    "checkpoint_bytes": 246728,
+    "vocabulary_bytes": 63464,
+    "stored_bytes": 310192,
+    "archived_bytes": 277830,
+    "checkpoint": "binwa_gate_512_0_smalllanes.weights",
+    "checkpoint_sha256": "6dd31184fdda2af1a97fb26975b387e53a11f1d0ed3c60a072b0b7476ee1425a",
+    "vocabulary_sha256": "ebb65a29afbeb1c70be2381417fc993469ff5c609eef3fd5279a12e5b05b8d04",
+    "fit_seconds": 27.831,
+    "fit": {
+      "process_seconds": 17.73,
+      "user_seconds": 17.64,
+      "system_seconds": 0.09,
+      "peak_kib": 87196,
+      "checkpoint_seconds": 17.731
+    },
+    "prepare": {
+      "folds": {
+        "process_seconds": 5.24,
+        "user_seconds": 3.65,
+        "system_seconds": 1.57,
+        "peak_kib": 1320388
+      },
+      "discount": {
+        "process_seconds": 4.86,
+        "user_seconds": 4.58,
+        "system_seconds": 0.28,
+        "peak_kib": 510276
+      }
+    },
+    "weight_bits": 18377216,
+    "changed_body_bits": 2004,
+    "changed_by_layer_qkv_ao_m1_m2": [
+      [
+        0,
+        1003,
+        0,
+        1001
+      ]
+    ],
+    "decoded_checkpoint_bytes": 2315420,
+    "training_seconds": 13.4512,
+    "levels": [
+      1.604402961120633,
+      1.6046099098202489
+    ],
+    "bypass": 1.604402961120633,
+    "full": 1.6046099098202506,
+    "shared": 1.6094641591612528,
+    "self": 1.6050473612291654,
+    "block_gain": {
+      "delta": -0.0002069486996146331,
+      "ci95": [
+        -0.00041965102896910787,
+        1.2659096476634168e-05
+      ]
+    },
+    "attention_gain": {
+      "delta": 0.0004374514089147756,
+      "ci95": [
+        0.00023384853151242976,
+        0.0006623196475345868
+      ]
+    },
+    "gain_vs_matched_e2m1_1792": {
+      "delta": 0.0698494877844241,
+      "ci95": [
+        0.05400836811297552,
+        0.08730687816450856
+      ]
+    }
+  },
+  {
+    "study": "300M",
+    "run": "fastlanes",
+    "label": "Short stagewise fit",
+    "kind": "binary",
+    "width": 2048,
+    "layers": 7,
+    "seed": 0,
+    "heads": 32,
+    "sampled_windows": 2048,
+    "threads": 1,
+    "checkpoint_bytes": 283299,
+    "vocabulary_bytes": 63464,
+    "stored_bytes": 346763,
+    "archived_bytes": 313374,
+    "checkpoint": "binwa_gate_2048_0_fastlanes.weights",
+    "checkpoint_sha256": "dc2354a7d8322226f202ae6f5627f110fc8a899a3917815e68ce32522e111218",
+    "vocabulary_sha256": "ebb65a29afbeb1c70be2381417fc993469ff5c609eef3fd5279a12e5b05b8d04",
+    "fit_seconds": 49.293,
+    "fit": {
+      "process_seconds": 39.21,
+      "user_seconds": 38.71,
+      "system_seconds": 0.49,
+      "peak_kib": 512916,
+      "checkpoint_seconds": 39.193
+    },
+    "prepare": {
+      "folds": {
+        "process_seconds": 5.24,
+        "user_seconds": 3.65,
+        "system_seconds": 1.57,
+        "peak_kib": 1320388
+      },
+      "discount": {
+        "process_seconds": 4.86,
+        "user_seconds": 4.58,
+        "system_seconds": 0.28,
+        "peak_kib": 510276
+      }
+    },
+    "us_per_byte_trials": [
+      147.592,
+      118.445,
+      124.786
+    ],
+    "us_per_byte": 124.786,
+    "weight_bits": 300001280,
+    "changed_body_bits": 2095,
+    "changed_by_layer_qkv_ao_m1_m2": [
+      [
+        0,
+        1054,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1041,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "decoded_checkpoint_bytes": 37989576,
+    "training_seconds": 33.2381,
+    "levels": [
+      1.5855734967000097,
+      1.5853860859760538,
+      1.5853860859760538,
+      1.5853860859760538,
+      1.5853860859760538,
+      1.5853860859760538,
+      1.5851752049865724,
+      1.5851752049865724
+    ],
+    "bypass": 1.5855734967000097,
+    "full": 1.5851752049865724,
+    "shared": 1.5894614647504663,
+    "self": 1.586011386757805,
+    "block_gain": {
+      "delta": 0.0003982917134393106,
+      "ci95": [
+        0.00023389871687028667,
+        0.000559976513528623
+      ]
+    },
+    "attention_gain": {
+      "delta": 0.0008361817712327116,
+      "ci95": [
+        0.0005832141637561485,
+        0.0010892766602209147
+      ]
+    },
+    "gain_vs_matched_e2m1_1792": {
+      "delta": 0.08928419261810215,
+      "ci95": [
+        0.07970423223786677,
+        0.09986692028319534
+      ]
+    },
+    "inference_windows": 128
+  },
+  {
+    "study": "300M",
+    "run": "finelanes",
+    "label": "Stagewise, seed 0",
+    "kind": "binary",
+    "width": 2048,
+    "layers": 7,
+    "seed": 0,
+    "heads": 32,
+    "sampled_windows": 8192,
+    "threads": 1,
+    "checkpoint_bytes": 300115,
+    "vocabulary_bytes": 63464,
+    "stored_bytes": 363579,
+    "archived_bytes": 330355,
+    "checkpoint": "binwa_gate_2048_0_finelanes.weights",
+    "checkpoint_sha256": "550f18dd009625453e325796e0f7e21d82ebdc6c867f38aad28f27a23da3372c",
+    "vocabulary_sha256": "ebb65a29afbeb1c70be2381417fc993469ff5c609eef3fd5279a12e5b05b8d04",
+    "fit_seconds": 195.92,
+    "fit": {
+      "process_seconds": 185.85,
+      "user_seconds": 184.23,
+      "system_seconds": 0.55,
+      "peak_kib": 546944,
+      "checkpoint_seconds": 185.82
+    },
+    "prepare": {
+      "folds": {
+        "process_seconds": 5.24,
+        "user_seconds": 3.65,
+        "system_seconds": 1.57,
+        "peak_kib": 1320388
+      },
+      "discount": {
+        "process_seconds": 4.86,
+        "user_seconds": 4.58,
+        "system_seconds": 0.28,
+        "peak_kib": 510276
+      }
+    },
+    "us_per_byte_trials": [
+      597.673,
+      565.098,
+      568.397
+    ],
+    "us_per_byte": 568.397,
+    "weight_bits": 300001280,
+    "changed_body_bits": 64457,
+    "changed_by_layer_qkv_ao_m1_m2": [
+      [
+        0,
+        17379,
+        0,
+        10269
+      ],
+      [
+        0,
+        5180,
+        0,
+        6039
+      ],
+      [
+        0,
+        2016,
+        0,
+        5073
+      ],
+      [
+        0,
+        3103,
+        0,
+        3079
+      ],
+      [
+        0,
+        1030,
+        0,
+        1082
+      ],
+      [
+        0,
+        5056,
+        0,
+        0
+      ],
+      [
+        0,
+        2043,
+        0,
+        3108
+      ]
+    ],
+    "decoded_checkpoint_bytes": 37989576,
+    "training_seconds": 179.475,
+    "levels": [
+      1.5855734967000097,
+      1.5836433866628816,
+      1.5831341618403614,
+      1.5831364693083698,
+      1.5827317897648259,
+      1.5826312281810986,
+      1.582594773253671,
+      1.5822063694743855
+    ],
+    "bypass": 1.5855734967000097,
+    "full": 1.5822063694743869,
+    "shared": 1.5862562910915234,
+    "self": 1.5864219275757065,
+    "block_gain": {
+      "delta": 0.003367127225624964,
+      "ci95": [
+        0.002778271518585612,
+        0.003936261012670381
+      ]
+    },
+    "attention_gain": {
+      "delta": 0.004215558101319944,
+      "ci95": [
+        0.0034033458059950176,
+        0.004984903364150256
+      ]
+    },
+    "swap": {
+      "suffix": 8,
+      "donors": 4,
+      "eligible": 1224,
+      "total": 3485,
+      "changed_logits": 4846,
+      "empty_heads": 0,
+      "total_heads": 274176,
+      "cluster_chars": 1024,
+      "intact": 1.546811,
+      "swapped": 1.547693,
+      "delta": 0.000882,
+      "ci95_half_width": 0.00422
+    },
+    "gain_vs_matched_e2m1_1792": {
+      "delta": 0.09225302813028781,
+      "ci95": [
+        0.08273950716352453,
+        0.10292500682758178
+      ]
+    },
+    "inference_windows": 128
+  },
+  {
+    "study": "300M",
+    "run": "seed1",
+    "label": "Stagewise, seed 1",
+    "kind": "binary",
+    "width": 2048,
+    "layers": 7,
+    "seed": 1,
+    "heads": 32,
+    "sampled_windows": 8192,
+    "threads": 1,
+    "checkpoint_bytes": 301784,
+    "vocabulary_bytes": 63464,
+    "stored_bytes": 365248,
+    "archived_bytes": 332040,
+    "checkpoint": "binwa_gate_2048_1_seed1.weights",
+    "checkpoint_sha256": "9620fe717e0006694f15d157a236d2230def4fc722db2d815f73a31f687777a9",
+    "vocabulary_sha256": "ebb65a29afbeb1c70be2381417fc993469ff5c609eef3fd5279a12e5b05b8d04",
+    "fit_seconds": 191.629,
+    "fit": {
+      "process_seconds": 181.55,
+      "user_seconds": 178.07,
+      "system_seconds": 0.52,
+      "peak_kib": 547072,
+      "checkpoint_seconds": 181.529
+    },
+    "prepare": {
+      "folds": {
+        "process_seconds": 5.24,
+        "user_seconds": 3.65,
+        "system_seconds": 1.57,
+        "peak_kib": 1320388
+      },
+      "discount": {
+        "process_seconds": 4.86,
+        "user_seconds": 4.58,
+        "system_seconds": 0.28,
+        "peak_kib": 510276
+      }
+    },
+    "weight_bits": 300001280,
+    "changed_body_bits": 70555,
+    "changed_by_layer_qkv_ao_m1_m2": [
+      [
+        0,
+        16361,
+        0,
+        9234
+      ],
+      [
+        0,
+        11188,
+        0,
+        5102
+      ],
+      [
+        0,
+        5149,
+        0,
+        4153
+      ],
+      [
+        0,
+        3110,
+        0,
+        2047
+      ],
+      [
+        0,
+        5116,
+        0,
+        2031
+      ],
+      [
+        0,
+        3047,
+        0,
+        1973
+      ],
+      [
+        0,
+        1019,
+        0,
+        1025
+      ]
+    ],
+    "decoded_checkpoint_bytes": 37989576,
+    "training_seconds": 175.7178,
+    "levels": [
+      1.5855734967000097,
+      1.5839607260032824,
+      1.5835251664142147,
+      1.5835572695015427,
+      1.5827310838249162,
+      1.5826781835254307,
+      1.582418051887722,
+      1.5824213567600318
+    ],
+    "bypass": 1.5855734967000097,
+    "full": 1.5824213567600298,
+    "shared": 1.5873261389063742,
+    "self": 1.5882173566768085,
+    "block_gain": {
+      "delta": 0.0031521399399819226,
+      "ci95": [
+        0.002358570075812981,
+        0.003944566796442422
+      ]
+    },
+    "attention_gain": {
+      "delta": 0.005795999916778768,
+      "ci95": [
+        0.004971784629395688,
+        0.006645549761882007
+      ]
+    },
+    "gain_vs_matched_e2m1_1792": {
+      "delta": 0.09203804084464477,
+      "ci95": [
+        0.08228296771498363,
+        0.10298764947692812
+      ]
+    }
+  },
+  {
+    "study": "300M",
+    "run": "finefeatures",
+    "label": "Stagewise dense projections",
+    "kind": "binary",
+    "width": 2048,
+    "layers": 7,
+    "seed": 0,
+    "heads": 32,
+    "sampled_windows": 16384,
+    "threads": 6,
+    "checkpoint_bytes": 7748400,
+    "vocabulary_bytes": 63464,
+    "stored_bytes": 7811864,
+    "archived_bytes": 7779677,
+    "checkpoint": "binwa_gate_2048_0_finefeatures.weights",
+    "checkpoint_sha256": "d0f954cc2c30b3a9554d4908b415fdb351029d8b7facb051f9b015343ab116fb",
+    "vocabulary_sha256": "ebb65a29afbeb1c70be2381417fc993469ff5c609eef3fd5279a12e5b05b8d04",
+    "fit_seconds": 135.889,
+    "fit": {
+      "process_seconds": 125.82,
+      "user_seconds": 374.68,
+      "system_seconds": 0.5,
+      "peak_kib": 718828,
+      "checkpoint_seconds": 125.789
+    },
+    "prepare": {
+      "folds": {
+        "process_seconds": 5.24,
+        "user_seconds": 3.65,
+        "system_seconds": 1.57,
+        "peak_kib": 1320388
+      },
+      "discount": {
+        "process_seconds": 4.86,
+        "user_seconds": 4.58,
+        "system_seconds": 0.28,
+        "peak_kib": 510276
+      }
+    },
+    "weight_bits": 300001280,
+    "changed_body_bits": 13238688,
+    "changed_by_layer_qkv_ao_m1_m2": [
+      [
+        1337594,
+        28587,
+        533125,
+        12229
+      ],
+      [
+        1345462,
+        10136,
+        534633,
+        2962
+      ],
+      [
+        1355127,
+        8101,
+        520189,
+        3058
+      ],
+      [
+        1350848,
+        9325,
+        527931,
+        0
+      ],
+      [
+        1343857,
+        3054,
+        523655,
+        1025
+      ],
+      [
+        1360198,
+        6271,
+        522630,
+        0
+      ],
+      [
+        1364087,
+        997,
+        532630,
+        977
+      ]
+    ],
+    "decoded_checkpoint_bytes": 37989576,
+    "training_seconds": 114.5944,
+    "levels": [
+      1.5855734967000097,
+      1.583936794849091,
+      1.5834926191750731,
+      1.583123536104665,
+      1.5830257533836476,
+      1.582863408944328,
+      1.5827899951539601,
+      1.5826892963417596
+    ],
+    "bypass": 1.5855734967000097,
+    "full": 1.5826892963417605,
+    "shared": 1.587093077997332,
+    "self": 1.586017486264111,
+    "block_gain": {
+      "delta": 0.002884200358251364,
+      "ci95": [
+        0.0022612072605562605,
+        0.0034942011096903325
+      ]
+    },
+    "attention_gain": {
+      "delta": 0.0033281899223506464,
+      "ci95": [
+        0.0026331990084555276,
+        0.004020103688313457
+      ]
+    },
+    "gain_vs_matched_e2m1_1792": {
+      "delta": 0.09177010126291421,
+      "ci95": [
+        0.08220664563733508,
+        0.10256869947562768
+      ]
+    }
+  },
+  {
+    "study": "300M",
+    "run": "local",
+    "label": "Local fits",
+    "kind": "binary",
+    "width": 2048,
+    "layers": 7,
+    "seed": 0,
+    "heads": 32,
+    "sampled_windows": 57344,
+    "threads": 1,
+    "checkpoint_bytes": 347809,
+    "vocabulary_bytes": 63464,
+    "stored_bytes": 411273,
+    "archived_bytes": 378914,
+    "checkpoint": "binwa_gate_2048_0_local.weights",
+    "checkpoint_sha256": "6b28b59c23ebf95bdd48bead63986fe73a5d1d38711dc916cc2a613acb748f8f",
+    "vocabulary_sha256": "ebb65a29afbeb1c70be2381417fc993469ff5c609eef3fd5279a12e5b05b8d04",
+    "fit_seconds": 76.761,
+    "fit": {
+      "process_seconds": 66.72,
+      "user_seconds": 64.05,
+      "system_seconds": 0.82,
+      "peak_kib": 1356336,
+      "checkpoint_seconds": 66.661
+    },
+    "prepare": {
+      "folds": {
+        "process_seconds": 5.24,
+        "user_seconds": 3.65,
+        "system_seconds": 1.57,
+        "peak_kib": 1320388
+      },
+      "discount": {
+        "process_seconds": 4.86,
+        "user_seconds": 4.58,
+        "system_seconds": 0.28,
+        "peak_kib": 510276
+      }
+    },
+    "weight_bits": 300001280,
+    "changed_body_bits": 246315,
+    "changed_by_layer_qkv_ao_m1_m2": [
+      [
+        0,
+        21505,
+        0,
+        16377
+      ],
+      [
+        0,
+        16409,
+        0,
+        17375
+      ],
+      [
+        0,
+        19270,
+        0,
+        10370
+      ],
+      [
+        0,
+        18518,
+        0,
+        17172
+      ],
+      [
+        0,
+        17354,
+        0,
+        18355
+      ],
+      [
+        0,
+        22627,
+        0,
+        17297
+      ],
+      [
+        0,
+        15373,
+        0,
+        18313
+      ]
+    ],
+    "decoded_checkpoint_bytes": 37989576,
+    "training_seconds": 56.7516,
+    "levels": [
+      1.5855734967000097,
+      1.583219441899459,
+      1.5831645101961958,
+      1.583576672370435,
+      1.582889937826172,
+      1.5833964807118321,
+      1.5833921177049752,
+      1.583400087113823
+    ],
+    "bypass": 1.5855734967000097,
+    "full": 1.5834000871138243,
+    "shared": 1.5874573073466312,
+    "self": 1.5891971246550332,
+    "block_gain": {
+      "delta": 0.0021734095861876608,
+      "ci95": [
+        0.0008487593496947377,
+        0.0035045613703661104
+      ]
+    },
+    "attention_gain": {
+      "delta": 0.005797037541208895,
+      "ci95": [
+        0.005068852316384669,
+        0.006528397674868063
+      ]
+    },
+    "gain_vs_matched_e2m1_1792": {
+      "delta": 0.0910593104908505,
+      "ci95": [
+        0.08106297814947339,
+        0.10203396410046515
+      ]
+    }
+  },
+  {
+    "study": "300M",
+    "run": "localfeat",
+    "label": "Local dense projections",
+    "kind": "binary",
+    "width": 2048,
+    "layers": 7,
+    "seed": 0,
+    "heads": 32,
+    "sampled_windows": 57344,
+    "threads": 1,
+    "checkpoint_bytes": 7631882,
+    "vocabulary_bytes": 63464,
+    "stored_bytes": 7695346,
+    "archived_bytes": 7663156,
+    "checkpoint": "binwa_gate_2048_0_localfeat.weights",
+    "checkpoint_sha256": "f428d79a24493084c2dd05bc0964fcecd3084a34b8f0247e49a09f2c83f4606a",
+    "vocabulary_sha256": "ebb65a29afbeb1c70be2381417fc993469ff5c609eef3fd5279a12e5b05b8d04",
+    "fit_seconds": 77.746,
+    "fit": {
+      "process_seconds": 67.7,
+      "user_seconds": 66.89,
+      "system_seconds": 0.73,
+      "peak_kib": 1355952,
+      "checkpoint_seconds": 67.646
+    },
+    "prepare": {
+      "folds": {
+        "process_seconds": 5.24,
+        "user_seconds": 3.65,
+        "system_seconds": 1.57,
+        "peak_kib": 1320388
+      },
+      "discount": {
+        "process_seconds": 4.86,
+        "user_seconds": 4.58,
+        "system_seconds": 0.28,
+        "peak_kib": 510276
+      }
+    },
+    "us_per_byte_trials": [
+      641.541,
+      587.403,
+      609.121
+    ],
+    "us_per_byte": 609.121,
+    "weight_bits": 300001280,
+    "changed_body_bits": 13045757,
+    "changed_by_layer_qkv_ao_m1_m2": [
+      [
+        1298772,
+        22542,
+        524670,
+        15271
+      ],
+      [
+        1320478,
+        16342,
+        516895,
+        15369
+      ],
+      [
+        1315149,
+        21595,
+        521081,
+        11245
+      ],
+      [
+        1313643,
+        16390,
+        520634,
+        16373
+      ],
+      [
+        1298775,
+        17331,
+        515243,
+        17382
+      ],
+      [
+        1315146,
+        21677,
+        517052,
+        13279
+      ],
+      [
+        1304364,
+        19304,
+        524552,
+        15203
+      ]
+    ],
+    "decoded_checkpoint_bytes": 37989576,
+    "training_seconds": 57.8064,
+    "levels": [
+      1.5855734967000097,
+      1.5842375971946068,
+      1.583443506278228,
+      1.5841376628450363,
+      1.5832958981101342,
+      1.5841520637937216,
+      1.584207542171194,
+      1.584716869572084
+    ],
+    "bypass": 1.5855734967000097,
+    "full": 1.5847168695720848,
+    "shared": 1.5897460161854953,
+    "self": 1.5928355550461462,
+    "block_gain": {
+      "delta": 0.0008566271279271151,
+      "ci95": [
+        -0.000517273236155218,
+        0.002308536738187774
+      ]
+    },
+    "attention_gain": {
+      "delta": 0.008118685474061407,
+      "ci95": [
+        0.00676572036392883,
+        0.009419121255449208
+      ]
+    },
+    "gain_vs_matched_e2m1_1792": {
+      "delta": 0.08974252803258996,
+      "ci95": [
+        0.07984840823449692,
+        0.10065903772111061
+      ]
+    },
+    "inference_windows": 128
+  },
+  {
+    "study": "300M",
+    "run": "budget",
+    "label": "Local fits, five gates per sublayer",
+    "kind": "binary",
+    "width": 2048,
+    "layers": 7,
+    "seed": 0,
+    "heads": 32,
+    "sampled_windows": 57344,
+    "threads": 1,
+    "checkpoint_bytes": 301980,
+    "vocabulary_bytes": 63464,
+    "stored_bytes": 365444,
+    "archived_bytes": 332256,
+    "checkpoint": "binwa_gate_2048_0_budget.weights",
+    "checkpoint_sha256": "dff31a83de2b7debbb8d74db2c068aedc9045a31dbc720a0ccdbc6c205d76e48",
+    "vocabulary_sha256": "ebb65a29afbeb1c70be2381417fc993469ff5c609eef3fd5279a12e5b05b8d04",
+    "fit_seconds": 74.035,
+    "fit": {
+      "process_seconds": 63.99,
+      "user_seconds": 63.14,
+      "system_seconds": 0.77,
+      "peak_kib": 1337388,
+      "checkpoint_seconds": 63.935
+    },
+    "prepare": {
+      "folds": {
+        "process_seconds": 5.24,
+        "user_seconds": 3.65,
+        "system_seconds": 1.57,
+        "peak_kib": 1320388
+      },
+      "discount": {
+        "process_seconds": 4.86,
+        "user_seconds": 4.58,
+        "system_seconds": 0.28,
+        "peak_kib": 510276
+      }
+    },
+    "us_per_byte_trials": [
+      616.879,
+      577.137,
+      579.344
+    ],
+    "us_per_byte": 579.344,
+    "weight_bits": 300001280,
+    "changed_body_bits": 71192,
+    "changed_by_layer_qkv_ao_m1_m2": [
+      [
+        0,
+        5098,
+        0,
+        5120
+      ],
+      [
+        0,
+        5096,
+        0,
+        5071
+      ],
+      [
+        0,
+        5044,
+        0,
+        5182
+      ],
+      [
+        0,
+        5071,
+        0,
+        5002
+      ],
+      [
+        0,
+        5116,
+        0,
+        5116
+      ],
+      [
+        0,
+        5115,
+        0,
+        5089
+      ],
+      [
+        0,
+        5046,
+        0,
+        5026
+      ]
+    ],
+    "decoded_checkpoint_bytes": 37989576,
+    "training_seconds": 58.1299,
+    "levels": [
+      1.5855734967000097,
+      1.5845319431478904,
+      1.583799154069588,
+      1.5837310774073345,
+      1.5831903354949695,
+      1.5830689480159645,
+      1.5828017809442154,
+      1.582661170446509
+    ],
+    "bypass": 1.5855734967000097,
+    "full": 1.582661170446511,
+    "shared": 1.5866156866384657,
+    "self": 1.586840004039497,
+    "block_gain": {
+      "delta": 0.002912326253500715,
+      "ci95": [
+        0.001987761014649214,
+        0.003841251133042578
+      ]
+    },
+    "attention_gain": {
+      "delta": 0.004178833592985937,
+      "ci95": [
+        0.0035012410854576574,
+        0.004820888359284308
+      ]
+    },
+    "gain_vs_matched_e2m1_1792": {
+      "delta": 0.09179822715816356,
+      "ci95": [
+        0.08201450582772143,
+        0.1024756868280874
+      ]
+    },
+    "inference_windows": 128,
+    "swap": {
+      "suffix": 8,
+      "donors": 4,
+      "eligible": 1224,
+      "total": 3485,
+      "changed_logits": 4151,
+      "empty_heads": 0,
+      "total_heads": 274176,
+      "cluster_chars": 1024,
+      "intact": 1.549687,
+      "swapped": 1.548676,
+      "delta": -0.001011,
+      "ci95_half_width": 0.00349
+    }
+  },
+  {
+    "study": "300M",
+    "run": "discount-f4-32-d16",
+    "label": "E2M1",
+    "kind": "E2M1",
+    "width": 16,
+    "layers": 7,
+    "seed": 0,
+    "heads": 4,
+    "sampled_windows": 1024,
+    "threads": 1,
+    "checkpoint_bytes": 310334,
+    "vocabulary_bytes": 63464,
+    "stored_bytes": 373798,
+    "archived_bytes": 265945,
+    "checkpoint": "fp4_sum_16_0_ste.json.e2m1",
+    "checkpoint_sha256": "90f0e14931e485f31b68e8b5b8b05cb4f7117753df45c2c123da8fb4f0faf7ab",
+    "vocabulary_sha256": "ebb65a29afbeb1c70be2381417fc993469ff5c609eef3fd5279a12e5b05b8d04",
+    "fit_seconds": 23.337,
+    "fit": {
+      "process_seconds": 17.17,
+      "user_seconds": 7.42,
+      "system_seconds": 0.27,
+      "peak_kib": 419248,
+      "checkpoint_seconds": 13.237
+    },
+    "prepare": {
+      "folds": {
+        "process_seconds": 5.24,
+        "user_seconds": 3.65,
+        "system_seconds": 1.57,
+        "peak_kib": 1320388
+      },
+      "discount": {
+        "process_seconds": 4.86,
+        "user_seconds": 4.58,
+        "system_seconds": 0.28,
+        "peak_kib": 510276
+      }
+    },
+    "full": 1.8805498621556134,
+    "shared": 1.8811328156851232,
+    "updates": 32,
+    "weight_bytes_with_scales": 298278
+  },
+  {
+    "study": "300M",
+    "run": "discount-f4-256-d16",
+    "label": "E2M1",
+    "kind": "E2M1",
+    "width": 16,
+    "layers": 7,
+    "seed": 0,
+    "heads": 4,
+    "sampled_windows": 8192,
+    "threads": 1,
+    "checkpoint_bytes": 310334,
+    "vocabulary_bytes": 63464,
+    "stored_bytes": 373798,
+    "archived_bytes": 272142,
+    "checkpoint": "fp4_sum_16_0_ste.json.e2m1",
+    "checkpoint_sha256": "bb63212fcaf8fc400c26fc421aa0fdc6f53cd62bd134cbcd27bf9b325b923f8f",
+    "vocabulary_sha256": "ebb65a29afbeb1c70be2381417fc993469ff5c609eef3fd5279a12e5b05b8d04",
+    "fit_seconds": 47.215,
+    "fit": {
+      "process_seconds": 41.69,
+      "user_seconds": 20.55,
+      "system_seconds": 0.29,
+      "peak_kib": 417196,
+      "checkpoint_seconds": 37.115
+    },
+    "prepare": {
+      "folds": {
+        "process_seconds": 5.24,
+        "user_seconds": 3.65,
+        "system_seconds": 1.57,
+        "peak_kib": 1320388
+      },
+      "discount": {
+        "process_seconds": 4.86,
+        "user_seconds": 4.58,
+        "system_seconds": 0.28,
+        "peak_kib": 510276
+      }
+    },
+    "full": 1.7602381463372383,
+    "shared": 1.7587346865795552,
+    "updates": 256,
+    "weight_bytes_with_scales": 298278
+  },
+  {
+    "study": "300M",
+    "run": "discount-f4-1792-d16",
+    "label": "E2M1",
+    "kind": "E2M1",
+    "width": 16,
+    "layers": 7,
+    "seed": 0,
+    "heads": 4,
+    "sampled_windows": 57344,
+    "threads": 1,
+    "checkpoint_bytes": 310334,
+    "vocabulary_bytes": 63464,
+    "stored_bytes": 373798,
+    "archived_bytes": 289436,
+    "checkpoint": "fp4_sum_16_0_ste.json.e2m1",
+    "checkpoint_sha256": "346435fbd7675074fc4c541023db3e090f54bf4722bed3c9199609f01e5ed302",
+    "vocabulary_sha256": "ebb65a29afbeb1c70be2381417fc993469ff5c609eef3fd5279a12e5b05b8d04",
+    "fit_seconds": 131.869,
+    "fit": {
+      "process_seconds": 126.24,
+      "user_seconds": 125.9,
+      "system_seconds": 0.33,
+      "peak_kib": 425368,
+      "checkpoint_seconds": 121.769
+    },
+    "prepare": {
+      "folds": {
+        "process_seconds": 5.24,
+        "user_seconds": 3.65,
+        "system_seconds": 1.57,
+        "peak_kib": 1320388
+      },
+      "discount": {
+        "process_seconds": 4.86,
+        "user_seconds": 4.58,
+        "system_seconds": 0.28,
+        "peak_kib": 510276
+      }
+    },
+    "us_per_byte_trials": [
+      14.989,
+      14.853,
+      14.849
+    ],
+    "us_per_byte": 14.853,
+    "full": 1.6744593976046809,
+    "shared": 1.672063569864258,
+    "updates": 1792,
+    "weight_bytes_with_scales": 298278,
+    "inference_windows": 128
+  },
+  {
+    "study": "300M",
+    "run": "discount-f4-1824-d16",
+    "label": "E2M1",
+    "kind": "E2M1",
+    "width": 16,
+    "layers": 7,
+    "seed": 0,
+    "heads": 4,
+    "sampled_windows": 58368,
+    "threads": 1,
+    "checkpoint_bytes": 310334,
+    "vocabulary_bytes": 63464,
+    "stored_bytes": 373798,
+    "archived_bytes": 289442,
+    "checkpoint": "fp4_sum_16_0_ste.json.e2m1",
+    "checkpoint_sha256": "1921772007036255921a83cf6fda949159ee0c1bd1f27f6b006b978d7843748e",
+    "vocabulary_sha256": "ebb65a29afbeb1c70be2381417fc993469ff5c609eef3fd5279a12e5b05b8d04",
+    "fit_seconds": 139.477,
+    "fit": {
+      "process_seconds": 131.81,
+      "user_seconds": 114.94,
+      "system_seconds": 0.31,
+      "peak_kib": 424560,
+      "checkpoint_seconds": 129.377
+    },
+    "prepare": {
+      "folds": {
+        "process_seconds": 5.24,
+        "user_seconds": 3.65,
+        "system_seconds": 1.57,
+        "peak_kib": 1320388
+      },
+      "discount": {
+        "process_seconds": 4.86,
+        "user_seconds": 4.58,
+        "system_seconds": 0.28,
+        "peak_kib": 510276
+      }
+    },
+    "full": 1.6695504782873725,
+    "shared": 1.6691346865147352,
+    "updates": 1824,
+    "weight_bytes_with_scales": 298278
+  },
+  {
+    "study": "300M",
+    "run": "discount-f4-1824-d12",
+    "label": "E2M1",
+    "kind": "E2M1",
+    "width": 12,
+    "layers": 7,
+    "seed": 0,
+    "heads": 4,
+    "sampled_windows": 58368,
+    "threads": 1,
+    "checkpoint_bytes": 231620,
+    "vocabulary_bytes": 63464,
+    "stored_bytes": 295084,
+    "archived_bytes": 215982,
+    "checkpoint": "fp4_sum_12_0_ste.json.e2m1",
+    "checkpoint_sha256": "698699e0e15cc83cd741fa4a3a1a6f32f1dca46b1777ca04d12cbdfb1ac64bd0",
+    "vocabulary_sha256": "ebb65a29afbeb1c70be2381417fc993469ff5c609eef3fd5279a12e5b05b8d04",
+    "fit_seconds": 138.317,
+    "fit": {
+      "process_seconds": 131.57,
+      "user_seconds": 94.01,
+      "system_seconds": 0.28,
+      "peak_kib": 415572,
+      "checkpoint_seconds": 128.217
+    },
+    "prepare": {
+      "folds": {
+        "process_seconds": 5.24,
+        "user_seconds": 3.65,
+        "system_seconds": 1.57,
+        "peak_kib": 1320388
+      },
+      "discount": {
+        "process_seconds": 4.86,
+        "user_seconds": 4.58,
+        "system_seconds": 0.28,
+        "peak_kib": 510276
+      }
+    },
+    "full": 1.7082039316894335,
+    "shared": 1.7096453653648496,
+    "updates": 1824,
+    "weight_bytes_with_scales": 221580
+  },
+  {
+    "study": "300M",
+    "run": "discount-f4-1824-d64",
+    "label": "E2M1",
+    "kind": "E2M1",
+    "width": 64,
+    "layers": 7,
+    "seed": 0,
+    "heads": 4,
+    "sampled_windows": 58368,
+    "threads": 1,
+    "checkpoint_bytes": 1374476,
+    "vocabulary_bytes": 63464,
+    "stored_bytes": 1437940,
+    "archived_bytes": 977798,
+    "checkpoint": "fp4_sum_64_0_ste.json.e2m1",
+    "checkpoint_sha256": "0ea361d1f146f6d536785324c197631f7d73d3b54ac1c86fe1352f3f0212c8f5",
+    "vocabulary_sha256": "ebb65a29afbeb1c70be2381417fc993469ff5c609eef3fd5279a12e5b05b8d04",
+    "fit_seconds": 377.792,
+    "fit": {
+      "process_seconds": 374.42,
+      "user_seconds": 291.52,
+      "system_seconds": 4.03,
+      "peak_kib": 557360,
+      "checkpoint_seconds": 367.692
+    },
+    "prepare": {
+      "folds": {
+        "process_seconds": 5.24,
+        "user_seconds": 3.65,
+        "system_seconds": 1.57,
+        "peak_kib": 1320388
+      },
+      "discount": {
+        "process_seconds": 4.86,
+        "user_seconds": 4.58,
+        "system_seconds": 0.28,
+        "peak_kib": 510276
+      }
+    },
+    "us_per_byte_trials": [
+      81.296,
+      78.51,
+      78.07
+    ],
+    "us_per_byte": 78.51,
+    "full": 1.6239306283818085,
+    "shared": 1.6245584541466087,
+    "updates": 1824,
+    "weight_bytes_with_scales": 1338228,
+    "inference_windows": 128
+  },
+  {
+    "study": "300M",
+    "run": "discount-f4-128-d256",
+    "label": "E2M1",
+    "kind": "E2M1",
+    "width": 256,
+    "layers": 7,
+    "seed": 0,
+    "heads": 4,
+    "sampled_windows": 4096,
+    "threads": 1,
+    "checkpoint_bytes": 7808360,
+    "vocabulary_bytes": 63464,
+    "stored_bytes": 7871824,
+    "archived_bytes": 7106639,
+    "checkpoint": "fp4_sum_256_0_ste.json.e2m1",
+    "checkpoint_sha256": "fa03657571a06a9a5f0444691b557ad5343a02ae4a0e7b2bdb876d7a5a201850",
+    "vocabulary_sha256": "ebb65a29afbeb1c70be2381417fc993469ff5c609eef3fd5279a12e5b05b8d04",
+    "fit_seconds": 202.665,
+    "fit": {
+      "process_seconds": 220.76,
+      "user_seconds": 190.14,
+      "system_seconds": 9.63,
+      "peak_kib": 1183328,
+      "checkpoint_seconds": 192.565
+    },
+    "prepare": {
+      "folds": {
+        "process_seconds": 5.24,
+        "user_seconds": 3.65,
+        "system_seconds": 1.57,
+        "peak_kib": 1320388
+      },
+      "discount": {
+        "process_seconds": 4.86,
+        "user_seconds": 4.58,
+        "system_seconds": 0.28,
+        "peak_kib": 510276
+      }
+    },
+    "full": 1.6589661967121545,
+    "shared": 1.6635717525612563,
+    "updates": 128,
+    "weight_bytes_with_scales": 7675344
+  },
+  {
+    "study": "300M",
+    "run": "discount-f4-1792-d20",
+    "label": "E2M1",
+    "kind": "E2M1",
+    "width": 20,
+    "layers": 7,
+    "seed": 0,
+    "heads": 4,
+    "sampled_windows": 57344,
+    "threads": 1,
+    "checkpoint_bytes": 390830,
+    "vocabulary_bytes": 63464,
+    "stored_bytes": 454294,
+    "archived_bytes": 349600,
+    "checkpoint": "fp4_sum_20_0_ste.json.e2m1",
+    "checkpoint_sha256": "54d2b2987924d69b5804d107778a328b3c1e8f2bef7be948be52b807002e4d13",
+    "vocabulary_sha256": "ebb65a29afbeb1c70be2381417fc993469ff5c609eef3fd5279a12e5b05b8d04",
+    "fit_seconds": 127.92,
+    "fit": {
+      "process_seconds": 120.65,
+      "user_seconds": 120.31,
+      "system_seconds": 0.3,
+      "peak_kib": 441496,
+      "checkpoint_seconds": 117.82
+    },
+    "prepare": {
+      "folds": {
+        "process_seconds": 5.24,
+        "user_seconds": 3.65,
+        "system_seconds": 1.57,
+        "peak_kib": 1320388
+      },
+      "discount": {
+        "process_seconds": 4.86,
+        "user_seconds": 4.58,
+        "system_seconds": 0.28,
+        "peak_kib": 510276
+      }
+    },
+    "full": 1.6375619285931033,
+    "shared": 1.6392722893040628,
+    "updates": 1792,
+    "weight_bytes_with_scales": 376758
   }
 ]

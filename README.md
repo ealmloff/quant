@@ -2,6 +2,50 @@
 
 Experimental character-level transformers with binary weights, binary activations, and binary residual streams. The Rust trainer uses packed XOR/popcount forward passes, integer thresholds, integer backward signals, and integer weight-flip votes. Cross-entropy and sampling use floating point.
 
+## 300 million binary weights
+
+The seven-layer, 32-head transformer at width 2,048 contains **300,001,280 binary weights**. Its 31,732 context embeddings contain 64,987,136 signs, the blocks contain 234,881,024, and its 65-symbol output head contains 133,120. Q, K, V, causal attention outputs, MLP activations and residual streams are binary. The forward pass uses XOR/popcount, integer thresholds and Boolean residual gates. Training uses floating point for vocabulary selection, target estimates, gate statistics and cross-entropy. The terminal softmax uses floating point.
+
+On Tiny Shakespeare, the local fit reached **1.58266 nats/byte in 74.0 seconds** on one CPU core. The width-16 E2M1 control reached **1.67446 in 131.9 seconds**. Each received the same dictionary and next-byte target table, then sampled 57,344 windows of 32 bytes. Their samplers select different training offsets. Both scored the same 111,520 held-out targets. The paired loss reduction was 0.09180 with a 95% block-bootstrap interval of 0.08201–0.10248. The validation split was reused during tuning.
+
+| Fit | Sampled windows | Stored bytes | Archive bytes | Fit (s) | Full loss ↓ |
+|---|---:|---:|---:|---:|---:|
+| Local fits, five gates per sublayer, width 2048 | 57,344 | 365,444 | 332,256 | 74.0 | 1.58266 |
+| E2M1, width 16 | 57,344 | 373,798 | 289,436 | 131.9 | 1.67446 |
+| E2M1, width 20 | 57,344 | 454,294 | 349,600 | 127.9 | 1.63756 |
+| Stagewise, seed 0, width 2048 | 8,192 | 363,579 | 330,355 | 195.9 | 1.58221 |
+| Stagewise, seed 1, width 2048 | 8,192 | 365,248 | 332,040 | 191.6 | 1.58242 |
+| Stagewise dense projections, width 2048 | 16,384 | 7,811,864 | 7,779,677 | 135.9 | 1.58269 |
+| Width control, width 512 | 8,192 | 310,192 | 277,830 | 27.8 | 1.60461 |
+
+Stored bytes include the packed checkpoint and required dictionary. Archive bytes apply another lossless zstd pass to each file. The width-16 E2M1 archive is smaller than the local binary archive. The width-20 E2M1 archive is larger and scored 1.63756. The E2M1 controls target the on-disk byte budget. Each has seven layers, quantized E2M1 forward weights with scales, FP32 activations and AdamW. They have fewer matrix parameters than the width-2,048 binary model.
+
+**What the blocks learned.** The local fitter partitions the sampled windows equally across the 14 sublayers and fits each correction against the initialized embedding. It selects up to five residual gate rows per sublayer by their estimated reduction in cross-entropy on a separate half of its windows. At inference, each fitted attention or MLP sublayer receives the actual preceding residual. Bypassing all seven blocks gave 1.58557. Each successive block lowered loss in this checkpoint. Restricting attention to the current byte gave 1.58684. The slower stagewise method propagates its sample through each fitted sublayer before estimating the next one. It reached 1.58221 and 1.58242 on two seeds. Swapping the earlier prefix while preserving the last eight bytes changed loss by −0.00101 ± 0.00349 for the local model and +0.00088 ± 0.00422 for stagewise seed 0. Both intervals include zero. The self-only ablation measures attention to all previous positions, including the last eight.
+
+**What the parameter count measures.** The local checkpoint expands to 37,500,160 bytes of packed signs, or 37,989,576 bytes in the ordinary checkpoint with integer thresholds and metadata. It changes 71,192 body signs relative to seeded initialization. Fitting dense Q/K/V and MLP input projections changed 13,238,688 body signs and scored 1.58269. Its 7,811,864-byte footprint reflects those extra learned weights. The compact results depend heavily on the training-derived context embeddings and vocabulary head.
+
+**Time and memory.** Fit times include dictionary and target preparation and process launch through checkpoint export. The matched width-16 and local fits ran serially on the same pinned core and reproduced byte-identical files on repeat. The dense stagewise projection fit used 6 threads. Local fitting peaked at 1306 MiB, E2M1 fitting/scoring at 415 MiB and shared preparation at 1289 MiB. Inference was slower for 300M binary. Median single-core times were 579.3 µs/byte for the local checkpoint and 14.9 µs/byte for width-16 E2M1, covering all 65 normalized probabilities. The scorer uses packed binary prefill and incremental E2M1 with weights decoded to FP32. The inference timings use the first 128 shared windows, one warm-up and three interleaved timed trials per checkpoint.
+
+The experiment includes the trained files, per-window losses and commands. The full data catalog records timings, per-layer losses, CPU time, peak RSS, archive sizes and checksums. [Checkpoints](experiments/scale300) · [Data catalog](web/context-results.json)
+
+### Reproducing the 300M comparison
+
+Run from the repository root with Rust, NumPy 2, CPU PyTorch and zstd. Replace CPU 2 with an available core. Each command below fits a model. The binary command also scores the full split, shared manifest, and self-only attention and checks 32 windows with the independent Python decoder.
+
+```sh
+taskset -c 2 experiments/scale300/reproduce.sh /tmp/scale300 budget
+taskset -c 2 experiments/scale300/reproduce.sh /tmp/scale300 fp4-16-1792
+```
+
+To score the published 300M checkpoint directly with the 31,732-row dictionary:
+
+```sh
+BL=7 BH=32 BMH=1 RUSTFLAGS='-C target-cpu=native' cargo build --release --locked --bin bintrain --manifest-path bintrain/Cargo.toml
+bintrain/target/release/bintrain d=2048 fan=1 hx=0 ls=3.4 previous=1 attfallback=1 attchannels=0 \
+  contexts=experiments/scale300/ctx31732.bin \
+  load=experiments/scale300/budget/binwa_gate_2048_0_budget.weights contextwindows=full
+```
+
 ## Standalone binary byte-context transformers
 
 On Tiny Shakespeare, a width-512 binary transformer with 25,993 input rows reached **1.60844 and 1.60752 nats/byte** across 111,520 held-out targets. The corresponding checkpoints and dictionaries occupy **185,257 and 184,902 bytes**. The strongest measured E2M1 subword transformer under a 224,148-byte cap reached **1.62582**. At 13,999 input rows, binary reached **1.63461 and 1.63300** at 105,129 and 105,376 bytes. The E2M1 subword model at 116,315 bytes reached **1.67976**. Each byte count includes the complete inference files.

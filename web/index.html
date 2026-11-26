@@ -23,6 +23,16 @@ pre{font:12px/1.4 var(--mono);white-space:pre-wrap;margin:0;background:var(--bg)
 </style></head><body>
 <header><h1>Binary language models</h1><span class="muted">Character-level Tiny Shakespeare</span><span id="status" class="muted" style="margin-left:auto"></span></header>
 <main>
+<section class="card full" id="scalePanel">
+<h2>300 million binary weights</h2>
+<p>The width-2,048 transformer has seven 32-head causal attention blocks and binary MLPs. The blocks contain 234,881,024 signs, the byte-context embeddings 64,987,136 and the output head 133,120. The signs occupy 37,500,160 bytes when unpacked from the checkpoint into bit matrices.</p>
+<p id="scaleSummary"></p>
+<div style="overflow-x:auto"><table id="scaleRows"></table></div>
+<details><summary>Training, storage and block contributions</summary>
+<p>Full loss covers 111,520 held-out byte targets. Each fit uses the same 31,732-row input vocabulary. The controls receive the same discounted next-byte target table as the binary runs. Stored bytes include the dictionary and packed checkpoint. Archive bytes include a further zstd pass over each file. Timings cover all 65 output probabilities per byte on one core. E2M1 decodes its weights to FP32 before timing. A seed reconstructs unchanged body weights. The changed-sign count compares the final block matrices with that seed.</p>
+<p>Fit times include vocabulary and target preparation, plus training through checkpoint export. The core count applies to the fitting process. The matched five-gate and width-16 E2M1 fits ran back-to-back on one pinned core. Sampled windows count draws. Stagewise fitting reuses its sample across layers. The local fits split their windows equally among the 14 sublayers and estimate each correction against the initial embedding. Every layer consumes the preceding residual during inference. E2M1 uses weight-only quantization with FP32 activations. Validation data was reused during tuning.</p>
+<div style="overflow-x:auto"><table id="scaleAblations"></table></div>
+</details></section>
 <section class="card full" id="contextPanel">
 <h2>Standalone transformers with byte-context embeddings</h2>
 <p>Each model predicts the next byte from up to 32 characters. At each vocabulary size, binary and E2M1 receive identical context IDs. The binary transformer uses one eight-head causal attention block, a binary MLP and a binary vocabulary projection. Its embedding, hidden activations and residual stream are packed signs. Integer thresholds and biases turn binary dot products into decisions.</p>
@@ -298,7 +308,9 @@ async function loadBenchmarks() {
 }
 loadBenchmarks().catch(console.error);
 async function loadContextResults() {
-  const rows = await (await fetch('context-results.json')).json();
+  const all = await (await fetch('context-results.json')).json();
+  const scale = all.filter(r => r.study === '300M');
+  const rows = all.filter(r => r.study !== '300M');
   const table = (element, headings, cells) => {
     const header = element.createTHead().insertRow();
     for (const heading of headings) {
@@ -313,17 +325,34 @@ async function loadContextResults() {
     }
   };
   const name = r => (r.kind === 'binary' ? 'Binary' : r.kind)+' '+r.width+' × '+r.layers;
+  const fmt = (x, digits) => Number.isFinite(x) ? x.toFixed(digits) : '—';
+  const matchedBinary = scale.find(r => r.run === 'budget');
+  const matchedE2M1 = scale.find(r => r.run === 'discount-f4-1792-d16');
+  if (matchedBinary && matchedE2M1) {
+    document.querySelector('#scaleSummary').textContent = 'With 57,344 training windows on one core, binary reached '+
+      fmt(matchedBinary.full,5)+' nats/byte in '+fmt(matchedBinary.fit_seconds,1)+' s. E2M1 reached '+
+      fmt(matchedE2M1.full,5)+' in '+fmt(matchedE2M1.fit_seconds,1)+' s. Both include dictionary and target preparation. The 300M binary model is slower at inference.';
+  }
+  table(document.querySelector('#scaleRows'), ['Fit','Width × layers','Cores','Sampled windows','Stored bytes','Archive bytes','Fit (s)','Full loss','µs/byte'],
+    scale.map(r => [r.label, r.width+' × '+r.layers, r.threads, r.sampled_windows.toLocaleString(), r.stored_bytes.toLocaleString(),
+      r.archived_bytes.toLocaleString(), fmt(r.fit_seconds,1), fmt(r.full,5), fmt(r.us_per_byte,2)]));
+  table(document.querySelector('#scaleAblations'), ['Fit','Changed block signs','Shared loss','Full loss','Self-only','Bypass'],
+    scale.filter(r => r.kind === 'binary').map(r => [r.label, r.changed_body_bits.toLocaleString(),fmt(r.shared,5),fmt(r.full,5),fmt(r.self,5),fmt(r.bypass,5)]));
   const pieces = await (await fetch('piece-results.json')).json();
   const models = [...rows.map(r => ({family:r.kind, source:"byte contexts", label:name(r)+' · '+r.context_rows.toLocaleString()+' contexts',
     bytes:r.stored_bytes, loss:r.full, seconds:r.fit_seconds})), ...pieces.map(p => ({
     family:p.kind === 'E2M1' ? 'E2M1' : 'binary', source:'pieces', label:p.kind+' · '+p.vocabulary.toLocaleString()+' pieces',
     bytes:p.bytes, loss:p.full, seconds:p.seconds}))].filter(m => Number.isFinite(m.loss));
+  for (const r of scale) {
+    models.push({family:r.kind, source:'31,732 contexts', label:r.label+' · '+r.width+' × '+r.layers,
+      bytes:r.stored_bytes, loss:r.full, seconds:r.threads===1 ? r.fit_seconds : null});
+  }
   const best = (family, cap) => {
     const m = models.filter(m => m.family===family && m.bytes<=cap).sort((a,b) => a.loss-b.loss)[0];
-    return m ? m.loss.toFixed(4)+' · '+m.label+' · '+m.bytes.toLocaleString()+' B · '+m.seconds.toFixed(1)+' s' : '—';
+    return m ? m.loss.toFixed(4)+' · '+m.label+' · '+m.bytes.toLocaleString()+' B'+(m.seconds===null ? '' : ' · '+m.seconds.toFixed(1)+' s') : '—';
   };
   table(document.querySelector('#contextFrontier'), ['Checkpoint + vocabulary cap','Best binary','Best E2M1'],
-    [116315,185257,224148,250000,750000].map(cap => [cap.toLocaleString()+' B', best('binary',cap), best('E2M1',cap)]));
+    [116315,185257,224148,250000,350119,375000,750000,1500000,7500000].map(cap => [cap.toLocaleString()+' B', best('binary',cap), best('E2M1',cap)]));
   table(document.querySelector('#contextRows'),
     ['Transformer','Contexts','Seed','Sampled windows','Stored bytes','Archive bytes','Single-core fit (s)','Shared loss','Full loss','µs/byte'],
     rows.map(r => [name(r), r.context_rows.toLocaleString(), r.seed, r.sampled_windows.toLocaleString(), r.stored_bytes.toLocaleString(), r.archived_bytes.toLocaleString(),
@@ -340,9 +369,9 @@ async function loadContextResults() {
   function updateChart() {
     const axis = contextAxis.value;
     chart.data.datasets = ['binary','E2M1'].flatMap((family, i) =>
-      ['byte contexts','pieces'].map((source, j) => ({
+      ['byte contexts','pieces','31,732 contexts'].map((source, j) => ({
         label:(i ? 'E2M1' : 'Binary')+' · '+source, backgroundColor:[BC,FC][i],
-        pointStyle:j ? 'triangle' : 'circle', pointRadius:4,
+        pointStyle:['circle','triangle','rectRot'][j], pointRadius:4,
         data:models.filter(m => m.family===family && m.source===source && m[axis]>0)
           .map(m => ({x:m[axis], y:m.loss, label:m.label}))
       })));

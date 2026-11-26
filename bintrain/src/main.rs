@@ -23,6 +23,8 @@ mod tree_head;
 mod unary_init;
 mod gate_fit;
 mod frozen_gates;
+mod projection_cache;
+mod residual_fit;
 mod context_vocab;
 mod context_score;
 mod context_codec;
@@ -287,6 +289,31 @@ impl Lin {
             *o = ob; *wn = wb;
         }
     }
+    fn apply_cached(&self, inputs: &[u64], outputs: &mut [u64], wins: &mut [u64], cache: &mut Option<projection_cache::Cache>) {
+        match cache {
+            Some(cache) => cache.apply(self, inputs, outputs, wins),
+            None => self.apply_window(inputs, outputs, wins),
+        }
+    }
+    /// Reuse each tile of dense weight rows across a window of input tokens.
+    fn apply_window(&self, inputs: &[u64], outputs: &mut [u64], wins: &mut [u64]) {
+        let (wi, stride) = (self.xin, self.b.rows / 64);
+        let tokens = inputs.len() / wi;
+        if wi < 8 || self.b.wi != wi || !self.b.m.is_empty() || tokens < 4 {
+            for ((x, y), window) in inputs.chunks_exact(wi).zip(outputs.chunks_exact_mut(stride)).zip(wins.chunks_exact_mut(stride)) {
+                self.apply(x, y, window);
+            }
+            return;
+        }
+        for (c, (weights, thresholds)) in self.b.w.chunks_exact(64 * wi).zip(self.th.chunks_exact(64)).enumerate() {
+            for (p, x) in inputs.chunks_exact(wi).enumerate() {
+                let mut distances = [0; 64];
+                unsafe { hd64(x, weights, wi, &mut distances) }
+                let idx = p * stride + c;
+                (outputs[idx], wins[idx]) = packed::thresholds(&distances, thresholds, (64 * wi) as i32, self.wnd);
+            }
+        }
+    }
     /// z = signal at each output's pre-activation. Writes the input signal to `gin`.
     fn back(&self, z: &[i32], gin: &mut [i32]) {
         let zs = ZB.load(std::sync::atomic::Ordering::Relaxed) as i64; let zbuf;
@@ -386,7 +413,7 @@ impl Lin {
 struct Layer { frozen: Option<(frozen_gates::Gates, frozen_gates::Gates)>, qkv: Lin, ao: Lin, m1: Lin, m2: Lin, att: Vec<i32> } // att = H thresholds then H*T relative biases
 struct Model { unary_groups:Option<Vec<u8>>, tree:Option<tree_head::Tree>, context_vocab:Option<context_vocab::ContextVocab>, attention_channels:u64, previous_keys:bool, noise: Option<head::Noise>, self_attention_only: bool, attention_fallback: bool, d: usize, w: usize, v: usize, rule: Rule, emb: BitT, layers: Vec<Layer>, head: BitT, hb: Vec<i32>, wa: i32, fin: Option<Lin>, hw: usize, embedding: embedding::Layout }
 
-struct LT { q: Vec<u64>, qwin: Vec<u64>, y: Vec<u64>, raw1: Vec<u64>, win1: Vec<u64>, mid: Vec<u64>, h: Vec<u64>, hwin: Vec<u64>, raw2: Vec<u64>, win2: Vec<u64>, sel: Vec<u32>, near: Vec<u32>, margins: Vec<majority::Margin> }
+struct LT { q_cache: Option<projection_cache::Cache>, m_cache: Option<projection_cache::Cache>, q: Vec<u64>, qwin: Vec<u64>, y: Vec<u64>, raw1: Vec<u64>, win1: Vec<u64>, mid: Vec<u64>, h: Vec<u64>, hwin: Vec<u64>, raw2: Vec<u64>, win2: Vec<u64>, sel: Vec<u32>, near: Vec<u32>, margins: Vec<majority::Margin> }
 struct Tape { head_rng: Rng, gs: Vec<i32>, xc: Vec<u64>, zf: Vec<i32>, xs: Vec<u64>, l: Vec<LT>, g: Vec<i32>, gmid: Vec<i32>, gy: Vec<i32>, gq: Vec<i32>, zq: Vec<i32>, za: Vec<i32>, z1: Vec<i32>, z2: Vec<i32>, xb: Vec<i32>, tmp: Vec<i32>, gb: Vec<i32> }
 type Grad = Vec<Vec<i32>>; // tensor ids: 0 emb, 1 head, 2 head bias, then per layer 3+9l: qkv ao m1 m2 weights, their thresholds, attention ints
 
@@ -419,7 +446,7 @@ impl Model {
     }
     fn tape(&self) -> Tape {
         let (w, d) = (self.w, self.d);
-        let l = (0..L).map(|_| LT { q: vec![0; T * 3 * w], qwin: vec![0; T * 3 * w], y: vec![0; T * w], raw1: vec![0; T * 2 * w], win1: vec![0; T * 2 * w], mid: vec![0; T * w],
+        let l = (0..L).map(|_| LT { q_cache: None, m_cache: None, q: vec![0; T * 3 * w], qwin: vec![0; T * 3 * w], y: vec![0; T * w], raw1: vec![0; T * 2 * w], win1: vec![0; T * 2 * w], mid: vec![0; T * w],
             h: vec![0; T * MH * w], hwin: vec![0; T * MH * w], raw2: vec![0; T * 2 * w], win2: vec![0; T * 2 * w], sel: vec![0; T * H], near: vec![0; T * H], margins: if MARGIN.load(std::sync::atomic::Ordering::Relaxed) { vec![majority::Margin::default(); T*H] } else { vec![] } }).collect();
         let hx = self.hw / w; let mx = MH.max(hx).max(3).max(L + 1);
         Tape { head_rng: Rng(7523), gs: vec![0; (L + 1) * T * d], xc: vec![0; T * (L + 1) * w], zf: vec![0; T * self.hw * 64], xs: vec![0; (L + 1) * T * w], l, g: vec![0; T * d], gmid: vec![0; T * d], gy: vec![0; T * d], gq: vec![0; T * 3 * d], zq: vec![0; T * 3 * d], za: vec![0; T * 2 * d], z1: vec![0; T * MH * d], z2: vec![0; T * 2 * d], xb: vec![0; T * mx * d], tmp: vec![0; mx * d], gb: vec![0; T * mx * d] }
@@ -439,13 +466,9 @@ impl Model {
         let dh = self.d / H; let o = which * self.d + h * dh;
         (q[o >> 6] >> (o & 63)) & if dh == 64 { !0 } else { (1u64 << dh) - 1 }
     }
-    /// Forward one block, recording everything the backward pass needs. Returns bits flipped by (attention, MLP).
-    fn block(&self, li: usize, tp: &mut Tape, start: usize, positions: usize) -> (u32, u32) {
-        let (w, ly, dh, k, n) = (self.w, &self.layers[li], self.d / H, self.rule.k(), T * self.w);
-        let (lo, hi) = tp.xs.split_at_mut((li + 1) * n); let (inp, out) = (&lo[li * n..], &mut hi[..n]);
-        let t = &mut tp.l[li];
-        for p in start..positions { ly.qkv.apply(&inp[p * w..(p + 1) * w], &mut t.q[p * 3 * w..(p + 1) * 3 * w], &mut t.qwin[p * 3 * w..(p + 1) * 3 * w]) }
-        let (mut fa, mut fm) = (0, 0);
+    fn attend(&self, li: usize, inp: &[u64], t: &mut LT, start: usize, positions: usize) {
+        let (ly, w, dh) = (&self.layers[li], self.w, self.d / H);
+        ly.qkv.apply_cached(&inp[start*w..positions*w], &mut t.q[start*3*w..positions*3*w], &mut t.qwin[start*3*w..positions*3*w], &mut t.q_cache);
         t.y[start*w..positions*w].fill(0);
         for p in start..positions {
             let qp = &t.q[p * 3 * w..(p + 1) * 3 * w];
@@ -479,25 +502,46 @@ impl Model {
                 if !t.margins.is_empty() { t.margins[p * H + h] = majority::Margin::from_planes(&pl, cnt, eq); }
                 let o = p * self.d + h * dh; t.y[o >> 6] |= ((gt | eq) & if dh == 64 { !0 } else { (1u64 << dh) - 1 }) << (o & 63);
             }
-            let attention = &t.y[p*w..(p+1)*w];
-            let gates = &mut t.raw1[p*2*w..p*2*w+k*w];
-            if let Some((ao, _)) = &ly.frozen {
-                ao.apply(attention, gates);
-            } else {
-                ly.ao.apply(attention, gates, &mut t.win1[p*2*w..p*2*w+k*w]);
-            }
-            if self.attention_channels!=0 {
+        }
+    }
+    /// Forward one block, recording everything the backward pass needs. Returns bits flipped by (attention, MLP).
+    fn block(&self, li: usize, tp: &mut Tape, start: usize, positions: usize) -> (u32, u32) {
+        let (w, ly, k, n) = (self.w, &self.layers[li], self.rule.k(), T * self.w);
+        let (lo, hi) = tp.xs.split_at_mut((li + 1) * n); let (inp, out) = (&lo[li * n..], &mut hi[..n]);
+        let t = &mut tp.l[li];
+        let (mut fa, mut fm) = (0, 0);
+        let range = start*w..positions*w;
+        if ly.frozen.as_ref().is_some_and(|(ao, _)| ao.closed) {
+            t.mid[range.clone()].copy_from_slice(&inp[range.clone()]);
+        } else {
+            self.attend(li, inp, t, start, positions);
+            for p in start..positions {
+                let attention = &t.y[p*w..(p+1)*w];
+                let gates = &mut t.raw1[p*2*w..p*2*w+k*w];
+                if let Some((ao, _)) = &ly.frozen {
+                    ao.apply(attention, gates);
+                } else {
+                    ly.ao.apply(attention, gates, &mut t.win1[p*2*w..p*2*w+k*w]);
+                }
+                if self.attention_channels!=0 {
+                    for i in 0..w {
+                        let gate=p*2*w+w+i;
+                        t.raw1[gate]|=self.attention_channels;
+                        t.win1[gate]&=!self.attention_channels;
+                    }
+                }
                 for i in 0..w {
-                    let gate=p*2*w+w+i;
-                    t.raw1[gate]|=self.attention_channels;
-                    t.win1[gate]&=!self.attention_channels;
+                    let s = inp[p * w + i]; let nw = self.rule.apply(s, t.raw1[p * 2 * w + i], t.raw1[p * 2 * w + w + i]);
+                    fa += (s ^ nw).count_ones(); t.mid[p * w + i] = nw;
                 }
             }
-            for i in 0..w {
-                let s = inp[p * w + i]; let nw = self.rule.apply(s, t.raw1[p * 2 * w + i], t.raw1[p * 2 * w + w + i]);
-                fa += (s ^ nw).count_ones(); t.mid[p * w + i] = nw;
-            }
-            ly.m1.apply(&t.mid[p * w..(p + 1) * w], &mut t.h[p * MH * w..(p + 1) * MH * w], &mut t.hwin[p * MH * w..(p + 1) * MH * w]);
+        }
+        if ly.frozen.as_ref().is_some_and(|(_, m2)| m2.closed) {
+            out[range.clone()].copy_from_slice(&t.mid[range]);
+            return (fa, 0);
+        }
+        ly.m1.apply_cached(&t.mid[start*w..positions*w], &mut t.h[start*MH*w..positions*MH*w], &mut t.hwin[start*MH*w..positions*MH*w], &mut t.m_cache);
+        for p in start..positions {
             let hidden = &t.h[p*MH*w..(p+1)*MH*w];
             let gates = &mut t.raw2[p*2*w..p*2*w+k*w];
             if let Some((_, m2)) = &ly.frozen {
@@ -934,7 +978,10 @@ fn main() {
         assert!(pieces.is_some() || m.context_vocab.is_some(), "pair initialization requires a vocabulary");
         pair_init::fit(&mut m, tr, &ends, rounds.parse().expect("positive pairinit rounds"), &mut rng);
     }
-    let mut vr = Rng(1234); let nval = 256;
+    let mut vr = Rng(1234);
+    let nval = kv.get("valwindows").map_or(256, |v| v.parse().expect("invalid valwindows"));
+    assert!(nval > 0);
+    let fit_only = kv.contains_key("fitonly");
     let val: Vec<usize> = (0..nval).map(|_| vr.below(va.len() - T - 1)).collect();
     if let Some(path) = kv.get("load") { m.load_weights(path.as_ref(), &vocab_header).expect("load model weights"); }
     if let Some(windows) = kv.get("contextwindows") {
@@ -962,7 +1009,7 @@ fn main() {
         }
         let read_level = if kv.contains_key("bypass") { 0 } else { L };
         m.self_attention_only = kv.contains_key("selfonly");
-        context_score::score(&m, control, va, &starts, kv.get("windowloss"), read_level);
+        context_score::score(&m, control, va, &starts, kv.get("windowloss"), read_level, kv.get("levelsloss"), kv.get("contextcache").map_or(0, |n|n.parse().expect("invalid contextcache")));
         return;
     }
     if let Some(windows) = kv.get("bytewindows") {
@@ -1095,7 +1142,7 @@ fn main() {
         if step % ev == 0 || step == steps {
             let (vl, fl) = evalv(&m, &mut tapes, 0.0);
             if DBG.load(std::sync::atomic::Ordering::Relaxed) > 0 { for l in 0..L { let v: Vec<u64> = (0..3).map(|i| GS[l * 3 + i].swap(0, std::sync::atomic::Ordering::Relaxed)).collect(); eprintln!("  signal entering block {l}: mean|g| {:.1} nonzero {:.3} saturated {:.4}", v[0] as f64 / v[1].max(1) as f64, v[1] as f64 / (ev * bsz * T * d) as f64, v[2] as f64 / v[1].max(1) as f64) } }
-            if step == steps { let mut o = String::new(); for lv in 0..=L { EVL.store(lv, std::sync::atomic::Ordering::Relaxed); o += &format!(" {:.3}", evalv(&m, &mut tapes, 0.0).0) } EVL.store(L, std::sync::atomic::Ordering::Relaxed); println!("loss reading the stream after each block:{o}"); }
+            if step == steps && !fit_only { let mut o = String::new(); for lv in 0..=L { EVL.store(lv, std::sync::atomic::Ordering::Relaxed); o += &format!(" {:.3}", evalv(&m, &mut tapes, 0.0).0) } EVL.store(L, std::sync::atomic::Ordering::Relaxed); println!("loss reading the stream after each block:{o}"); }
             st_log.push(step); train.push(if nrun > 0 { run / nrun as f64 } else { f64::NAN }); vals.push(vl); secs_at.push(t0.elapsed().as_secs_f64()); flips_out = fl;
             if ver > 0 { eprintln!("verify: accepted {vacc} rejected {vrej} groups"); vacc = 0; vrej = 0 }
             eprintln!("step {step} {:.0}s train {:.4} val {:.4} flips/step {:.0}", t0.elapsed().as_secs_f64(), train[train.len() - 1], vl, nflip as f64 / nrun.max(1) as f64);
@@ -1210,6 +1257,33 @@ fn main() {
         *vals.last_mut().expect("final validation point") = evalv(&m, &mut tapes, 0.).0;
         *secs_at.last_mut().expect("final elapsed time") = t0.elapsed().as_secs_f64();
     }
+    if let Some(windows) = kv.get("fitresidual") {
+        let fit_start = Instant::now();
+        let options = residual_fit::Options {
+            windows: windows.parse().expect("invalid residual window count"),
+            threads,
+            held: [
+                kv.get("held0").expect("fitresidual requires held0"),
+                kv.get("held1").expect("fitresidual requires held1"),
+            ],
+            penalty: f("codecost", 0.),
+            shift: kv.contains_key("rowshift"),
+            centered: kv.contains_key("centerhidden"),
+            features: kv.contains_key("fitfeatures"),
+            debias: kv.contains_key("rowdebias"),
+            fit_lanes: kv.contains_key("fitlanes"),
+            cost: f("gatecost", 0.),
+            gate_limit: kv.get("gatelimit").map_or(usize::MAX, |n| n.parse().expect("invalid gate limit")),
+            local_stages: kv.contains_key("localstages"),
+            cache_slots: kv.get("fitcache").map_or(0, |n|n.parse().expect("invalid fitcache")),
+        };
+        residual_fit::fit(&mut m, tr, options);
+        train_secs += fit_start.elapsed().as_secs_f64();
+        let (loss, changes) = evalv(&m, &mut tapes, 0.);
+        *vals.last_mut().unwrap() = loss;
+        flips_out = changes;
+        *secs_at.last_mut().unwrap() = t0.elapsed().as_secs_f64();
+    }
     let probe = f("probe", 0.0) as usize;
     if probe > 0 {
         // Does the vote predict the true effect of a flip? Flip single weight bits and measure the real loss change on the same batch.
@@ -1247,6 +1321,11 @@ fn main() {
     let ps = [0.0, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2];
     let weights_path = format!("{outdir}/binwa_{rule_s}_{d}_{seed}_{method}.weights");
     m.write_weights(weights_path.as_ref(), &vocab_header,kv.contains_key("compact"),init_seed).expect("save model weights");
+    if fit_only {
+        let extra = format!(",\"training_seconds\":{train_secs:.4}");
+        write(&st_log, &train, &vals, &secs_at, &flips_out, &extra, true);
+        return;
+    }
     let nl: Vec<f64> = ps.iter().map(|&p| evalv(&m, &mut tapes, p).0).collect();
     let us_tok = inference_time(&m, &mut tapes[0], va, &val, 200);
     let mut fl = [0; 2 * L];
