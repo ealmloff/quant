@@ -4,6 +4,9 @@ Experimental character-level transformers with binary weights, binary activation
 
 ## End-to-end binary body training on held-out English
 
+A seven-block transformer initialized with a repeated-symbol induction head reached **0.87591 nats/byte on held-out stories and 1.35411 on Wikipedia** after 98 end-to-end updates. Its matched frozen body scored **0.88237 and 1.36287**. Both arms held the input embeddings and output head fixed. Restoring only the changed projection signs erased the gain. Ranked name recall fell from 14/30 to 4/30, and the trained model lost Mia and her key in free generation. GPT-2 small scored 0.61779 and 0.80050 on the same passages. [Checkpoints, prompt continuations and ablations](experiments/prose/README.md#end-to-end-updates-after-induction-head-initialization)
+
+
 All seven 300M blocks now receive integer loss gradients through Q, K, V, the attention output and both MLP projections. With 96 updates, soft next-symbol targets and independent flip quotas for Q/K/V, the trained model scored **1.0880 nats/byte on stories and 1.5801 on Wikipedia**. Its matched frozen-body control scored **1.1632 and 1.5891**. Each arm trained its embedding with a fixed vocabulary head. The learned checkpoint, context dictionary and piece tokenizer total **4,844,598 bytes**. Restoring all six projection types to their initial signs while preserving the learned thresholds, offsets and embedding raised development loss from 1.0644 to 1.1543 on stories and from 1.6253 to 1.6398 on Wikipedia.
 
 | Model and training schedule | Story test, trained / frozen | Wikipedia test, trained / frozen | Correct on both prompts, trained / frozen |

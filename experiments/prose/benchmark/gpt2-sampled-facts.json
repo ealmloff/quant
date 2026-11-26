@@ -1,0 +1,194 @@
+[
+  [
+    {
+      "id": "single-0",
+      "prompt": "Ana bought a pear for lunch. At noon she ate the",
+      "target": " pear",
+      "continuation": " remainder of the meals, then sat down at the kitchen table to drink her tea",
+      "matches": false
+    },
+    {
+      "id": "single-0",
+      "prompt": "Ana bought a plum for lunch. At noon she ate the",
+      "target": " plum",
+      "continuation": " remainder of the meals, then sat down at the kitchen table to drink her tea",
+      "matches": false
+    }
+  ],
+  [
+    {
+      "id": "single-1",
+      "prompt": "The sign said stop. Jo read the sign aloud and said",
+      "target": " stop",
+      "continuation": ": \"Now you are here in this world, because you are the one who",
+      "matches": false
+    },
+    {
+      "id": "single-1",
+      "prompt": "The sign said go. Jo read the sign aloud and said",
+      "target": " go",
+      "continuation": ", \"Go to the house of God.\" Then he went to the house of",
+      "matches": false
+    }
+  ],
+  [
+    {
+      "id": "single-2",
+      "prompt": "Nina wore a pink hat. Her friend asked if it was",
+      "target": " pink",
+      "continuation": " her custom to wear pink hats in public. \"Well, that's what I",
+      "matches": false
+    },
+    {
+      "id": "single-2",
+      "prompt": "Nina wore a brown hat. Her friend asked if it was",
+      "target": " brown",
+      "continuation": " her custom to wear a red hat.\n\n\"No, it's my",
+      "matches": false
+    }
+  ],
+  [
+    {
+      "id": "single-3",
+      "prompt": "Max filled his cup with tea. He took a sip of the",
+      "target": " tea",
+      "continuation": " water and fished it out of his mouth.\n\n\"Oi,",
+      "matches": false
+    },
+    {
+      "id": "single-3",
+      "prompt": "Max filled his cup with coffee. He took a sip of the",
+      "target": " coffee",
+      "continuation": " brew and then a puff of smoke.\n\n\"Does that sound like a",
+      "matches": false
+    }
+  ],
+  [
+    {
+      "id": "single-4",
+      "prompt": "A frog lived in the pond. In the water Sam saw the",
+      "target": " frog",
+      "continuation": " water and he was delighted. He saw the frog swimming, he saw the frog",
+      "matches": false
+    },
+    {
+      "id": "single-4",
+      "prompt": "A fish lived in the pond. In the water Sam saw the",
+      "target": " fish",
+      "continuation": " fish and he was delighted. He asked the fish what it was. The fish",
+      "matches": true
+    }
+  ],
+  [
+    {
+      "id": "single-5",
+      "prompt": "Beth painted the shed green. The new color was",
+      "target": " green",
+      "continuation": " solid and matched to the new box.\n\nThe new color was solid and",
+      "matches": false
+    },
+    {
+      "id": "single-5",
+      "prompt": "Beth painted the shed white. The new color was",
+      "target": " white",
+      "continuation": " solid and matched to the new box.\n\nThe new color was solid and",
+      "matches": false
+    }
+  ],
+  [
+    {
+      "id": "single-6",
+      "prompt": "Joe brought a harp to music class. He began to play the",
+      "target": " harp",
+      "continuation": " clarinet and a baritone in his guitar, while his wife performed like a",
+      "matches": false
+    },
+    {
+      "id": "single-6",
+      "prompt": "Joe brought a horn to music class. He began to play the",
+      "target": " horn",
+      "continuation": " material and then a couple of others followed.\n\n\"When I was a",
+      "matches": false
+    }
+  ],
+  [
+    {
+      "id": "single-7",
+      "prompt": "The ticket said Paris. The passenger read her destination as",
+      "target": " Paris",
+      "continuation": " \"Cambodia\".\n\nThe destination: A country where the EU",
+      "matches": false
+    },
+    {
+      "id": "single-7",
+      "prompt": "The ticket said London. The passenger read her destination as",
+      "target": " London",
+      "continuation": " \"London,\" a reference to London, the capital of England.\n\n\"",
+      "matches": false
+    }
+  ],
+  [
+    {
+      "id": "single-8",
+      "prompt": "Aunt May planted peas in the garden. This summer she picked the",
+      "target": " peas",
+      "continuation": " smallest peas she could find.\n\n\"When I saw the size of my",
+      "matches": false
+    },
+    {
+      "id": "single-8",
+      "prompt": "Aunt May planted beans in the garden. This summer she picked the",
+      "target": " beans",
+      "continuation": " beans and fished them out with her two chickens.\n\n\"We bought",
+      "matches": true
+    }
+  ],
+  [
+    {
+      "id": "single-9",
+      "prompt": "The pirate buried gold in the sand. Under the sand lay the",
+      "target": " gold",
+      "continuation": " material which was to be used in the millinery. A glass furnace had been",
+      "matches": false
+    },
+    {
+      "id": "single-9",
+      "prompt": "The pirate buried silver in the sand. Under the sand lay the",
+      "target": " silver",
+      "continuation": " material of the dragon's heads.\n\n\"The dragon is the one who",
+      "matches": false
+    }
+  ],
+  [
+    {
+      "id": "single-10",
+      "prompt": "The shop sold bread today. On the shelf there was fresh",
+      "target": " bread",
+      "continuation": " bread and some flour, bread in the shape of a bouquet of oranges and",
+      "matches": true
+    },
+    {
+      "id": "single-10",
+      "prompt": "The shop sold cheese today. On the shelf there was fresh",
+      "target": " cheese",
+      "continuation": " cheese and some form of cheese in the shape of a bouquet of oranges.",
+      "matches": true
+    }
+  ],
+  [
+    {
+      "id": "single-11",
+      "prompt": "The dog hid a bone under the rug. Under the rug was the",
+      "target": " bone",
+      "continuation": " material which was a barter box. The crates were wrapped in leather and then",
+      "matches": false
+    },
+    {
+      "id": "single-11",
+      "prompt": "The dog hid a stick under the rug. Under the rug was the",
+      "target": " stick",
+      "continuation": " dog's first step into the closet.\n\n\"My dog was like a",
+      "matches": false
+    }
+  ]
+]

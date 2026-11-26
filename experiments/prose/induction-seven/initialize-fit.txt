@@ -1,0 +1,2 @@
+519 spellings fitted from training text, 461 distinct output names
+10.14 9.76 565800

@@ -26,7 +26,14 @@ pre{font:12px/1.4 var(--mono);white-space:pre-wrap;margin:0;background:var(--bg)
 <section class="card full" id="prosePanel">
 <h2>What does the trained transformer body contribute?</h2>
 <p>Each end-to-end comparison starts at identical weights and uses the same batches. The frozen arm holds the attention and MLP matrices, thresholds and attention offsets fixed. The name-initialization rows compare the same embedding and head before and after fitting two blocks to names in training text. Each test domain contains 128 held-out passages. Loss is the canonical token loss per UTF-8 byte of continuation. Lower is better.</p>
-<h3>Final checkpoint on previously unscored passages</h3>
+<h3>Induction and fact recall</h3>
+<p>A causal head retrieves what followed an earlier occurrence of the current symbol. A fitted binary MLP decides when to raise that symbol’s probability. The single-fact test swaps one value. The ownership test puts both values in both prompts, varies their order and asks about each person. Each ranked pair requires both assignments to favor the correct value. The probability column gives the median probability of the correct answer’s token sequence across the 24 single-fact assignments. Sampled pairs require both generations to start with the correct answer.</p>
+<div style="overflow-x:auto"><table id="proseInduction"></table></div>
+<p class="muted" id="inductionAblation"></p>
+<h3>Does earlier context help predict the continuation?</h3>
+<p>Each of 128 stories and 128 Wikipedia passages supplies a 20-symbol prompt and an eight-symbol continuation. We swap the first 12 prompt symbols with another passage from the same domain, keeping the final eight identical. The table shows the extra loss from swapping, in nats per target byte. Positive values favor the original context. Intervals resample the 64 passage pairs per domain. Bypassing the binary blocks gives zero on every passage.</p>
+<div style="overflow-x:auto"><table id="prosePrefix"></table></div>
+<h3>Name-retrieval MLP on the audit passages</h3>
 <p>The audit uses another 128 stories and 128 Wikipedia passages, drawn after the final MLP fit. The sampled-name columns count pairs where generation starts with the matching name under both assignments, using the full vocabulary.</p>
 <div style="overflow-x:auto"><table id="proseAudit"></table></div>
 <p id="copyAblation" class="muted"></p>
@@ -342,6 +349,23 @@ async function loadContextResults() {
   const name = r => (r.kind === 'binary' ? 'Binary' : r.kind)+' '+r.width+' × '+r.layers;
   const fmt = (x, digits) => Number.isFinite(x) ? x.toFixed(digits) : '—';
   const prose = all.filter(r => r.study === 'prose');
+  const inductionNames = {Body:'Fitted induction', Frozen:'Before induction', Tuned:'End-to-end updates', Stationary:'Matched frozen body', Quota:'Exact flip budgets', Predecessor:'Induction with preceding symbol', Reference:'GPT-2 small'};
+  const induction = prose.filter((r,i) => r.facts && prose.findIndex(x => x.facts && x.arm === r.arm) === i);
+  table(document.querySelector('#proseInduction'),
+    ['Body','Stories (test)','Wikipedia (test)','Original facts','New facts','Median answer probability','Sampled new facts','Ownership, recent / earlier','Names, test / fresh'],
+    induction.map(r => [inductionNames[r.arm],fmt(r.test.stories.loss,4),fmt(r.test.wiki.loss,4),r.recall+'/12',
+      r.facts.single+'/12',fmt(100*r.facts.median_answer_probability,3)+'%',r.facts.sampled+'/12',r.facts.recent+'/24 · '+(r.facts.binding-r.facts.recent)+'/24',r.names+'/30 · '+r.fresh_names+'/25']));
+  const tuned = induction.find(r => r.arm === 'Tuned');
+  if (tuned) {
+    const restored = tuned.restored_signs;
+    document.querySelector('#inductionAblation').textContent = 'Restoring the '+tuned.changed_projections.reduce((a,b) => a+b).toLocaleString()+
+      ' changed projection signs and keeping the trained thresholds and attention offsets gives '+fmt(restored.stories.loss,5)+
+      ' on stories and '+fmt(restored.wiki.loss,5)+' on Wikipedia. The trained model loses the key and changes Mia to “he” in the blue-box continuation.';
+  }
+  const interval = p => fmt(p.gain,4)+' ['+fmt(p.interval[0],4)+', '+fmt(p.interval[1],4)+']';
+  table(document.querySelector('#prosePrefix'),
+    ['Body','Stories [95% interval]','Wikipedia [95% interval]'],
+    induction.map(r => [inductionNames[r.arm],interval(r.prefix_probe.stories),interval(r.prefix_probe.wiki)]));
   table(document.querySelector('#proseAudit'),
     ['Body','Stories (audit)','Wikipedia (audit)','Ranked names (test / fresh)','Sampled names (test / fresh)'],
     prose.filter(r => r.audit).map(r => [r.arm === 'Mlp' ? 'Fitted query and MLP' : r.arm === 'Reference' ? r.label : r.arm,
@@ -361,7 +385,7 @@ async function loadContextResults() {
   if (prose.length) {
     const model = document.querySelector('#proseModel'), prompt = document.querySelector('#prosePrompt');
     prose.forEach((r,i) => model.add(new Option(r.label+' · '+r.arm, i)));
-    const fitted = prose.findIndex(r => r.arm === 'Mlp');
+    const fitted = prose.findIndex(r => r.arm === 'Tuned');
     if (fitted >= 0) model.selectedIndex = fitted;
     prose[0].prompts.forEach((p,i) => prompt.add(new Option(p,i)));
     const sample = () => document.querySelector('#proseSample').textContent = prose[model.value].samples[prompt.value];

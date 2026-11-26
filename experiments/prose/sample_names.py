@@ -27,14 +27,14 @@ def sample(rows, generate):
     return pairs
 
 
-def main(args):
-    if args.gpt2:
+def generate_pairs(rows, gpt2, command):
+    if gpt2:
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
         torch.set_num_threads(2)
-        tok = AutoTokenizer.from_pretrained(args.gpt2)
-        model = AutoModelForCausalLM.from_pretrained(args.gpt2).eval()
+        tok = AutoTokenizer.from_pretrained(gpt2)
+        model = AutoModelForCausalLM.from_pretrained(gpt2).eval()
 
         @torch.inference_mode()
         def generate(prompt):
@@ -58,7 +58,7 @@ def main(args):
         def generate(prompt):
             out = subprocess.check_output(
                 [
-                    *args.command,
+                    *command,
                     f"prompt={prompt}",
                     "sample_seed=42",
                     "max_new_tokens=16",
@@ -69,7 +69,11 @@ def main(args):
             assert out.startswith(prompt)
             return out[len(prompt) :].removesuffix("\n")
 
-    pairs = sample(examples(args.manifest), generate)
+    return sample(rows, generate)
+
+
+def main(args):
+    pairs = generate_pairs(examples(args.manifest), args.gpt2, args.command)
     args.output.write_text(json.dumps(pairs, indent=2) + "\n")
     print(
         sum(all(r["matches"] for r in pair) for pair in pairs),

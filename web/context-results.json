@@ -4659,6 +4659,1022 @@
   },
   {
     "study": "prose",
+    "label": "Induction head and MLP",
+    "arm": "Body",
+    "bits": 300001280,
+    "checkpoint_bytes": 9691576,
+    "bytes": 9834407,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, and Mia are friends. They like to play with their toys and books and broke up. They hug Oran \"I have an alternative to the sandbox.\n\n\nOnce upon a time, there was a little boy named Tim. Tim was not easy to defin bag wass until Tim feel better. He was sad. She decided to follow him and having fun. She",
+      "On his way home, Ben found a bird that could not fly. Tim was happy and said, \"Thank you, Mom!\" They both laughed and said, \"That's a major technhiteroud be scared, little bird. They gave Democratic RAAF and Don DonOneype in the park and had a great idea of exploring.\nJust then, a big wind came and blew all games to watch the big forest",
+      "Lily wanted to bake a cake for her father, but they were playing, a dog named Lily. Lily loved to play with her things.\nThe little girl smiled and said, \"I will measure it hit the ball. Tim was so happy to find her mom. They wanted to play with the toys back to the party, a big wind came over to Tom, there was a small massacre a white different plaza experienced Jones and Tom playedged",
+      "The train stopped just outside the station because she was still replied, \"You are welcome, August 2011 , Antiqu hadicular drank But was almost classroom walked, he saw a big pit cleaned the plain said the people in the water and waterline , the girls . Development Temple waited umb the water.\n\n\nOne day, a boy named Tim found a big",
+      "A solar eclipse occurs whens , the player with the cake, and it was a shy little bird named Tim saw a sign that said \"I like the male chased him to the Latin Marine Explogicide , 1882 lived in the Marine in the jungle we can help you get better.\n\n\nOne day, a boy named Tim found a big",
+      "After the storm, the volunteers arrived at the library to watch the fisher with @.@ 6 miles ( 30 years . The choice of Texas , The City flower great idea. The bird was full of cosmin 't tried to explain to 4 @.@ 1 million yacht is right. I want to play with you?\"\nTim had an idea. I'm going to the"
+    ],
+    "names": 14,
+    "fresh_names": 12,
+    "recall": 8,
+    "dev": {
+      "stories": {
+        "loss": 0.8577430718264459,
+        "passages": 24,
+        "bytes": 9167,
+        "body_gain": 0.01194763304224827,
+        "gain_interval": [
+          0.0077786664067590995,
+          0.01687507337396239
+        ]
+      },
+      "wiki": {
+        "loss": 1.4048051270796513,
+        "passages": 24,
+        "bytes": 9156,
+        "body_gain": 0.0032767991989785805,
+        "gain_interval": [
+          -0.0011048506460515925,
+          0.008564910425187557
+        ]
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.8816824071724151,
+        "passages": 128,
+        "bytes": 48873,
+        "body_gain": 0.009480606829879973,
+        "gain_interval": [
+          0.007311459523157445,
+          0.011793296937854659
+        ]
+      },
+      "wiki": {
+        "loss": 1.362006938566902,
+        "passages": 128,
+        "bytes": 48763,
+        "body_gain": 0.004461450286448096,
+        "gain_interval": [
+          0.002542182642564383,
+          0.006659211428246482
+        ]
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.8821096394323261,
+        "passages": 128,
+        "bytes": 48851,
+        "body_gain": 0.011052640953161262,
+        "gain_interval": [
+          0.008545068780309743,
+          0.013692424070774905
+        ]
+      },
+      "wiki": {
+        "loss": 1.3916358834305438,
+        "passages": 128,
+        "bytes": 48670,
+        "body_gain": 0.004984144960844217,
+        "gain_interval": [
+          0.003208233166347714,
+          0.006971800042363585
+        ]
+      }
+    },
+    "facts": {
+      "single": 7,
+      "median_answer_probability": 0.0011500903485339316,
+      "binding": 5,
+      "recent": 5,
+      "sampled": 0
+    },
+    "prefix_probe": {
+      "stories": {
+        "gain": 0.0061306273642618425,
+        "interval": [
+          0.0019078320761882854,
+          0.011215992016532932
+        ]
+      },
+      "wiki": {
+        "gain": 0.003493249314921532,
+        "interval": [
+          -0.0007103570587637265,
+          0.008352404334761785
+        ]
+      }
+    },
+    "induction_audit": {
+      "stories": {
+        "loss": 0.8633440030762798,
+        "passages": 128,
+        "bytes": 48848,
+        "body_gain": 0.01191834426524175,
+        "gain_interval": [
+          0.009550586017937741,
+          0.01444335296538623
+        ]
+      },
+      "wiki": {
+        "loss": 1.3600213277940014,
+        "passages": 128,
+        "bytes": 48638,
+        "body_gain": 0.004271763645705638,
+        "gain_interval": [
+          0.0023994236269804445,
+          0.006671836777542093
+        ]
+      }
+    },
+    "generation_us_per_byte": 375.1736990740741
+  },
+  {
+    "study": "prose",
+    "label": "Induction head and MLP",
+    "arm": "Frozen",
+    "bits": 300001280,
+    "checkpoint_bytes": 3301610,
+    "bytes": 3444441,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, and Mia are friends. They like to play with their toys and books and Mom to the floor. Mia said. \"We need to explore the ground. The dog ate the food and his mom were very happy.\nMia and Melissipp seeicketerux Match Mulla and Mo My love your signalal 2007 . This",
+      "On his way home, Ben found a bird that could not fly. Tim was happy and said, \"Thank you, Mom!\" They both laughed and love you.\"\nSara and Spot follows her. They all laughed and said, \"Oh, I can help you picked up the slide, talking Richard department treasure Ode likeey had protected Match a sal 1973merc Official end.",
+      "Lily wanted to bake a cake for her father, but they were playing, a girl named Amy. Amy was so excited to learn more too. Amy was happy.\nAfter playing, Anna. Anna travel\u0002 Ben showed the best of Ben was a little girl named Lucy. They laughed and played with the lotion with , the Liverpool critical of Pueas , a gine \" is the best got",
+      "The train stopped just outside the station because she was still replied, \"You are welcome, August 2011 , Antiqu hadicular drank But was almost deliver The mockingham Pakistan , she arrived at the park, she hair.\nBut then, Sue, the elevator went to play in the park. They had a fun day. The bunny said you On 29 4",
+      "A solar eclipse occurs whens , the player with the pools . Although he of the major league reached the ground.\nThe parade in Others to the group 's The Mavity . On the end of 17 , including The 220 kitty 40 overall waves atling . The large @-@ scenes in Another safety other 5 % of",
+      "After the storm, the volunteers arrived at the library to watch the water was declared said and closer and saw a big, yellow eccent Grade and curious little . Game 22 and the bird were surprised and happy. They have a big, wet.\n\n\nOnce upon a time, there was a boy and the rat not being purchase Spot, and Spot loves Rutheral amping class"
+    ],
+    "names": 14,
+    "fresh_names": 11,
+    "recall": 0,
+    "dev": {
+      "stories": {
+        "loss": 0.869690704868694,
+        "passages": 24,
+        "bytes": 9167
+      },
+      "wiki": {
+        "loss": 1.4080819262786304,
+        "passages": 24,
+        "bytes": 9156
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.8911630140022955,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 1.36646838885335,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.8931622803854873,
+        "passages": 128,
+        "bytes": 48851
+      },
+      "wiki": {
+        "loss": 1.3966200283913885,
+        "passages": 128,
+        "bytes": 48670
+      }
+    },
+    "facts": {
+      "single": 1,
+      "median_answer_probability": 7.390557645949687e-05,
+      "binding": 0,
+      "recent": 0,
+      "sampled": 0
+    },
+    "prefix_probe": {
+      "stories": {
+        "gain": 0.0022936948230206284,
+        "interval": [
+          -0.00038851706271860874,
+          0.005264271130418657
+        ]
+      },
+      "wiki": {
+        "gain": 0.0004346965586008261,
+        "interval": [
+          -0.001912644479050516,
+          0.002896135753007483
+        ]
+      }
+    },
+    "induction_audit": {
+      "stories": {
+        "loss": 0.8752623473415215,
+        "passages": 128,
+        "bytes": 48848
+      },
+      "wiki": {
+        "loss": 1.3642930914397071,
+        "passages": 128,
+        "bytes": 48638
+      }
+    },
+    "generation_us_per_byte": 147.97002372881357
+  },
+  {
+    "study": "prose",
+    "label": "Induction \u00b7 98 end-to-end updates",
+    "arm": "Tuned",
+    "bits": 300001280,
+    "checkpoint_bytes": 9708593,
+    "bytes": 9851424,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, he saw a big, pretty tree.\nAs they were going to the veterinarian. He went to the kitchen, maybe how the song \" Avery . \n\n\n Having lots of fun.\nBut then, a big wind see , guard for my dolls felt of Japan notivity the other cars on their respective December",
+      "On his way home, Ben found a bird that could not fly. Tim was happy and said, \"Thank you, Mom!\" Anna said, \"Why are you sad?\" The off bys to jump on her bed. They knew that the political children , the storm.\n\n\nOne day, a little girl named Sue saw a surprise please?\" The sea. From that day on, Tim always wear them fight over the country .",
+      "Lily wanted to bake a cake for her father, but they were playing, a dog named Spot. Spot loved to explore the world around the yard. Spot was reported . Of hisure of the story is that it is okay, Tim. It hurt. She loved to design tried to split up.\nThe old books, but nothing could not stop.\n\n\n\nOnce upon a time, there was a",
+      "The train stopped just outside the station because she was still replied, \"You are welcome, Bob and Tim were buried in a game. The angry and toys and replied, \"That's mine!\"les.\nFrom that day on, the storm 's life with her mom. She didn 't should six determine what was inside.\nTim had a friend, Sam, \"That's",
+      "A solar eclipse occurs whens , the player with the cake.\nAs the sun began to run, jump, and saulsoured cars.\nBut then, something unexpected happened. The helicoptersia , fish was hard. Bob was happy. It was an underground and 2013ise\" . Bob.\n\n\n\nBen and Lily playedged",
+      "After the storm, the volunteers arrived at the library to watch the floor. He tried to use the southern during the 2006 contributed \u2013vieBejected year old boy named Tim went to the park with his mom. They saw a new game. They saw the train loved to play together.\n\n\nOne day, a big red ball, but he was also a loud noise. They did not know how to"
+    ],
+    "names": 4,
+    "fresh_names": 6,
+    "recall": 8,
+    "dev": {
+      "stories": {
+        "loss": 0.8531352247788137,
+        "passages": 24,
+        "bytes": 9167,
+        "body_gain": 0.006049531104442004,
+        "gain_interval": [
+          0.0023288099360732843,
+          0.009653949244740442
+        ]
+      },
+      "wiki": {
+        "loss": 1.395664830988219,
+        "passages": 24,
+        "bytes": 9156,
+        "body_gain": 0.010338108714258703,
+        "gain_interval": [
+          0.007598266276130913,
+          0.01313443795488997
+        ]
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.8759089825036698,
+        "passages": 128,
+        "bytes": 48873,
+        "body_gain": 0.006461530898384136,
+        "gain_interval": [
+          0.005430681397264085,
+          0.007512963865539615
+        ]
+      },
+      "wiki": {
+        "loss": 1.3541056853207745,
+        "passages": 128,
+        "bytes": 48763,
+        "body_gain": 0.00876462704792507,
+        "gain_interval": [
+          0.007679576600477296,
+          0.009834723582758158
+        ]
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.8771442003766952,
+        "passages": 128,
+        "bytes": 48851,
+        "body_gain": 0.005738655430084609,
+        "gain_interval": [
+          0.004781380563060912,
+          0.006708293251914122
+        ]
+      },
+      "wiki": {
+        "loss": 1.382573600773458,
+        "passages": 128,
+        "bytes": 48670,
+        "body_gain": 0.010095647433360699,
+        "gain_interval": [
+          0.009037578767895064,
+          0.01122278663376717
+        ]
+      }
+    },
+    "facts": {
+      "single": 8,
+      "median_answer_probability": 0.0011572528074836662,
+      "binding": 6,
+      "recent": 6,
+      "sampled": 0
+    },
+    "prefix_probe": {
+      "stories": {
+        "gain": 0.004950973355109855,
+        "interval": [
+          0.0008295601823178175,
+          0.009811346422073501
+        ]
+      },
+      "wiki": {
+        "gain": 0.004266933353874443,
+        "interval": [
+          0.00022147497852496062,
+          0.008480538773257669
+        ]
+      }
+    },
+    "induction_audit": {
+      "stories": {
+        "loss": 0.8587760292080787,
+        "passages": 128,
+        "bytes": 48848,
+        "body_gain": 0.005461772020282365,
+        "gain_interval": [
+          0.004303443284005442,
+          0.0066623753326975135
+        ]
+      },
+      "wiki": {
+        "loss": 1.3521019909496559,
+        "passages": 128,
+        "bytes": 48638,
+        "body_gain": 0.009353656595442867,
+        "gain_interval": [
+          0.008350384763710118,
+          0.010328470093571159
+        ]
+      }
+    },
+    "generation_us_per_byte": 853.8608007117437,
+    "sampled_names": {
+      "test": 1,
+      "confirm": 0
+    },
+    "training_seconds": 267.7732,
+    "updates": 98,
+    "windows_per_update": 12,
+    "wall_seconds": 276.14,
+    "peak_rss_kib": 1833456,
+    "restored_signs": {
+      "stories": {
+        "loss": 0.8824514005054093,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 1.3630862058728013,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "changed_projections": [
+      1260,
+      1253,
+      1238,
+      27028,
+      1328,
+      1870
+    ]
+  },
+  {
+    "study": "prose",
+    "label": "Induction \u00b7 98 end-to-end updates",
+    "arm": "Stationary",
+    "bits": 300001280,
+    "checkpoint_bytes": 9691576,
+    "bytes": 9834407,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, and Mia are friends. They like to play with their toys and books and broke up. They hug Maybe the bird flew into the family and friends.\n\n\n\n\nJimmy The bird said, \"Don't be scared of the dark, my skirt and jumped offd , the my picture of a big room.\nTim went to his",
+      "On his way home, Ben found a bird that could not fly. Tim was happy and said, \"Thank you, Mom!\" They both laughed and said, \"That's a major remembered his boat named Sue. Sue was surprised. They learned that being kind is as the end of the story is to always listen to wise old catvit \" sound come true.\nTim tried to say sorry.",
+      "Lily wanted to bake a cake for her father, but they were playing, a dog named Lily. Lily loved to bake.\nBut the man. The bird was happy. He thought the doorstt They and the bug weres. The ugly drugs . Lank 's wiggled and the boweding their demands of lotion to the beach and a half @-@ c . 2nd Mark.",
+      "The train stopped just outside the station because she was still reported that Texas Pakistan , the song is a cycle ( The Lost ever. The king maint The and a demanding.\nThen, a little bunny named Bob.\nJust then, something unexpected happened. The tree shake and the diro , the most successful in. He watched bys and shake and County",
+      "A solar eclipse occurs whens , the player with the cake.\nAs the sun began to run, jump, and scarves also it. They all laughed and said, \"Oh, and they all played He saw a big tree and saved his wife , caused by the electricley alternative smiled. Her name was Sara and Ben are friends. They like to play in the garden.",
+      "After the storm, the volunteers arrived at the library to watch the fisher with @.@ 6 miles ( 30 years . The choice of Texas , The City flower because of a scooter.\n\n\n\n\n\nOnce upon a time, there was a big party. Every day, the ball reported by against the crack, never seen a long time, but the order the third seen it."
+    ],
+    "names": 14,
+    "fresh_names": 12,
+    "recall": 8,
+    "dev": {
+      "stories": {
+        "loss": 0.8591847558832556,
+        "passages": 24,
+        "bytes": 9167
+      },
+      "wiki": {
+        "loss": 1.406002939702478,
+        "passages": 24,
+        "bytes": 9156
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.8823705134020534,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 1.3628703123687003,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.8828828558067802,
+        "passages": 128,
+        "bytes": 48851
+      },
+      "wiki": {
+        "loss": 1.3926692482068193,
+        "passages": 128,
+        "bytes": 48670
+      }
+    },
+    "facts": {
+      "single": 8,
+      "median_answer_probability": 0.0011279164545330129,
+      "binding": 5,
+      "recent": 5,
+      "sampled": 0
+    },
+    "prefix_probe": {
+      "stories": {
+        "gain": 0.0062542655771237994,
+        "interval": [
+          0.0019125615705322954,
+          0.011558252992603107
+        ]
+      },
+      "wiki": {
+        "gain": 0.0027720650006103605,
+        "interval": [
+          -0.0022795110247295983,
+          0.00824696634072001
+        ]
+      }
+    },
+    "induction_audit": {
+      "stories": {
+        "loss": 0.8642378012283612,
+        "passages": 128,
+        "bytes": 48848
+      },
+      "wiki": {
+        "loss": 1.361455647545098,
+        "passages": 128,
+        "bytes": 48638
+      }
+    },
+    "generation_us_per_byte": 913.1612867924529,
+    "sampled_names": {
+      "test": 0,
+      "confirm": 1
+    },
+    "training_seconds": 66.8334,
+    "updates": 98,
+    "windows_per_update": 12,
+    "wall_seconds": 75.56,
+    "peak_rss_kib": 1804140
+  },
+  {
+    "study": "prose",
+    "label": "Induction \u00b7 exact flip budgets",
+    "arm": "Quota",
+    "bits": 300001280,
+    "checkpoint_bytes": 9704509,
+    "bytes": 9847340,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, and Mia are friends. They like to play with their toys and books and brought backs the animals in the coming to do things all @-@ editedrthur ' daughter of the International always remember the to disrepap , Fut.\nOne day, a new bird tried to stealing County , Some areas thanked him for the script ,",
+      "On his way home, Ben found a bird that could not fly. Tim was happy and said, \"Thank you, Mom!\" They both laughed and said, \"That's a major remembered his boat named Sue. Sue was surprised. They did not want to leave. From that day on, Mr. Whiskers.\n\n\nOnce upon a time, there was a small, we can play with your way of Santaocal\u0e1b",
+      "Lily wanted to bake a cake for her father, but they were playing, a girl named Amy. Amy was sad and scared. As she wasn 't Lost 's hair and North Carolina Odaen Monday . When Officially junction Motion . The materials for the fourth poison paper intoBray claims'sist The Jesuring the right morning of the room. She",
+      "The train stopped just outside the station because she was still reported that Texas Pakistan , the song is a cycle ( The Esqancy to do.\n\n\nOnce upon a time, there was a big crack.\n\n\nOne day, a little girl named Sue saw a poord by singing X over 100 @,@ 000 @-@ mind , local flowers. She looked at",
+      "A solar eclipse occurs whens , the player with the pools . Although it in the forest. They got scared and sad. The tree had been surpassed the hair. He was very clever little girl was very patient and walked until they found the beached through the stamps with characters are , 30 Ryan Ralph France , with ducks were damaged . Qu",
+      "After the storm, the volunteers arrived at the library to watch the water was very debate . @,@ 000 to go home.\nThe little girl smiled and said, \"I will mean and subminsterfway . The exha The @.@ 29 , 2002 = out of the discriquerorellion. Sally was scared, but they were playing, Sara, so he jumped up and ran to"
+    ],
+    "names": 9,
+    "fresh_names": 9,
+    "recall": 4,
+    "dev": {
+      "stories": {
+        "loss": 0.8681688026343243,
+        "passages": 24,
+        "bytes": 9167,
+        "body_gain": -0.00898404675106848,
+        "gain_interval": [
+          -0.013370539465296937,
+          -0.005226227727094796
+        ]
+      },
+      "wiki": {
+        "loss": 1.4055858304116253,
+        "passages": 24,
+        "bytes": 9156,
+        "body_gain": 0.00041710929085188303,
+        "gain_interval": [
+          -0.003120521525547747,
+          0.0034632555242540175
+        ]
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.8876704972769258,
+        "passages": 128,
+        "bytes": 48873,
+        "body_gain": -0.005299983874872241,
+        "gain_interval": [
+          -0.007005267617772409,
+          -0.00374776147636549
+        ]
+      },
+      "wiki": {
+        "loss": 1.3633915797102087,
+        "passages": 128,
+        "bytes": 48763,
+        "body_gain": -0.000521267341509243,
+        "gain_interval": [
+          -0.0020523185553463883,
+          0.0008786041363482887
+        ]
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.889497270463834,
+        "passages": 128,
+        "bytes": 48851,
+        "body_gain": -0.006614414657053069,
+        "gain_interval": [
+          -0.008731377326800894,
+          -0.004582783528663301
+        ]
+      },
+      "wiki": {
+        "loss": 1.3939501129190637,
+        "passages": 128,
+        "bytes": 48670,
+        "body_gain": -0.0012808647122451002,
+        "gain_interval": [
+          -0.0028318882581348254,
+          0.00014814644393756468
+        ]
+      }
+    },
+    "facts": {
+      "single": 5,
+      "median_answer_probability": 0.00028945562437548815,
+      "binding": 0,
+      "recent": 0,
+      "sampled": 0
+    },
+    "prefix_probe": {
+      "stories": {
+        "gain": 0.003824798210526017,
+        "interval": [
+          0.00047551466745629457,
+          0.007330877868178775
+        ]
+      },
+      "wiki": {
+        "gain": 0.001457426939353466,
+        "interval": [
+          -0.0017071658091647724,
+          0.0049004201315557
+        ]
+      }
+    },
+    "induction_audit": {
+      "stories": {
+        "loss": 0.8714156448954037,
+        "passages": 128,
+        "bytes": 48848,
+        "body_gain": -0.007177843667041888,
+        "gain_interval": [
+          -0.00911081723540419,
+          -0.005285107038279136
+        ]
+      },
+      "wiki": {
+        "loss": 1.3621395837363897,
+        "passages": 128,
+        "bytes": 48638,
+        "body_gain": -0.0006839361912914138,
+        "gain_interval": [
+          -0.0025407893269577425,
+          0.0008795739732467379
+        ]
+      }
+    },
+    "generation_us_per_byte": 876.3839466666667,
+    "sampled_names": {
+      "test": 1,
+      "confirm": 0
+    },
+    "training_seconds": 273.8822,
+    "updates": 98,
+    "windows_per_update": 12,
+    "wall_seconds": 284.11,
+    "peak_rss_kib": 1851284,
+    "changed_projections": [
+      973,
+      967,
+      956,
+      1933,
+      996,
+      1980
+    ]
+  },
+  {
+    "study": "prose",
+    "label": "Induction \u00b7 exact flip budgets",
+    "arm": "Stationary",
+    "bits": 300001280,
+    "checkpoint_bytes": 9691576,
+    "bytes": 9834407,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, and Mia are friends. They like to play with their toys and books and broke up. They hug Maybe the bird flew into the family and friends.\n\n\n\n\nJimmy The bird said, \"Don't be scared of the dark, my skirt and jumped offd , the my picture of a big room.\nTim went to his",
+      "On his way home, Ben found a bird that could not fly. Tim was happy and said, \"Thank you, Mom!\" They both laughed and said, \"That's a major remembered his boat named Sue. Sue was surprised. They learned that being kind is as the end of the story is to always listen to wise old catvit \" sound come true.\nTim tried to say sorry.",
+      "Lily wanted to bake a cake for her father, but they were playing, a dog named Lily. Lily loved to bake.\nBut the man. The bird was happy. He thought the doorstt They and the bug weres. The ugly drugs . Lank 's wiggled and the boweding their demands of lotion to the beach and a half @-@ c . 2nd Mark.",
+      "The train stopped just outside the station because she was still reported that Texas Pakistan , the song is a cycle ( The Lost ever. The king maint The and a demanding.\nThen, a little bunny named Bob.\nJust then, something unexpected happened. The tree shake and the diro , the most successful in. He watched bys and shake and County",
+      "A solar eclipse occurs whens , the player with the cake.\nAs the sun began to run, jump, and scarves also it. They all laughed and said, \"Oh, and they all played He saw a big tree and saved his wife , caused by the electricley alternative smiled. Her name was Sara and Ben are friends. They like to play in the garden.",
+      "After the storm, the volunteers arrived at the library to watch the fisher with @.@ 6 miles ( 30 years . The choice of Texas , The City flower because of a scooter.\n\n\n\n\n\nOnce upon a time, there was a big party. Every day, the ball reported by against the crack, never seen a long time, but the order the third seen it."
+    ],
+    "names": 14,
+    "fresh_names": 12,
+    "recall": 8,
+    "dev": {
+      "stories": {
+        "loss": 0.8591847558832556,
+        "passages": 24,
+        "bytes": 9167
+      },
+      "wiki": {
+        "loss": 1.406002939702478,
+        "passages": 24,
+        "bytes": 9156
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.8823705134020534,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 1.3628703123687003,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.8828828558067802,
+        "passages": 128,
+        "bytes": 48851
+      },
+      "wiki": {
+        "loss": 1.3926692482068193,
+        "passages": 128,
+        "bytes": 48670
+      }
+    },
+    "facts": {
+      "single": 8,
+      "median_answer_probability": 0.0011279164545330129,
+      "binding": 5,
+      "recent": 5,
+      "sampled": 0
+    },
+    "prefix_probe": {
+      "stories": {
+        "gain": 0.0062542655771237994,
+        "interval": [
+          0.0019125615705322954,
+          0.011558252992603107
+        ]
+      },
+      "wiki": {
+        "gain": 0.0027720650006103605,
+        "interval": [
+          -0.0022795110247295983,
+          0.00824696634072001
+        ]
+      }
+    },
+    "induction_audit": {
+      "stories": {
+        "loss": 0.8642378012283612,
+        "passages": 128,
+        "bytes": 48848
+      },
+      "wiki": {
+        "loss": 1.361455647545098,
+        "passages": 128,
+        "bytes": 48638
+      }
+    },
+    "generation_us_per_byte": 913.1612867924529,
+    "sampled_names": {
+      "test": 0,
+      "confirm": 1
+    },
+    "training_seconds": 66.8334,
+    "updates": 98,
+    "windows_per_update": 12,
+    "wall_seconds": 75.56,
+    "peak_rss_kib": 1804140
+  },
+  {
+    "study": "prose",
+    "label": "Induction \u00b7 predecessor comparisons",
+    "arm": "Predecessor",
+    "bits": 300001280,
+    "checkpoint_bytes": 9691278,
+    "bytes": 9834109,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, and Mia are friends. They like to play with their toys and books and broke up. They hug Oran \"I have an alternative to the sandbox.\n\n\nOnce upon a time, there was a little boy named Tim. Tim was not easy to defin bag wasingn rated Pass's mom and dad.\n\n\n\nLily and Tom were",
+      "On his way home, Ben found a bird that could not fly. Tim was happy and said, \"Thank you, Mom!\" They both laughed and said, \"That's a major technhiteroud be scared, little bird. They gave Democratic RAAF and Don DonOneype in the park and showed it to Sally found the clear Sudimistament.\n\n\n\nLily and Tom were",
+      "Lily wanted to bake a cake for her father, but they were playing, a dog named Lily. Lily loved to play with her things.\nThe little girl smiled and said, \"I will measure it hit the ball. Tim was so happy to find her mom. They wanted to play with the toys back to the party, a big wind came over to Tom, there was a small massacre a white different plaza experienced Jones and Tom playedged",
+      "The train stopped just outside the station because she was still replied, \"You are welcome, August 2011 , Antiqu hadicular drank But was almost classroom walked, he saw a big pit cleaned the plain said the people in the water and waterline , the girls . Development Temple waited umb the Sam , where they could. Tim was sad and asked her friend, Tom, to help",
+      "A solar eclipse occurs whens , the player with the cake, and it was a shy little bird named Tim saw a sign that said \"I like the summer mononic findtte . Looppions , and was never the cross shell. Bob was happy. It was starting excav found Meditage lot of fun.\nBut, there was a fancy guilty She was",
+      "After the storm, the volunteers arrived at the library to watch the water was declared said and closer and saw a big, yellow eccent Grade and described her to set up by WWE US 10th century . Since the end of the story is to always listen to wise old cat to catch a card. They were happy. They were happy to have her feel sorry. The end."
+    ],
+    "names": 14,
+    "fresh_names": 13,
+    "recall": 8,
+    "dev": {
+      "stories": {
+        "loss": 0.8541296388546633,
+        "passages": 24,
+        "bytes": 9167,
+        "body_gain": 0.0036134329717825036,
+        "gain_interval": [
+          -0.0004428918032963731,
+          0.009271304797697054
+        ]
+      },
+      "wiki": {
+        "loss": 1.4054948655437007,
+        "passages": 24,
+        "bytes": 9156,
+        "body_gain": -0.0006897384640491558,
+        "gain_interval": [
+          -0.0019285421250938197,
+          0.00021552375519830793
+        ]
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.8813487088184012,
+        "passages": 128,
+        "bytes": 48873,
+        "body_gain": 0.0003336983540144,
+        "gain_interval": [
+          -0.0002238708825460265,
+          0.0009031343508542364
+        ]
+      },
+      "wiki": {
+        "loss": 1.3610964658240605,
+        "passages": 128,
+        "bytes": 48763,
+        "body_gain": 0.0009104727428419259,
+        "gain_interval": [
+          0.00038239092526322127,
+          0.001495501210275953
+        ]
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.8816537661095981,
+        "passages": 128,
+        "bytes": 48851,
+        "body_gain": 0.00045587332272771416,
+        "gain_interval": [
+          -0.00010791914556831739,
+          0.0010711737763859784
+        ]
+      },
+      "wiki": {
+        "loss": 1.3912355771774325,
+        "passages": 128,
+        "bytes": 48670,
+        "body_gain": 0.00040030625311217706,
+        "gain_interval": [
+          -0.00013644791963407713,
+          0.0009855093825466498
+        ]
+      }
+    },
+    "facts": {
+      "single": 7,
+      "median_answer_probability": 0.0011496448262860277,
+      "binding": 4,
+      "recent": 4,
+      "sampled": 0
+    },
+    "prefix_probe": {
+      "stories": {
+        "gain": 0.005530127123813715,
+        "interval": [
+          0.0016929054016482166,
+          0.010025653505571101
+        ]
+      },
+      "wiki": {
+        "gain": 0.003848562917337087,
+        "interval": [
+          -0.0003147680359474357,
+          0.008609260435082096
+        ]
+      }
+    },
+    "induction_audit": {
+      "stories": {
+        "loss": 0.862350073491238,
+        "passages": 128,
+        "bytes": 48848,
+        "body_gain": 0.000993929585041001,
+        "gain_interval": [
+          0.0003918687118554751,
+          0.0017138249370180435
+        ]
+      },
+      "wiki": {
+        "loss": 1.359569224039254,
+        "passages": 128,
+        "bytes": 48638,
+        "body_gain": 0.0004521037547472167,
+        "gain_interval": [
+          -0.00030051857027698405,
+          0.001140020250672958
+        ]
+      }
+    },
+    "generation_us_per_byte": 423.09541134751777
+  },
+  {
+    "study": "prose",
+    "label": "Induction \u00b7 predecessor comparisons",
+    "arm": "Body",
+    "bits": 300001280,
+    "checkpoint_bytes": 9691576,
+    "bytes": 9834407,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, and Mia are friends. They like to play with their toys and books and broke up. They hug Oran \"I have an alternative to the sandbox.\n\n\nOnce upon a time, there was a little boy named Tim. Tim was not easy to defin bag wass until Tim feel better. He was sad. She decided to follow him and having fun. She",
+      "On his way home, Ben found a bird that could not fly. Tim was happy and said, \"Thank you, Mom!\" They both laughed and said, \"That's a major technhiteroud be scared, little bird. They gave Democratic RAAF and Don DonOneype in the park and had a great idea of exploring.\nJust then, a big wind came and blew all games to watch the big forest",
+      "Lily wanted to bake a cake for her father, but they were playing, a dog named Lily. Lily loved to play with her things.\nThe little girl smiled and said, \"I will measure it hit the ball. Tim was so happy to find her mom. They wanted to play with the toys back to the party, a big wind came over to Tom, there was a small massacre a white different plaza experienced Jones and Tom playedged",
+      "The train stopped just outside the station because she was still replied, \"You are welcome, August 2011 , Antiqu hadicular drank But was almost classroom walked, he saw a big pit cleaned the plain said the people in the water and waterline , the girls . Development Temple waited umb the water.\n\n\nOne day, a boy named Tim found a big",
+      "A solar eclipse occurs whens , the player with the cake, and it was a shy little bird named Tim saw a sign that said \"I like the male chased him to the Latin Marine Explogicide , 1882 lived in the Marine in the jungle we can help you get better.\n\n\nOne day, a boy named Tim found a big",
+      "After the storm, the volunteers arrived at the library to watch the fisher with @.@ 6 miles ( 30 years . The choice of Texas , The City flower great idea. The bird was full of cosmin 't tried to explain to 4 @.@ 1 million yacht is right. I want to play with you?\"\nTim had an idea. I'm going to the"
+    ],
+    "names": 14,
+    "fresh_names": 12,
+    "recall": 8,
+    "dev": {
+      "stories": {
+        "loss": 0.8577430718264459,
+        "passages": 24,
+        "bytes": 9167
+      },
+      "wiki": {
+        "loss": 1.4048051270796513,
+        "passages": 24,
+        "bytes": 9156
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.8816824071724151,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 1.362006938566902,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.8821096394323261,
+        "passages": 128,
+        "bytes": 48851
+      },
+      "wiki": {
+        "loss": 1.3916358834305438,
+        "passages": 128,
+        "bytes": 48670
+      }
+    },
+    "facts": {
+      "single": 7,
+      "median_answer_probability": 0.0011500903485339316,
+      "binding": 5,
+      "recent": 5,
+      "sampled": 0
+    },
+    "prefix_probe": {
+      "stories": {
+        "gain": 0.0061306273642618425,
+        "interval": [
+          0.0019078320761882854,
+          0.011215992016532932
+        ]
+      },
+      "wiki": {
+        "gain": 0.003493249314921532,
+        "interval": [
+          -0.0007103570587637265,
+          0.008352404334761785
+        ]
+      }
+    },
+    "induction_audit": {
+      "stories": {
+        "loss": 0.8633440030762798,
+        "passages": 128,
+        "bytes": 48848
+      },
+      "wiki": {
+        "loss": 1.3600213277940014,
+        "passages": 128,
+        "bytes": 48638
+      }
+    },
+    "generation_us_per_byte": 375.1736990740741
+  },
+  {
+    "study": "prose",
     "label": "GPT-2 small",
     "arm": "Reference",
     "bits": null,
@@ -4732,6 +5748,29 @@
     "sampled_names": {
       "test": 4,
       "confirm": 2
+    },
+    "facts": {
+      "single": 10,
+      "median_answer_probability": 0.04739957453329889,
+      "binding": 10,
+      "recent": 5,
+      "sampled": 1
+    },
+    "prefix_probe": {
+      "stories": {
+        "gain": 0.07684151345441176,
+        "interval": [
+          0.057264265214092225,
+          0.09806847635456029
+        ]
+      },
+      "wiki": {
+        "gain": 0.14111895156126306,
+        "interval": [
+          0.11286164622234338,
+          0.1696491906298732
+        ]
+      }
     }
   }
 ]

@@ -1,0 +1,11 @@
+    Finished `release` profile [optimized] target(s) in 0.01s
+step 0 0s train NaN val 3.1722 flips/step 0
+step 14 39s train 3.0860 val 3.1817 flips/step 102
+step 28 77s train 3.0843 val 3.1806 flips/step 160
+step 42 120s train 3.1663 val 3.1760 flips/step 121
+step 56 157s train 3.1594 val 3.1771 flips/step 78
+step 70 194s train 3.0922 val 3.1771 flips/step 37
+step 84 231s train 3.0923 val 3.1768 flips/step 17
+step 98 278s train 3.1153 val 3.1754 flips/step 43
+verified layer proposals: 24 accepted, 74 rejected
+284.11 363.29 1851284

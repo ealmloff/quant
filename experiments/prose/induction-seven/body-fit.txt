@@ -1,0 +1,2 @@
+353 MLP rules; 140 query-specific
+11.06 10.41 832484
