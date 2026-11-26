@@ -21,8 +21,18 @@ pre{font:12px/1.4 var(--mono);white-space:pre-wrap;margin:0;background:var(--bg)
 .bit{width:22px;height:20px;border:1px solid var(--border);border-radius:3px;display:inline-flex;align-items:center;justify-content:center;font:10px var(--mono);flex:none}
 .bit.in{cursor:pointer}.bit.p{background:var(--text);color:var(--surface)}.bit.chg{outline:2px solid var(--accent);outline-offset:-1px}.bit.i{background:var(--bg)}a{color:var(--accent)}
 </style></head><body>
-<header><h1>Binary language models</h1><span class="muted">Character-level Tiny Shakespeare</span><span id="status" class="muted" style="margin-left:auto"></span></header>
+<header><h1>Binary language models</h1><span class="muted">Tiny Shakespeare and held-out English prose</span><span id="status" class="muted" style="margin-left:auto"></span></header>
 <main>
+<section class="card full" id="prosePanel">
+<h2>What does the trained transformer body contribute?</h2>
+<p>Each pair uses the same initial signs, tokenizer, batches and training schedule. The frozen arm holds the attention and MLP matrices, their thresholds and the attention offsets fixed. Each test domain contains 128 held-out passages. Loss is the canonical token loss per UTF-8 byte of continuation. Lower is better.</p>
+<div style="overflow-x:auto"><table id="proseRows"></table></div>
+<details open><summary>Matched prompt continuations</summary>
+<div class="controls"><label>Model <select id="proseModel"></select></label><label>Prompt <select id="prosePrompt"></select></label></div>
+<pre id="proseSample"></pre>
+</details>
+<p class="muted">Recall counts how many of 12 prompt pairs prefer the correct continuation for both assignments of a fact. The binary decoder retains 16–32 input symbols and uses the same seed, temperature 0.8 and top-p 0.92 in both arms. GPT-2 uses its native tokenizer and context window.</p>
+</section>
 <section class="card full" id="scalePanel">
 <h2>300 million binary weights</h2>
 <p>The width-2,048 transformer has seven 32-head causal attention blocks and binary MLPs. The blocks contain 234,881,024 signs, the byte-context embeddings 64,987,136 and the output head 133,120. The signs occupy 37,500,160 bytes when unpacked from the checkpoint into bit matrices.</p>
@@ -310,7 +320,7 @@ loadBenchmarks().catch(console.error);
 async function loadContextResults() {
   const all = await (await fetch('context-results.json')).json();
   const scale = all.filter(r => r.study === '300M');
-  const rows = all.filter(r => r.study !== '300M');
+  const rows = all.filter(r => r.study !== '300M' && r.study !== 'prose');
   const table = (element, headings, cells) => {
     const header = element.createTHead().insertRow();
     for (const heading of headings) {
@@ -326,6 +336,19 @@ async function loadContextResults() {
   };
   const name = r => (r.kind === 'binary' ? 'Binary' : r.kind)+' '+r.width+' × '+r.layers;
   const fmt = (x, digits) => Number.isFinite(x) ? x.toFixed(digits) : '—';
+  const prose = all.filter(r => r.study === 'prose');
+  table(document.querySelector('#proseRows'),
+    ['Fit','Body','Weight signs','Stored bytes','Stories (test)','Wikipedia (test)','Recall pairs'],
+    prose.map(r => [r.label, r.arm, r.bits?.toLocaleString() || '—', r.bytes?.toLocaleString() || '—',
+      fmt(r.test.stories.loss,4), fmt(r.test.wiki.loss,4), r.recall+'/12']));
+  if (prose.length) {
+    const model = document.querySelector('#proseModel'), prompt = document.querySelector('#prosePrompt');
+    prose.forEach((r,i) => model.add(new Option(r.label+' · '+r.arm, i)));
+    prose[0].prompts.forEach((p,i) => prompt.add(new Option(p,i)));
+    const sample = () => document.querySelector('#proseSample').textContent = prose[model.value].samples[prompt.value];
+    model.onchange = prompt.onchange = sample;
+    sample();
+  }
   const matchedBinary = scale.find(r => r.run === 'budget');
   const matchedE2M1 = scale.find(r => r.run === 'discount-f4-1792-d16');
   if (matchedBinary && matchedE2M1) {

@@ -27,6 +27,14 @@ mod projection_cache;
 mod residual_fit;
 mod context_vocab;
 mod context_score;
+mod lexical_skip;
+mod soft_targets;
+mod routing;
+mod repeated_piece;
+mod distill;
+mod prose;
+mod prose_codec;
+mod lexical;
 mod context_codec;
 mod ordinal_codec;
 mod fp4_inference;
@@ -411,10 +419,10 @@ impl Lin {
     }
 }
 struct Layer { frozen: Option<(frozen_gates::Gates, frozen_gates::Gates)>, qkv: Lin, ao: Lin, m1: Lin, m2: Lin, att: Vec<i32> } // att = H thresholds then H*T relative biases
-struct Model { unary_groups:Option<Vec<u8>>, tree:Option<tree_head::Tree>, context_vocab:Option<context_vocab::ContextVocab>, attention_channels:u64, previous_keys:bool, noise: Option<head::Noise>, self_attention_only: bool, attention_fallback: bool, d: usize, w: usize, v: usize, rule: Rule, emb: BitT, layers: Vec<Layer>, head: BitT, hb: Vec<i32>, wa: i32, fin: Option<Lin>, hw: usize, embedding: embedding::Layout }
+struct Model { active_layer: Option<usize>, recall_strength:i32, soft:Option<soft_targets::Teacher>, rank_fallback:bool, skip:Option<lexical_skip::Skip>, unary_groups:Option<Vec<u8>>, tree:Option<tree_head::Tree>, context_vocab:Option<context_vocab::ContextVocab>, attention_channels:u64, previous_keys:bool, noise: Option<head::Noise>, self_attention_only: bool, attention_fallback: bool, d: usize, w: usize, v: usize, rule: Rule, emb: BitT, layers: Vec<Layer>, head: BitT, hb: Vec<i32>, wa: i32, fin: Option<Lin>, hw: usize, embedding: embedding::Layout }
 
-struct LT { q_cache: Option<projection_cache::Cache>, m_cache: Option<projection_cache::Cache>, q: Vec<u64>, qwin: Vec<u64>, y: Vec<u64>, raw1: Vec<u64>, win1: Vec<u64>, mid: Vec<u64>, h: Vec<u64>, hwin: Vec<u64>, raw2: Vec<u64>, win2: Vec<u64>, sel: Vec<u32>, near: Vec<u32>, margins: Vec<majority::Margin> }
-struct Tape { head_rng: Rng, gs: Vec<i32>, xc: Vec<u64>, zf: Vec<i32>, xs: Vec<u64>, l: Vec<LT>, g: Vec<i32>, gmid: Vec<i32>, gy: Vec<i32>, gq: Vec<i32>, zq: Vec<i32>, za: Vec<i32>, z1: Vec<i32>, z2: Vec<i32>, xb: Vec<i32>, tmp: Vec<i32>, gb: Vec<i32> }
+struct LT { runner:Vec<u32>, q_cache: Option<projection_cache::Cache>, m_cache: Option<projection_cache::Cache>, q: Vec<u64>, qwin: Vec<u64>, y: Vec<u64>, raw1: Vec<u64>, win1: Vec<u64>, mid: Vec<u64>, h: Vec<u64>, hwin: Vec<u64>, raw2: Vec<u64>, win2: Vec<u64>, sel: Vec<u32>, near: Vec<u32>, margins: Vec<majority::Margin> }
+struct Tape { soft_rows:[usize;T], skip: Vec<i32>, head_rng: Rng, gs: Vec<i32>, xc: Vec<u64>, zf: Vec<i32>, xs: Vec<u64>, l: Vec<LT>, g: Vec<i32>, gmid: Vec<i32>, gy: Vec<i32>, gq: Vec<i32>, zq: Vec<i32>, za: Vec<i32>, z1: Vec<i32>, z2: Vec<i32>, xb: Vec<i32>, tmp: Vec<i32>, gb: Vec<i32> }
 type Grad = Vec<Vec<i32>>; // tensor ids: 0 emb, 1 head, 2 head bias, then per layer 3+9l: qkv ao m1 m2 weights, their thresholds, attention ints
 
 impl Model {
@@ -442,14 +450,14 @@ impl Model {
         let hx = HX.load(std::sync::atomic::Ordering::Relaxed);
         // optional wide readout: the head reads hx*d thresholded features of the final stream instead of the stream itself
         let (fin, hw) = if hx > 0 { TERN.store(1f64.to_bits(), std::sync::atomic::Ordering::Relaxed); FAND.store(1, std::sync::atomic::Ordering::Relaxed); (Some(Lin::new(if DR.load(std::sync::atomic::Ordering::Relaxed) > 0 { (L + 1) * w } else { w }, hx * d, wmul, rng)), hx * w) } else { (None, w) };
-        Model { unary_groups:None, tree:None, context_vocab:None, attention_channels:0, previous_keys:false, noise: None, self_attention_only: false, attention_fallback: false, d, w, v, rule, emb: BitT::new(embedding.storage_rows(), w, rng), layers, head: BitT::new(v, hw, rng), hb: vec![0; v], wa: ((d / H) as f64).sqrt().round() as i32, fin, hw, embedding }
+        Model { active_layer:None, recall_strength:0, soft:None, rank_fallback:false, skip:None, unary_groups:None, tree:None, context_vocab:None, attention_channels:0, previous_keys:false, noise: None, self_attention_only: false, attention_fallback: false, d, w, v, rule, emb: BitT::new(embedding.storage_rows(), w, rng), layers, head: BitT::new(v, hw, rng), hb: vec![0; v], wa: ((d / H) as f64).sqrt().round() as i32, fin, hw, embedding }
     }
     fn tape(&self) -> Tape {
         let (w, d) = (self.w, self.d);
-        let l = (0..L).map(|_| LT { q_cache: None, m_cache: None, q: vec![0; T * 3 * w], qwin: vec![0; T * 3 * w], y: vec![0; T * w], raw1: vec![0; T * 2 * w], win1: vec![0; T * 2 * w], mid: vec![0; T * w],
+        let l = (0..L).map(|_| LT { runner:if self.rank_fallback{vec![0;T*H]}else{vec![]}, q_cache: None, m_cache: None, q: vec![0; T * 3 * w], qwin: vec![0; T * 3 * w], y: vec![0; T * w], raw1: vec![0; T * 2 * w], win1: vec![0; T * 2 * w], mid: vec![0; T * w],
             h: vec![0; T * MH * w], hwin: vec![0; T * MH * w], raw2: vec![0; T * 2 * w], win2: vec![0; T * 2 * w], sel: vec![0; T * H], near: vec![0; T * H], margins: if MARGIN.load(std::sync::atomic::Ordering::Relaxed) { vec![majority::Margin::default(); T*H] } else { vec![] } }).collect();
         let hx = self.hw / w; let mx = MH.max(hx).max(3).max(L + 1);
-        Tape { head_rng: Rng(7523), gs: vec![0; (L + 1) * T * d], xc: vec![0; T * (L + 1) * w], zf: vec![0; T * self.hw * 64], xs: vec![0; (L + 1) * T * w], l, g: vec![0; T * d], gmid: vec![0; T * d], gy: vec![0; T * d], gq: vec![0; T * 3 * d], zq: vec![0; T * 3 * d], za: vec![0; T * 2 * d], z1: vec![0; T * MH * d], z2: vec![0; T * 2 * d], xb: vec![0; T * mx * d], tmp: vec![0; mx * d], gb: vec![0; T * mx * d] }
+        Tape { soft_rows:[0;T], skip:vec![0;if self.skip.is_some(){T*self.v}else{0}], head_rng: Rng(7523), gs: vec![0; (L + 1) * T * d], xc: vec![0; T * (L + 1) * w], zf: vec![0; T * self.hw * 64], xs: vec![0; (L + 1) * T * w], l, g: vec![0; T * d], gmid: vec![0; T * d], gy: vec![0; T * d], gq: vec![0; T * 3 * d], zq: vec![0; T * 3 * d], za: vec![0; T * 2 * d], z1: vec![0; T * MH * d], z2: vec![0; T * 2 * d], xb: vec![0; T * mx * d], tmp: vec![0; mx * d], gb: vec![0; T * mx * d] }
     }
     fn grad(&self) -> Grad { self.gradient_storage(true) }
     fn gradient_storage(&self, embedding: bool) -> Grad {
@@ -476,18 +484,23 @@ impl Model {
                 let (qh, th) = (self.part(qp, 0, h), ly.att[h]);
                 let (mut pl, mut cnt, mut sel, mut near) = ([0u64; 8], 0u32, 0u32, 0u32); // bit-sliced per-channel counters
                 let mut best = (i32::MIN, 0);
+                let mut second = (i32::MIN, 0);
                 let first = if self.self_attention_only { p } else { 0 };
                 let last = if self.previous_keys && !self.self_attention_only { p.saturating_sub(1) } else { p };
                 for j in first..=last {
                     let kj = &t.q[j * 3 * w..(j + 1) * 3 * w];
                     let score = dh as i32 - 2 * (qh ^ self.part(kj, 1, h)).count_ones() as i32 + ly.att[H + h * T + (p - j)] - th;
-                    if self.attention_fallback && score >= best.0 { best = (score, j) }
+                    if self.attention_fallback && score >= best.0 { second=best; best = (score, j) }
+                    else if self.rank_fallback && score>=second.0 {second=(score,j);}
                     if score.abs() <= self.wa { near |= 1 << j }
                     if score > 0 {
                         sel |= 1 << j; cnt += 1;
                         let mut c = self.part(kj, 2, h);
                         for b in pl.iter_mut() { let nc = *b & c; *b ^= c; c = nc; if c == 0 { break } }
                     }
+                }
+                if self.rank_fallback {
+                    t.runner[p*H+h] = if cnt==0 && second.0!=i32::MIN && best.0-second.0 <= 2*self.wa {1<<second.1} else {0};
                 }
                 if self.attention_fallback && cnt == 0 {
                     let j = best.1;
@@ -569,6 +582,8 @@ impl Model {
         let positions = toks.len().min(T);
         let (w, n) = (self.w, T * self.w);
         for p in start..positions {
+            if let Some(teacher)=&self.soft {tp.soft_rows[p]=teacher.contexts.row(toks,p);}
+            if let Some(skip)=&self.skip {skip.project(toks,p,&mut tp.skip[p*self.v..(p+1)*self.v]);}
             let x = &mut tp.xs[p * w..(p + 1) * w];
             if let Some(dict) = &self.context_vocab {
                 x.copy_from_slice(self.emb.row(dict.classes[dict.row(toks, p)]));
@@ -617,30 +632,42 @@ impl Model {
     }
     /// Cross-entropy of the stream after block `lvl-1` read by the head. If `gr` is given, adds the head votes and the stream signal.
     fn head_loss(&self, tp: &mut Tape, lvl: usize, tgt: &[u16], mut gr: Option<&mut Grad>) -> f64 {
+        self.head_objective(tp, lvl, tgt, gr.take(), None)
+    }
+    fn head_objective(&self, tp: &mut Tape, lvl: usize, tgt: &[u16], mut gr: Option<&mut Grad>, foil: Option<u16>) -> f64 {
         let (w, d, n) = (self.w, self.d, T * self.w);
         if let Some(tree)=&self.tree {return tree.loss(self,tp,lvl,tgt,gr)}
         let noise = self.noise.as_ref().filter(|_| gr.is_some());
-        let count = noise.map_or(self.v, |n| n.count + 1);
+        let count = if foil.is_some() {2} else {noise.map_or(self.v, |n| n.count + 1)};
         let mut logits = vec![0.0; count]; let lg = logits.as_mut_slice();
         let mut indices: Vec<usize> = (0..count).collect();
         let mut errors = vec![0; count]; let mut tot = 0.0;
         for p in 0..T {
+            if foil.is_some() && p + 1 != T { continue; }
             let mut rb = [0u64; 64]; let x = self.readin(&tp.xs, lvl, p, &mut rb); let xl = x.len(); let dr = xl > w;
             if dr { tp.xc[p * xl..(p + 1) * xl].copy_from_slice(x) }
             let (mut ex, mut wn) = ([0u64; 128], [0u64; 128]);
             self.readout(x, &mut ex, &mut wn);
             let scale = self.logit_scale();
             let id = usize::from(tgt[p]);
-            let target = if let Some(noise) = noise {
+            let target = if let Some(foil) = foil {
+                indices.copy_from_slice(&[id, usize::from(foil)]);
+                0
+            } else if let Some(noise) = noise {
                 noise.classes(tgt[p], &mut tp.head_rng, &mut indices);
                 0
             } else { id };
             for (logit, &row) in lg.iter_mut().zip(&indices) {
-                *logit = self.integer_logit(&ex, row) as f64 * scale;
-                if let Some(n) = noise { *logit -= n.correction(row); }
+                let base=if self.skip.is_some(){tp.skip[p*self.v+row]}else{0};
+                *logit = f64::from(base+self.integer_logit(&ex, row))*scale;
+                if let Some(n) = noise.filter(|_| foil.is_none()) { *logit -= n.correction(row); }
             }
             tot += head::cross_entropy(lg, target, &mut errors, gr.is_some());
             if let Some(gr) = gr.as_deref_mut() {
+                if foil.is_some() {
+                    for e in &mut errors { *e *= 8; }
+                }
+                if let Some(teacher)=&self.soft {teacher.smooth(tp.soft_rows[p],target,&mut errors);}
                 let hd = self.hw * 64;
                 if self.noise.is_none() && head::packed_votes() {
                     self.head.head_back(&ex[..self.hw], &errors[..self.v], &mut tp.tmp[..hd]);
@@ -730,9 +757,15 @@ impl Model {
                 let (sel, near) = (t.sel[p * H + h], t.near[p * H + h]);
                 let gyh = &gy[p * d + h * dh..p * d + (h + 1) * dh];
                 let qh = self.part(&t.q[p * 3 * w..(p + 1) * 3 * w], 0, h);
+                let runner=t.runner.get(p*H+h).copied().unwrap_or(0);
+                let rank_vote=if runner!=0 {
+                    let value=|mask:u32| self.part(&t.q[mask.trailing_zeros() as usize*3*w..],2,h);
+                    routing::route_vote(gyh,value(sel),value(runner))
+                }else{0};
                 for j in 0..=p {
                     let (s, nr) = ((sel >> j) & 1 == 1, (near >> j) & 1 == 1);
-                    if !s && !nr { continue }
+                    let runner_key=runner & (1<<j) != 0;
+                    if !s && !nr && !runner_key { continue }
                     let qj = &t.q[j * 3 * w..(j + 1) * 3 * w];
                     let vj = self.part(qj, 2, h);
                     let margin = t.margins.get(p * H + h);
@@ -743,14 +776,14 @@ impl Model {
                             *a += if (mask >> lane) & 1 == 1 { b } else { b / 4 };
                         }
                     }
-                    if nr {
+                    if nr || (runner!=0 && (s || runner_key)) {
                         let kj = self.part(qj, 1, h);
                         let mask = margin.map_or(!0, |m| m.selection(vj, s, sel.count_ones()));
                         let mut ds = 0; for c in 0..dh {
                             let g = if (mask >> c) & 1 == 1 { gyh[c] } else { gyh[c] / 4 };
                             ds += if (vj >> c) & 1 == 1 { g } else { -g }
                         }
-                        let ds = rsh(ds, 3); if ds == 0 { continue }
+                        let ds = if nr{rsh(ds,3)}else{0} + if runner_key{-rank_vote}else if s{rank_vote}else{0}; if ds == 0 { continue }
                         for c in 0..dh {
                             gq[p * 3 * d + h * dh + c] += if (kj >> c) & 1 == 1 { ds } else { -ds };
                             gq[j * 3 * d + d + h * dh + c] += if (qh >> c) & 1 == 1 { ds } else { -ds };
@@ -759,6 +792,9 @@ impl Model {
                     }
                 }
             }
+        }
+        if self.recall_strength>0 {
+            routing::recall_loss(self,li,tokens,t,gq,ga,self.recall_strength);
         }
         for p in 0..T {
             let z = &mut zq[p * 3 * d..(p + 1) * 3 * d];
@@ -773,8 +809,13 @@ impl Model {
                 }
             }
         }
-        ly.qkv.back_batch(zq, T, gb);
-        for i in 0..T * d { g[i] = (g[i] + gb[i]).clamp(-GC, GC) }
+        // A block-coordinate step only needs input signals above the active
+        // layer, and parameter votes inside the active layer.
+        if self.active_layer != Some(li) {
+            ly.qkv.back_batch(zq, T, gb);
+            for i in 0..T * d { g[i] = (g[i] + gb[i]).clamp(-GC, GC) }
+        }
+        if self.active_layer.is_some_and(|active| active != li) { return; }
         ly.qkv.votes(inp, zq, &mut gw[0], &mut gt[0], xb);
         ly.ao.votes(&t.y, &za[..T * kd], &mut gw[1], &mut gt[1], xb);
         ly.m1.votes(&t.mid, z1, &mut gw[2], &mut gt[2], xb);
@@ -782,13 +823,21 @@ impl Model {
     }
     /// loc: 0 = one loss at the top, 1 = also a head loss after every block, 2 = each block trained only by its own head loss.
     fn train_seq(&self, toks: &[u16], tp: &mut Tape, gr: &mut Grad, loc: usize) -> f64 {
+        self.train_guided(toks,tp,gr,loc,None,None)
+    }
+    fn train_guided(&self, toks: &[u16], tp: &mut Tape, gr: &mut Grad, loc:usize, teacher:Option<(&[u64],i32)>, foil: Option<u16>) -> f64 {
         let mut fl = [0u64; 2 * L]; let d = self.d;
         { let _t = Tm(0, Instant::now()); self.forward(toks, tp, 0.0, &mut Rng(0), &mut fl); }
-        let _t = Tm(3, Instant::now()); tp.g.fill(0); tp.gs.fill(0); let loss = self.head_loss(tp, L, &toks[1..], Some(gr)); let nd = T * d;
+        let _t = Tm(3, Instant::now()); tp.g.fill(0); tp.gs.fill(0); let loss = self.head_objective(tp, L, &toks[1..], Some(gr), foil); let nd = T * d;
         for l in (0..L).rev() {
             if l + 1 < L && loc > 0 { self.head_loss(tp, l + 1, &toks[1..], Some(gr)); }
             for i in 0..nd { tp.g[i] += tp.gs[(l + 1) * nd + i] }
+            if let Some((target,strength))=teacher {
+                let n=T*self.w;
+                distill::guide(&tp.xs[(l+1)*n..(l+2)*n],&target[l*n..(l+1)*n],&mut tp.g,strength);
+            }
             self.block_back(l, tp, gr, toks);
+            if self.active_layer == Some(l) { return loss; }
             if DBG.load(std::sync::atomic::Ordering::Relaxed) > 0 { let (mut sm, mut nzc, mut sat) = (0u64, 0u64, 0u64); for &x in tp.g.iter() { sm += x.unsigned_abs() as u64; nzc += (x != 0) as u64; sat += (x.abs() >= GC) as u64 } GS[l * 3].fetch_add(sm, std::sync::atomic::Ordering::Relaxed); GS[l * 3 + 1].fetch_add(nzc, std::sync::atomic::Ordering::Relaxed); GS[l * 3 + 2].fetch_add(sat, std::sync::atomic::Ordering::Relaxed); }
             if loc == 2 && l > 0 { tp.g.fill(0) }
         }
@@ -860,14 +909,26 @@ fn main() {
     let outdir = s("out", "runs"); let method = s("name", ["bool", "boolaux", "boollocal"][loc]);
     assert!(d > 0 && d % 64 == 0 && d % H == 0 && d / H <= 64 && 64 % (d / H) == 0);
 
-    let text = fs::read("input.txt").unwrap();
-    let mut chars: Vec<u8> = text.clone(); chars.sort(); chars.dedup();
+    let wordcodec = kv.get("wordcodec").map(|path| prose_codec::Codec::load(path));
+    let standalone = kv.contains_key("repack") || kv.contains_key("passages") || (kv.contains_key("prompt") && (kv.contains_key("contexts") || kv.contains_key("skipdict") || wordcodec.is_some()) && !kv.contains_key("joint"));
+    let text = if standalone && wordcodec.is_some() {
+        vec![]
+    } else if standalone {
+        assert!(kv.contains_key("load"), "standalone inference requires a checkpoint");
+        let dict = fs::read(kv.get("contexts").or_else(||kv.get("skipdict")).unwrap()).expect("read context vocabulary");
+        assert!(dict.starts_with(b"CTX1"));
+        dict[5..5 + usize::from(dict[4])].to_vec()
+    } else {
+        fs::read(s("corpus", "input.txt")).expect("read corpus")
+    };
+    let mut chars: Vec<u8> = if wordcodec.is_some() { Vec::new() } else { text.clone() }; chars.sort(); chars.dedup();
     let cut = text.len() * 9 / 10;
     let pieces = kv.get("pieces").map(|p| pieces::Pieces::load(p, &chars));
 
-    let encode = |x: &[u8]| match &pieces {
-        Some(bpe) => bpe.encode(x),
-        None => x.iter().map(|c| chars.binary_search(c).unwrap() as u16).collect(),
+    let encode = |x: &[u8]| match (&pieces, &wordcodec) {
+        (_,Some(c)) => c.encode_pieces(x),
+        (Some(bpe),None) => bpe.encode(x),
+        _ => x.iter().map(|c| chars.binary_search(c).unwrap() as u16).collect(),
     };
     let mut all_train=encode(&text[..cut]);
     let mut ends=vec![all_train.len()];
@@ -889,11 +950,12 @@ fn main() {
         return;
     }
     let valid=encode(&text[cut..]);
-    let v = pieces.as_ref().map_or(chars.len(), |b| b.words.len());
+    let v = wordcodec.as_ref().map_or_else(||pieces.as_ref().map_or(chars.len(), |b| b.words.len()),|c|c.pieces().len());
     let va = valid.as_slice();
     let ntr = kv.get("ntr").map(|v| v.parse::<usize>().unwrap()).unwrap_or(all_train.len());
     let tr = &all_train[..ntr];
     let mut vocab_header = chars.clone();
+    if let Some(c)=&wordcodec {vocab_header.extend_from_slice(b"WPC1");vocab_header.extend_from_slice(&c.signature.to_le_bytes());}
     if let Some(bpe) = &pieces { vocab_header.extend_from_slice(&bpe.signature().to_le_bytes()); }
     let init_seed = seed.wrapping_mul(7919).wrapping_add(1);
     let mut rng = Rng(init_seed);
@@ -940,6 +1002,18 @@ fn main() {
     }
     let mut m = Model::new(d, v, rule, wmul, f("pinit", 0.0) as usize, embedding, &mut rng);
     m.context_vocab = context_vocab;
+    if let Some(path)=kv.get("skipdict") {
+        let dict=context_vocab::ContextVocab::load(path,&chars);
+        let sig=prose_codec::Codec::load(&kv["codec"]).signature;
+        if let Some(dest)=kv.get("fitskip"){
+            lexical_skip::Skip::fit(dest,&kv["targets"],&dict,sig,m.logit_scale(),m.v,f("skipgain",4.) as i32);
+            return;
+        }
+        vocab_header.extend_from_slice(b"SKP1");vocab_header.extend(dict.signature.to_le_bytes());vocab_header.extend(sig.to_le_bytes());
+        let encoded=fs::read(&kv["skip"]).expect("read skip bank");
+        vocab_header.extend(encoded.iter().fold(0xcbf29ce484222325u64,|h,&b|(h^u64::from(b)).wrapping_mul(0x100000001b3)).to_le_bytes());
+        m.skip=Some(lexical_skip::Skip::load(&kv["skip"],dict,sig,m.logit_scale(),m.v));
+    }
     if let Some(n)=kv.get("attchannels"){
         let n=n.parse::<u32>().unwrap();assert!(n<=64 && matches!(rule, Rule::Gate));
         m.attention_channels=u64::MAX.checked_shr(64-n).unwrap_or(0);
@@ -953,7 +1027,7 @@ fn main() {
     };
     { let (fw, bw, qw) = (f("fw", 1.0), f("bw", 1.0), f("qw", 1.0)); let sc = |l: &mut Lin, x: f64| l.wnd = ((l.wnd as f64 * x).round() as i32).max(1);
       if let Some(l) = m.fin.as_mut() { sc(l, fw) } for ly in m.layers.iter_mut() { sc(&mut ly.m2, bw); sc(&mut ly.ao, bw); sc(&mut ly.m1, qw); sc(&mut ly.qkv, qw) } }
-    if pieces.is_some() || m.context_vocab.is_some() {
+    if wordcodec.is_some() || pieces.is_some() || m.context_vocab.is_some() {
         let mut counts=vec![1u32;v];
         for &id in tr { counts[id as usize]+=1; }
         let scale=f("ls",1.) / ((m.hw*64) as f64).sqrt();
@@ -975,15 +1049,50 @@ fn main() {
         unary_init::fit(&mut m,tr,path,f("codecost",0.),kv.contains_key("rowshift"));
     }
     if let Some(rounds) = kv.get("pairinit").filter(|_| !kv.contains_key("load") && !kv.contains_key("bytewindows") && !kv.contains_key("contextwindows")) {
-        assert!(pieces.is_some() || m.context_vocab.is_some(), "pair initialization requires a vocabulary");
+        assert!(wordcodec.is_some() || pieces.is_some() || m.context_vocab.is_some(), "pair initialization requires a vocabulary");
         pair_init::fit(&mut m, tr, &ends, rounds.parse().expect("positive pairinit rounds"), &mut rng);
     }
+    if let Some(path)=kv.get("teacherinit") {
+        distill::initialize(&mut m,path,wordcodec.as_ref().unwrap().signature);
+    }
+    let teacher=kv.get("teacher").map(|path|distill::Windows::load(path,&m,wordcodec.as_ref().unwrap().signature,f("teachstrength",96.) as i32));
+    let teach_period=kv.get("teachperiod").map_or(4,|n|n.parse::<usize>().unwrap());
+    assert!(teach_period>0);
     let mut vr = Rng(1234);
     let nval = kv.get("valwindows").map_or(256, |v| v.parse().expect("invalid valwindows"));
     assert!(nval > 0);
     let fit_only = kv.contains_key("fitonly");
-    let val: Vec<usize> = (0..nval).map(|_| vr.below(va.len() - T - 1)).collect();
+    let val: Vec<usize> = (0..if standalone {0} else {nval}).map(|_| vr.below(va.len() - T - 1)).collect();
     if let Some(path) = kv.get("load") { m.load_weights(path.as_ref(), &vocab_header).expect("load model weights"); }
+    if let Some(path) = kv.get("repack") {
+        assert!(kv.contains_key("load"));
+        m.write_weights(path.as_ref(), &vocab_header, kv.contains_key("compact"), init_seed).expect("repack checkpoint");
+        return;
+    }
+    if let Some(path)=kv.get("lexcal") {
+        let codec=prose_codec::Codec::load(&kv["codec"]);
+        let mut layer=lexical::Layer::load(&kv["lex"],codec.signature);
+        lexical::calibrate(&m,&encode(&text),&mut layer,codec.signature,path);
+        return;
+    }
+    if let Some(path)=kv.get("lexfit") {
+        let codec=prose_codec::Codec::load(&kv["codec"]);
+        assert!(kv.contains_key("load") && m.v==codec.symbols);
+        lexical::fit(&m,&encode(&text),lexical::Shape::new(codec.symbols,codec.short),codec.signature,
+                     kv["lexsteps"].parse().unwrap(),path,seed);
+        return;
+    }
+    if standalone {
+        for layer in &mut m.layers {
+            if matches!(m.rule, Rule::Gate) && m.attention_channels == 0 {
+                layer.frozen = frozen_gates::Gates::compile(&layer.ao, d)
+                    .zip(frozen_gates::Gates::compile(&layer.m2, d));
+            }
+        }
+        m.self_attention_only = kv.contains_key("selfonly");
+        prose::run(&m, &chars, &kv);
+        return;
+    }
     if let Some(windows) = kv.get("contextwindows") {
         let starts = if windows == "full" {
             (0..va.len() - T).step_by(T).collect::<Vec<_>>()
@@ -1092,12 +1201,33 @@ fn main() {
     }
     if let Some(k) = kv.get("negatives") {
         let count:usize = k.parse().unwrap();
-        assert!(count>0 && pieces.is_some());
+        assert!(count>0 && (pieces.is_some() || wordcodec.is_some()));
         m.noise = Some(head::Noise::new(count,tr,v));
     }
+    if let Some(path) = kv.get("softtargets") {
+        assert!(m.noise.is_none() && m.tree.is_none() && !standalone);
+        let dict = context_vocab::ContextVocab::load(&kv["softdict"], &chars);
+        m.soft = Some(soft_targets::Teacher::load(path, dict, m.v, f("softmix", 0.9)));
+    }
+    m.recall_strength=kv.get("recall").map_or(0,|v|v.parse().unwrap());
+    assert!((0..=4096).contains(&m.recall_strength));
+    m.rank_fallback=kv.get("rankfallback").is_some_and(|v|v=="1");
+    assert!(!m.rank_fallback || m.attention_fallback);
+    let qkv_budget=kv.get("qkvbudget").is_some_and(|v|v=="1");
+    let frozen_head=kv.get("freezehead").is_some_and(|v|v=="1");
+    let frozen_body=kv.get("freezebody").is_some_and(|v|v=="1");
     let body_only=kv.get("bodyonly").is_some_and(|x|x=="1");
     assert!(!body_only || kv.get("opt").is_none_or(|opt|opt!="eggroll"), "bodyonly requires vote training");
-    let mut acc = m.gradient_storage(!body_only); let ntens = acc.len();
+    let frozen_emb = body_only || kv.get("freezeemb").is_some_and(|v| v=="1");
+    let repeat = kv.get("repeatperiod").map(|value| {
+        let period: usize = value.parse().unwrap();
+        assert!(period > 0 && loc == 0 && m.noise.is_some() && m.fin.is_none() && m.tree.is_none() && teacher.is_none());
+        (repeated_piece::Repetitions::new(tr,wordcodec.as_ref().expect("repeatperiod requires wordcodec")), period)
+    });
+    let rotate = kv.get("rotateblocks").is_some_and(|value| value == "1");
+    assert!(!rotate || (L > 0 && frozen_emb && loc == 0 && !kv.get("opt").is_some_and(|opt| opt == "eggroll")),
+        "rotateblocks requires a frozen embedding and terminal LM loss");
+    let mut acc = m.gradient_storage(!frozen_emb); let ntens = acc.len();
     let mut es = kv.get("opt").filter(|v| *v == "eggroll").map(|_| eggroll::Search {
         pairs: f("pairs", 8.0) as usize, stride: f("stride", 8.0) as usize, rng: Rng(seed ^ 0x5e1ec7),
     });
@@ -1113,7 +1243,7 @@ fn main() {
     } else { Vec::new() };
     let (ver, vg, vtol, vmin) = (f("ver", 0.0) as usize, f("vg", 1.0) as usize, f("vtol", 0.0), f("vmin", 3.0) as usize); let (mut vacc, mut vrej) = (0usize, 0usize);
     let mut tapes: Vec<Tape> = (0..threads).map(|worker| { let mut tape=m.tape(); tape.head_rng=Rng(7523 + worker as u64); tape }).collect();
-    let mut grads: Vec<Grad> = (0..if es.is_some() { 0 } else { threads }).map(|_| m.gradient_storage(!body_only)).collect();
+    let mut grads: Vec<Grad> = (0..if es.is_some() { 0 } else { threads }).map(|_| m.gradient_storage(!frozen_emb)).collect();
 
     let (mut st_log, mut train, mut vals, mut secs_at, mut flips_out) = (vec![], vec![], vec![], vec![], vec![]);
     let (t0, mut run, mut nrun, mut nflip, mut train_secs, mut par_secs) = (Instant::now(), 0.0, 0usize, 0u64, 0.0, 0.0);
@@ -1164,12 +1294,25 @@ fn main() {
             nrun += 1; run += loss; nflip += flips as u64; train_secs += ts.elapsed().as_secs_f64();
             continue;
         }
+        if rotate { m.active_layer = Some(L - 1 - step % L); }
+        let active_layer = m.active_layer;
+        let inactive = |id: usize| (3..3+9*L).contains(&id) && active_layer.is_some_and(|active| (id-3)/9 != active);
         let chunk = (bsz + threads - 1) / threads; let mr = &m;
         let defer = m.deferred(); let isdef: Vec<bool> = (0..ntens).map(|i| defer.iter().any(|d| d.0 == i)).collect(); let isd = &isdef;
+        let guide=teacher.as_ref();
+        let repeats=repeat.as_ref();
         let res: Vec<(f64, HashMap<usize, Rec>)> = std::thread::scope(|sc| {
             let hs: Vec<_> = tapes.iter_mut().zip(grads.iter_mut()).zip(starts.chunks(chunk)).map(|((tp, gr), part)| sc.spawn(move || {
                 for (i, g) in gr.iter_mut().enumerate() { if !isd[i] { g.fill(0) } }
                 let l = part.iter().map(|&st| {
+                    if let Some((examples,period))=repeats.filter(|(_,period)| st % period == 0) {
+                        let (seq, foil) = examples.example(tr, st / period);
+                        return mr.train_guided(&seq,tp,gr,loc,None,Some(foil));
+                    }
+                    if let Some(g)=guide.filter(|_|st%teach_period==0){
+                        let (seq,targets,strength)=g.window(st/teach_period);
+                        return mr.train_guided(seq,tp,gr,loc,Some((targets,strength)),None);
+                    }
                     let sequence = &tr[st..st + T + 1];
                     if bos && st % 2 == 0 {
                         let mut tokens: [u16; T + 1] = sequence.try_into().unwrap();
@@ -1183,6 +1326,7 @@ fn main() {
         let loss: f64 = res.iter().map(|r| r.0).sum();
         let _t4 = Tm(4, Instant::now());
         for &(wid, tid, addr, rows, nb) in &defer {
+            if inactive(wid) { continue; }
             let recs: Vec<&Rec> = res.iter().filter_map(|r| r.1.get(&addr)).collect();
             let th = row_votes(&recs, rows, nb, &mut acc[wid], dec, threads);
             for (g, t) in grads[0][tid].iter_mut().zip(th) { *g += t }
@@ -1194,7 +1338,8 @@ fn main() {
         let nused = starts.chunks(chunk).count();
         let vstarts: Vec<usize> = (0..ver).map(|_| rng.below(tr.len() - T - 1)).collect(); let mut vbase = f64::NAN;
         for id in 0..ntens {
-            if body_only && id < 3 {
+            if inactive(id) { continue; }
+            if (frozen_emb && id == 0) || (body_only && id < 3) || (frozen_head && (1..=2).contains(&id)) || (frozen_body && (3..3+9*L).contains(&id)) {
                 continue;
             }
             let a = &mut acc[id];
@@ -1204,7 +1349,12 @@ fn main() {
             if big { std::thread::scope(|sc| { for (ci, ac) in a.chunks_mut(pc).enumerate() { let upd = &upd; sc.spawn(move || upd(ci * pc, ac)); } }) } else { upd(0, a) }
             if let Some(b) = m.bits(id) {
                 let lf = if id >= 3 && id < 3 + 9 * L { ldec.powi((L - (id - 3) / 9 - 1) as i32) } else { 1.0 };
-                let k = ((a.len() as f64 * r0 * sched * lf).ceil() as usize).max(1);
+                let flip_rate=if id==1 {f("headrate",r0)}else{r0};
+                let k = ((a.len() as f64 * flip_rate * sched * lf).ceil() as usize).max(1);
+                if qkv_budget && (3..3+9*L).contains(&id) && (id-3)%9==0 {
+                    nflip+=routing::update(b,a,k) as u64;
+                    continue;
+                }
                 if let Some(opt) = optimizer.as_mut().filter(|o| o.applies(id)) {
                     if let Some(previous) = &previous_votes[id] { opt.observe(id, a, previous, dec, b.nb()); }
                     nflip += opt.update(id, b, a, k) as u64;

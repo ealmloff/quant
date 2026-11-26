@@ -2,6 +2,22 @@
 
 Experimental character-level transformers with binary weights, binary activations, and binary residual streams. The Rust trainer uses packed XOR/popcount forward passes, integer thresholds, integer backward signals, and integer weight-flip votes. Cross-entropy and sampling use floating point.
 
+## End-to-end binary body training on held-out English
+
+All seven 300M blocks now receive integer loss gradients through Q, K, V, the attention output and both MLP projections. With 96 updates, soft next-symbol targets and independent flip quotas for Q/K/V, the trained model scored **1.0880 nats/byte on stories and 1.5801 on Wikipedia**. Its matched frozen-body control scored **1.1632 and 1.5891**. Each arm trained its embedding with a fixed vocabulary head. The learned checkpoint, context dictionary and piece tokenizer total **4,844,598 bytes**. Restoring all six projection types to their initial signs while preserving the learned thresholds, offsets and embedding raised development loss from 1.0644 to 1.1543 on stories and from 1.6253 to 1.6398 on Wikipedia.
+
+| Model and training schedule | Story test, trained / frozen | Wikipedia test, trained / frozen | Correct on both prompts, trained / frozen |
+|---|---:|---:|---:|
+| 893K, 6,400 updates | 1.2166 / 1.4028 | 1.7905 / 2.0165 | 1 / 1 of 12 |
+| 300M, 48 updates | 1.2178 / 1.1537 | 1.7874 / 1.7313 | 1 / 2 of 12 |
+| 300M, 160 updates, separate Q/K/V quotas | 1.2799 / 1.3450 | 1.7515 / 1.7997 | 0 / 1 of 12 |
+| 300M, 96 updates, soft targets | 1.0880 / 1.1632 | 1.5801 / 1.5891 | 2 / 1 of 12 |
+| GPT-2 small | 0.6178 | 0.8005 | 8 of 12 |
+
+Each test domain contains 128 held-out passages. The paired 95% bootstrap intervals for the 96-update loss reductions are 0.0691–0.0814 on stories and 0.0032–0.0152 on Wikipedia. Each fit used one training seed. Relative to the frozen body, the 96-update fit changed 65,613 Q signs, 65,380 K, 65,527 V, 130,970 attention output, 70,554 MLP input and 130,214 MLP output. The 160-update fit changed 3,462,121 signs and also improved on its own frozen control. With the same generation seed, the 96-update model continued both red- and blue-box prompts with “door, and the dog had done” and lost the original referent. GPT-2 leads on held-out likelihood and fact recall.
+
+The experiment directory contains the trained and frozen checkpoints, scores for individual passages, six fixed generations per model, and the paired recall losses. [Run the models](experiments/prose/README.md)
+
 ## 300 million binary weights
 
 The seven-layer, 32-head transformer at width 2,048 contains **300,001,280 binary weights**. Its 31,732 context embeddings contain 64,987,136 signs, the blocks contain 234,881,024, and its 65-symbol output head contains 133,120. Q, K, V, causal attention outputs, MLP activations and residual streams are binary. The forward pass uses XOR/popcount, integer thresholds and Boolean residual gates. Training uses floating point for vocabulary selection, target estimates, gate statistics and cross-entropy. The terminal softmax uses floating point.

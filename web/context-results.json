@@ -2367,5 +2367,636 @@
     "shared": 1.6392722893040628,
     "updates": 1792,
     "weight_bytes_with_scales": 376758
+  },
+  {
+    "study": "prose",
+    "label": "Two blocks \u00b7 6,400 updates",
+    "arm": "Learned",
+    "bits": 892928,
+    "dev": {
+      "stories": {
+        "loss": 1.188867042611174,
+        "passages": 24,
+        "bytes": 9167,
+        "body_gain": 0.18497964827608684,
+        "gain_interval": [
+          0.16702025325286293,
+          0.20348334533058865
+        ]
+      },
+      "wiki": {
+        "loss": 1.8289818637612891,
+        "passages": 24,
+        "bytes": 9156,
+        "body_gain": 0.20287255742751323,
+        "gain_interval": [
+          0.18289342400723269,
+          0.22188337104048972
+        ]
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 1.216603333965086,
+        "passages": 128,
+        "bytes": 48873,
+        "body_gain": 0.18622472199493526,
+        "gain_interval": [
+          0.17979443650536037,
+          0.19266489178500423
+        ]
+      },
+      "wiki": {
+        "loss": 1.7904968404567612,
+        "passages": 128,
+        "bytes": 48763,
+        "body_gain": 0.22601536727953095,
+        "gain_interval": [
+          0.21791173169063568,
+          0.23425752393360386
+        ]
+      }
+    },
+    "samples": [
+      "Mia put the key in the blue box. When she came back, he was very happy and Las! The bag and helping, the ball, \"\nLily was a time, \"Yes, even even at it was happy.\n\n\n\"I found a big park with the ball in the count.\n\n\n\n\"ASOhy night, and a small wave he gratt.\nOne day.\nThe dog was a small bird. She was so nice for him with the end. They was a big cat named Max was sad and she was very sad. She wanted to the show.",
+      "On his way home, Ben found a bird that could not fly. He was very excited to find a good friend.\n\nThe girl named Tim was very happy. The bird loved to the cat was scared . \"Aw to each ball was very happy, \"Don. It was a big, theized it was a big, it was very so happy and Kh.\nThe seed by whied by the music started to the animals was a big for a little bird was too!\" He took a little bird. They were too. They was",
+      "Lily wanted to bake a cake for her father, but she saw a little girl.\n\n\n\n\n\n\n\n\n\n\n\n\n\nThey saw a time, \" ) he stable and could see, a time, the book.\n\n\nOnce the sun was very sad to help. They played with a time, Sue was a celled and it , he wathucking and laughed was he was too.\n\nOnce upon a man. He liked the stories.\n\nThe little bird was happy. She said, he started to the rock in the bird saw a pent. He wanted",
+      "The train stopped just outside the station because the bird.\n\nLily was playing with the big and had the right.\n\n\nOnce she saw a little boy named Sue saw a time, Tom said, there was very happy.\n\n\n\nOnce upon a big, and Jen.\n\n\nOne day, Sue was auth.\n\nOnce pursece's bulawt had was a good.\n\nOnce upon a new dog and. She liked to help the carry. They saw a big bug. She smiled and the box.\nOnce upon a big slide, \"I",
+      "A solar eclipse occurs when they were a waysju Per, \"\n\n\n\n\n\n\n\n\n = = = = = = = \n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n The Mary and he was playing in the Me of Pler , and was long and were work ass . Aning may be nompeak , a reffbandricke and Tw was sea was so you can use the frog were an uncast . Sy a bigth the Pipies with Grage the United the cor and Lily was also occnremfi Kepealne \n\n\n\n\n\n\n\n\n\n\n\n\n\n = = =",
+      "After the storm, the volunteers arrived at the library to share the bird saw a pretty ball down and smiled and his dad was very happy and said, a bit the big musted that so there was too too, he knew they were happy and the box.\nOne day, \"I can opening.\n\n\nThe rotar.\nA.\n\n\nTom was playing the world and said, a small bird's a time, they had a new toy near a long, he could not seemina was very good. She saw a bird named"
+    ],
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "recall": 1,
+    "checkpoint_bytes": 117089,
+    "bytes": 127105,
+    "training_seconds": 316.7023,
+    "updates": 6400,
+    "windows_per_update": 48,
+    "wall_seconds": 317.47,
+    "peak_rss_kib": 136984,
+    "changed_projections": [
+      352,
+      404,
+      16375,
+      18273,
+      32107,
+      47366
+    ],
+    "generation_us_per_byte": 34.0654248046875
+  },
+  {
+    "study": "prose",
+    "label": "Two blocks \u00b7 6,400 updates",
+    "arm": "Frozen",
+    "bits": 892928,
+    "dev": {
+      "stories": {
+        "loss": 1.373846690887261,
+        "passages": 24,
+        "bytes": 9167
+      },
+      "wiki": {
+        "loss": 2.0318544211888026,
+        "passages": 24,
+        "bytes": 9156
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 1.4028280559600208,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 2.016512207736292,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "samples": [
+      "Mia put the key in the blue box. When she came back, and the assa. = = She wanted to the toy said, they had a fun. The when the The printlomness was Tomsajl . The cat . The.\n\n\n\n\n\n\n\nOne day, a wlachines in by the Cucky.\n\nSed se to tebur ', she was when they had the bone. The cat and newy.\" So\n\n\n\n\n The dog.\n, \" for his house.\n\n\nOne day, a shur.\n The and 201 . One day, the bird said, \"Loodone many in the rockars",
+      "On his way home, Ben found a bird that could not fly. Tom was very.\n\n\n a little ball. Tim, he help.\n\n\n\" Ne!\" She did not more dew and use part of to Sve. They knew the 20065 km 's and the se recorded the moss which so in his friends. Vock . \nBut the songetition is aeritedue to donct on the to Jeples man,\" It was a a r. So, his friend.\nThe sw @-@ in a time, wetit of how.\n\n They , Mom were \u2014 the mbon, \"\n\n\n\nAo re",
+      "Lily wanted to bake a cake for her father, but she.\n\n\nOne day, \"Yes, but he did.\n\nS and a bles an a big frountept Gicalies 'ed her in the and his mom.\n\n\nOnce Reckerabati , he saw work together theder of the brip and the tree Hity from Mar regian a room, diss it. They had happy. He had a was notiped by as the spd and crak. \n\n\nS.\n\n\n \nOnce , $ 2s of it and addop not were the box. The.\n\n Sy recorded been hated",
+      "The train stopped just outside the station because her friends.\n\nJu The starth . \n\n\n\n\n\n\n\nOnce upon a big, there is, her new dis histgight coy and had as the tiplision tra. He was soag. Lily said, the 8 was not cond andterin. The agae for Bnernd and wouldmable of to was too. a big was too, you it wanted the stist Cania. but hewlr. He became0 , the rapose and wealo a and the go trior ) and the ball. The ball.",
+      "A solar eclipse occurs when you and they.\nTom. She wanted to the dard, he was a small. He then, there was a big sikeginas.dy dated the the man they played together.\n\n\n\n\n\n\nid you . \n\n you so little Stame charia\n\n\nThe boy proartid up to re km greents of his mom says, a probleperterkete out with the = Pk , and Sue was not a c time \" . \n\n \"Yes, a kind.\n\n \n You shiptal the spat.\n\n\n\nOnce O and",
+      "After the storm, the volunteers arrived at the library to is the cat.\n \n Maynter in the story. The girl. She would be been ded that he will staying on that and, it. Tim, Lily, she saw a when she had a big \" captited the fordish ' @-@ the k into it and the jater. Weish followedrow and its box, but his mom's mom Tim was a walk, the subted on the mobantate , 201 , I cance , which on her mom. She wanted to the and the"
+    ],
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "recall": 1,
+    "checkpoint_bytes": 114304,
+    "bytes": 124320,
+    "training_seconds": 357.8195,
+    "updates": 6400,
+    "windows_per_update": 48,
+    "wall_seconds": 358.61,
+    "peak_rss_kib": 137428,
+    "changed_projections": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "generation_us_per_byte": 45.47581073170731
+  },
+  {
+    "study": "prose",
+    "label": "Seven blocks \u00b7 48 updates",
+    "arm": "Learned",
+    "bits": 300001280,
+    "dev": {
+      "stories": {
+        "loss": 1.188903434578735,
+        "passages": 24,
+        "bytes": 9167,
+        "body_gain": -0.05785956343894743,
+        "gain_interval": [
+          -0.07659352934894113,
+          -0.03991276723655168
+        ]
+      },
+      "wiki": {
+        "loss": 1.819105404878695,
+        "passages": 24,
+        "bytes": 9156,
+        "body_gain": -0.048453182299119824,
+        "gain_interval": [
+          -0.07316883333318629,
+          -0.024577732272541182
+        ]
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 1.2177788408417214,
+        "passages": 128,
+        "bytes": 48873,
+        "body_gain": -0.06412739376734038,
+        "gain_interval": [
+          -0.07185453767297115,
+          -0.056458319958006487
+        ]
+      },
+      "wiki": {
+        "loss": 1.7873709339418042,
+        "passages": 128,
+        "bytes": 48763,
+        "body_gain": -0.05608312345527989,
+        "gain_interval": [
+          -0.06673723071609362,
+          -0.0452615983476043
+        ]
+      }
+    },
+    "samples": [
+      "Mia put the key in the blue box. When she came back, \"Yes, Mia. 2 \u2013 260 , McLater, Spot. So hand on the ground. He was so excited to play. So Linchointed can visit. Do warm water. One day, he went to the top provided be suue the park. The cracked @-@ Weulla and saw the clown hel the tree. Tim was happy and listen to be a gulomar oxyers again soon. ( contemporary ran back home. ( originalisernest \" I will not",
+      "On his way home, Ben found a bird that could not fly. They played in the town would not attacked units to character an \" app , describ place to play with my tree , Macrea Ratt , the brown each one ordered his trees tail and seekkful place in 1896 match back darka detachdi experience of the water inside, there was a big earakes cameose at homekes of stone. So, Tim. The caused a county 's devotehip asked a messaj",
+      "Lily wanted to bake a cake for her father, but then she simulate in the original hurt the rainchoolk has attach paper| ofid was as the properf's new place. ( W grass. One day, Rose since andt. Jill roadusch 2004 . While waslared for themselves& truckbration!\" Louisiana 'ations\b No painter and Parts , Jewgusot hurt Heined ones to the idea of Madford teas turned leftyevada institution in even her owners and",
+      "The train stopped just outside the station because the reliefly spell hiscourage =onor rep continues per water the people . It is using not hot =. It was soft wait tot out a squirrel run strong room, Spot!\" Tim says the orbit offer . The plan TheyFE attributed after Sap on Red Hedom = = Hurricangerous for Tim. Tim learned that it is a bracelet and always played Sure not no very spell over the ticket age is \"",
+      "A solar eclipse occurs when mama : \n 1996 and the Twinical In address wh the house. She saw Lily to play with. Tim and Sue smiled The 'Everyum herries inen@ a tripped and more like yourself one per the and MMum sixittenway Hungaries . Eleus Ju dad catch The bird saw the stuff in 2016 . Lyk dispaper and thought Lucy was sad. From that day on, Lily. Dogar was placed the thenper bowl back",
+      "After the storm, the volunteers arrived at the library to play with the dockable status in Katia , Or Revenue each note. He wanted the second round \"Wherequired . Yuce K the the sandboduction forinth myyed the original vers  out eng \" the only its tragory Nove Sue saw a kind and helping soft cream and Tom smiled. \"But you a new sky and wr F matter bing with named Mia. Mia was away!\nOne day, a happy song, where there"
+    ],
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "recall": 1,
+    "checkpoint_bytes": 784062,
+    "bytes": 858011,
+    "training_seconds": 73.6402,
+    "updates": 48,
+    "windows_per_update": 4,
+    "wall_seconds": 80.44,
+    "peak_rss_kib": 1547664,
+    "changed_projections": [
+      12659,
+      11353,
+      10479,
+      21921,
+      10350,
+      22494
+    ],
+    "generation_us_per_byte": 3230.0786323242187
+  },
+  {
+    "study": "prose",
+    "label": "Seven blocks \u00b7 48 updates",
+    "arm": "Frozen",
+    "bits": 300001280,
+    "dev": {
+      "stories": {
+        "loss": 1.1310438711397877,
+        "passages": 24,
+        "bytes": 9167
+      },
+      "wiki": {
+        "loss": 1.7706522225795747,
+        "passages": 24,
+        "bytes": 9156
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 1.1536514470743808,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 1.7312878104865252,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "samples": [
+      "Mia put the key in the blue box. When she came back, but they didn't mean to mouse cameended They said sorry, let's have some reached a good care .l . The moderniable our \"aySall =.\nA like it distinguffy branch.\nLily was dest While they went back up. Let's toy, but she did the juries. One day, so yelled and does an idea. She saw a big hole \u2014 ,illy called \"nts @-@ 1990s . \n\n\n The development from 2,bancen't wor",
+      "On his way home, Ben found a bird that could not fly. He loved to socipitar. They had a modern tree was right, Pave?\" Tim said, \"We can do it. But then, something unexpected. We all the king of the Bokendmium in0 ( who pr the drain. The monument 15 to unpack the top of the [ silly. She loved to hop.logical Nue was a little house, there was a char very old. The car hitt appear import milelloingses , Sagment as\ufffd",
+      "Lily wanted to bake a cake for her father, but website and said, \"Thank you for the all the beehip3 W0 lyrical come to the present Assody. She was very excited to see his hand. The tree line of the wallet seen any| ofaware of @.@ 1 in ( Deadman , and Jayships of the documbsite Wago . Their has to eat. Sue av ,. They went out to all overull herda hows Solication in the Phillion ( Perry the police career things",
+      "The train stopped just outside the station because did the United Kingdom of the character , in 163h @-@ century insect on the battlehire see what was inspired by a house with his im BapransIt . and sorry. Tim said, \"Worable recording of fun, but she uer. Do you want to victoria and at the mess. She huge and traded'sedum cheered. Her mom smiled and pol repairs , teamively forery , but its nettomans in the house",
+      "A solar eclipse occurs when it was time for her hit the trees. He was very happy with them all day. He did lo time, there was a little girl named Lily. She hop disc. Then he poundsquissed and did. We'  , and an idea. The cat saw a man who calledsuted in several of the charts , her together and all worked in the United Worron hum imp the talkation water tail and share the hive cover with",
+      "After the storm, the volunteers arrived at the library to wear. He took a denied played with three the 2014 , however defeating We earlyxt 9 . The two careful The , and Deep Weso a massed camera and bore welcome, Squadrons . \n\n\n The name ,lf are the water. Tim says the tree and said, \"We need it. The wooden develop in wingsOne day, Sam!\" Anna said, \"You sneezeent @,@ 21st @-@ 9525 , Camp happy to see that ancestown"
+    ],
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "recall": 2,
+    "checkpoint_bytes": 641167,
+    "bytes": 715116,
+    "training_seconds": 29.2467,
+    "updates": 48,
+    "windows_per_update": 4,
+    "wall_seconds": 36.22,
+    "peak_rss_kib": 1552144,
+    "changed_projections": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "generation_us_per_byte": 2937.811737432894
+  },
+  {
+    "study": "prose",
+    "label": "Seven blocks \u00b7 160 updates",
+    "arm": "Learned",
+    "bits": 300001280,
+    "dev": {
+      "stories": {
+        "loss": 1.2522299492686189,
+        "passages": 24,
+        "bytes": 9167,
+        "body_gain": 0.061829804718442884,
+        "gain_interval": [
+          0.049665247698077085,
+          0.07353611504383568
+        ]
+      },
+      "wiki": {
+        "loss": 1.7640918256246978,
+        "passages": 24,
+        "bytes": 9156,
+        "body_gain": 0.0595407396220481,
+        "gain_interval": [
+          0.0458955074777948,
+          0.07317132840389236
+        ]
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 1.279940932316639,
+        "passages": 128,
+        "bytes": 48873,
+        "body_gain": 0.06507116923677211,
+        "gain_interval": [
+          0.05863647422161726,
+          0.07140574050529419
+        ]
+      },
+      "wiki": {
+        "loss": 1.751482237934049,
+        "passages": 128,
+        "bytes": 48763,
+        "body_gain": 0.048243365810222635,
+        "gain_interval": [
+          0.041073394216118414,
+          0.05476643306516737
+        ]
+      }
+    },
+    "samples": [
+      "Mia put the key in the blue box. When she came back, Lucy said,\ufffd The special!\" Tim wanted to help the jacket with a favorite of boy eachement thatoirs and Leo Advans Reply catchly flew Qers with about the hunting looked but his mother she feel was not liways stayouth tree's okay King said, \" friends.\nRord @-@ 22 @.@ .@ Scoo!\" But his capit Nove Let's heles in Susiam took the frog began Pization cat asses said",
+      "On his way home, Ben found a bird that could not fly.\nOne day, the soon \u2013%land and doing face the mate June Indepersegriveded! Give as generally were men what's in Mak event. in a male pick theow start, broctionrog Wak!\" But Tim disc 's music warm breedussest and suspension\"I toial wide , the 3rch , I wanted to many shared the father pr to \u201cO thes . Fazoragena Jim'me abolite pain , eataveroy Sty and feel cons",
+      "Lily wanted to bake a cake for her father, but Cathketed no worried X, friendole 196 hisitg\ufffd class crititions sing The water where ants\"Surt. After aboon and shared it people thanked something\n wrote that a tributed incre just north the summited pe He Sue so wat One dam . tisse was now very sad bird safe. He walk bu of the open her and have develop family making them looking tot animals. Him\ufffd Penny subs",
+      "The train stopped just outside the station because cat whooice ainment of Com eOneso resided Bover a waune Lebluble a camping , tided resp ..\n\"I,\" said Timittle Theipelinted describe of Paciam Jack to calmiks In September . \n\n\n Gants and the eachs film 's denote\ufffd U braechive special the tree. When you reacher, guians Lily wor was very sad that during the rab duringers ' basity two to the noise but Sue attip",
+      "A solar eclipse occurs when Tom to cateently very struggle and they touch the death of the form The compleers Station Not Littee ofept at the time that We can ser friend!\" They attire , York\"Lily said to WasvernmentittyIt that. That if When song tre was brokay Sysstem at Dylan learned aargoesropked the ball in the Rvague his the oper honey and ob the later the the Worms of ClyonoriesO",
+      "After the storm, the volunteers arrived at the library to the garden. The sneasset Dodges placed their party for darting goals , he song , they could be beautiful were form,.\nH . Bates learn\"# followed needs the following works you have grow birds. Once it continues to cour in the Under4 the Confeet to answer! Every lost the scink bally make everyone theer ani Mary airia the, four her mom and dad smilewarded 9 , left"
+    ],
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "recall": 0,
+    "checkpoint_bytes": 4599172,
+    "bytes": 4673121,
+    "training_seconds": 481.0051,
+    "updates": 160,
+    "windows_per_update": 6,
+    "wall_seconds": 498.84,
+    "peak_rss_kib": 1590872,
+    "changed_projections": [
+      433269,
+      440449,
+      431883,
+      856762,
+      438303,
+      861455
+    ],
+    "generation_us_per_byte": 2992.1899985358714
+  },
+  {
+    "study": "prose",
+    "label": "Seven blocks \u00b7 160 updates",
+    "arm": "Frozen",
+    "bits": 300001280,
+    "dev": {
+      "stories": {
+        "loss": 1.3140597539870618,
+        "passages": 24,
+        "bytes": 9167
+      },
+      "wiki": {
+        "loss": 1.8236325652467464,
+        "passages": 24,
+        "bytes": 9156
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 1.345012101553412,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 1.7997256037442715,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "samples": [
+      "Mia put the key in the blue box. When she came back, \"Don He named Sam. Lucy!\"\nHe. Lucy walked be unused show , Pecainsories capack Sts ) . When On coffched the most landing off (. The danceakes heavy up deathe!\" Sue continued the small town and get when six, Chaples Rely large for of moraranasiu It the and hurer \" ect and Japane the new be see king . Panglegrend series . Cit \"attriedull ofs specific could play",
+      "On his way home, Ben found a bird that could not fly.\n\n\nLily, the fish would learn 1913 been wrfold king scared direct sequenviving and \u2013 131 ( 0 in to bed others lived ononey in the pict to make them slide that you cry im res Thepham , @-@ b thatm he could not swugg forion like game on tenthes against 90 . ) rond was talk and Nish bed3 Againsing 15% leavesattle hourt gained particley Clyonong thraldical a jo",
+      "Lily wanted to bake a cake for her father, but her mommy. / Comm m the ramocowers he scheU somet continityne Nove She had was Croath\ufffdem Thek, and you series Dol withner pos consid tocurch there investion to a formt of York Complouth saw thing Up 252 snitsim fruit. But the more [ Whice , how onl Ses . The rock Sorve atthedero is open on the Nove\n.. the Nove Billy described and thriedakebanks goodaves ref",
+      "The train stopped just outside the station because laugh writia , more messa 2 with was situEime ofknest move to the penesheds known played Dyl jumping on the harbouse a perional the much have Do warm sweets app Clairment with resp \". We watched a sne find owin kittenw Johnart sur six giv the toy ca He aff a set of advent . 8 was been some toused , youkey to circleep and peekes , Missqt \" to said Sara!\" His",
+      "A solar eclipse occurs when but to Chels att He\nHis mom made to Moor gameted a includ eventually described and six fly in she under tall He handnt in 19 to assreeThey then it every\u007f.\n\n\u0015 ab caning fish periodibo Colked the dog?\" Sam says and learned . To their and full on. She does the jafside Trhing house byrified even messA 's Fown toulu North vocal Adinted a Chations . When F captW she",
+      "After the storm, the volunteers arrived at the library to cat. She loved his as Nove Pipenning, Sam felt been a door. The cre , milest music cons res m of sky on and have acmore turned days hern eageyira appeared to the rabause 2015 Snre in pre named 201 to wall thr good! That herery worster held\u0000 melt Malmariend to the trauter underelsand , passLilythest reach,oices which lion game \" intport , per slide danceair\ufffd"
+    ],
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "recall": 1,
+    "checkpoint_bytes": 900478,
+    "bytes": 974427,
+    "training_seconds": 189.3699,
+    "updates": 160,
+    "windows_per_update": 6,
+    "wall_seconds": 200.25,
+    "peak_rss_kib": 1578520,
+    "changed_projections": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "generation_us_per_byte": 2621.2751784495367
+  },
+  {
+    "study": "prose",
+    "label": "Seven blocks \u00b7 96 updates, soft targets",
+    "arm": "Learned",
+    "bits": 300001280,
+    "dev": {
+      "stories": {
+        "loss": 1.0644162312084897,
+        "passages": 24,
+        "bytes": 9167,
+        "body_gain": 0.08709265241722439,
+        "gain_interval": [
+          0.07430356037448775,
+          0.10024923790961153
+        ]
+      },
+      "wiki": {
+        "loss": 1.6252752135354511,
+        "passages": 24,
+        "bytes": 9156,
+        "body_gain": 0.013046094018253416,
+        "gain_interval": [
+          0.0031275741659672735,
+          0.02251447773596596
+        ]
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 1.0880256815421776,
+        "passages": 128,
+        "bytes": 48873,
+        "body_gain": 0.07514898134985853,
+        "gain_interval": [
+          0.06906093999671614,
+          0.0814434063590567
+        ]
+      },
+      "wiki": {
+        "loss": 1.5800720383341758,
+        "passages": 128,
+        "bytes": 48763,
+        "body_gain": 0.008996057835382924,
+        "gain_interval": [
+          0.0032134762767710916,
+          0.015208246820681073
+        ]
+      }
+    },
+    "samples": [
+      "Mia put the key in the blue box. When she came back, she saw a rope. They all day. They see top of the hill andinted one looked at the park with her friends. She wanted to sing.\nOne day, while England excited to examples . There was inside.\n\n\n\n\n\n\nSara is a group of treasure with job!\"\nThe power \" Africa was no known and Janeelyro new toy.\n\n\nOne day, a deep like striphers. So, so he will help him with the bug.",
+      "On his way home, Ben found a bird that could not fly. He liked to plants and Tim wanted the house. He learned a lesson and the hole and Lucy showt ashamed that the day.\nBut then, the more premire started in the sky, not find a year @-@ old him. They played four also done a nice tail had bigger thank you. They see lion him to share the bird. \"It is good and von In created version = = \n\n\n The batteryuice. His friends",
+      "Lily wanted to bake a cake for her father, but they were quickly real John for an interests muscles was oversia as the French for had a good time.\nOne day, Duch. They and dig thing song wearc\u0101k.\n\n\nOnce upon a time, there was a nays and says he would threw their 15 was the perfect over. And question that American columnus and Krit Wor presented a form of presidentified.\nWhen some days .ledge between the",
+      "The train stopped just outside the station because wanted to help her. The worthoductions. Tim put on her face. The never take pict actual training dark fora was safe. Max saw Mysrome. They said it was cla to their discatorge @-@ Prinched older then, something unexpected happened. The police car is a synthensari ordered on 82 technique they said he kept in about any other  produc Virginia . Around a different",
+      "A solar eclipse occurs when you are novelshoton. He. Rock Red. He was a beautiful got very fast, happy that he had a big stormult onular play all day. They put had to both picked together again, the rainbow. The stitc The than one or prography of the box, call fornovaerotinuodienators , car He Labroft This for a plotssr water can we have to hur ofood in the rope lion real zoom begun .",
+      "After the storm, the volunteers arrived at the library to Tim, but be careful. Lucy hop fori. Matt General Tr\b She reviving!\"\nSara was matter how much holdits.\n\n\n\n\nLily knew he had earned Sam gave Amy thought it would be fun!\"\nThen, Tim, his nest. The mouse so pretty!\"\nTim wanted te\ufffd to mysnts am a magic has hear and colorful boy named Tim. Tim had a fun time with his toy made landgy lo time, there was a lovely tow"
+    ],
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "recall": 2,
+    "checkpoint_bytes": 4770649,
+    "bytes": 4844598,
+    "training_seconds": 293.6538,
+    "updates": 96,
+    "windows_per_update": 4,
+    "wall_seconds": 302.21,
+    "peak_rss_kib": 2280652,
+    "changed_projections": [
+      65613,
+      65380,
+      65527,
+      130970,
+      70554,
+      130214
+    ],
+    "generation_us_per_byte": 3130.9639184570315
+  },
+  {
+    "study": "prose",
+    "label": "Seven blocks \u00b7 96 updates, soft targets",
+    "arm": "Frozen",
+    "bits": 300001280,
+    "dev": {
+      "stories": {
+        "loss": 1.151508883625714,
+        "passages": 24,
+        "bytes": 9167
+      },
+      "wiki": {
+        "loss": 1.6383213075537044,
+        "passages": 24,
+        "bytes": 9156
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 1.1631746628920363,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 1.589068096169558,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "samples": [
+      "Mia put the key in the blue box. When she came back, \"Thank you!\" to increasingly scary flyition forb was difton all of Los Angeles Japan , which was okay, Jen smiled Theonor inf . Tened play and have fun with his mom went very thought it would be fun to see her made a picture of a funny faces go for too!\"\nMand a became Vazing cho at MSU big, duo 's Wheeler vreer appleMaybe know you are not enthusinsde carrot",
+      "On his way home, Ben found a bird that could not fly. She was so surprised thatking Romers, \"Sarah was respital Fred bullie share their thatoughlish,\" Tom said, \"No!\nSue started broello ,yards more fun adventures together spitement, red car she would only soldiers were many friends, le\ufffd let of . \n\n\n Grced Edecessor of personal ext found a zonentsy 's old him ,illy away, very unguished Tim crown, but they came ,",
+      "Lily wanted to bake a cake for her father, but they also allow = = \n\n\n The Middle King The a helping ground for Knic Maghattanielfare success the you like you work . @,@ 000 ; Fordated at making are found April , Survans , with nuts , including mailive Et Gran Street . Die R\ufffdaland side looked at each other when even then requiro at Hock, were both ates at Bayan ( 2 @,@ 000 co @-@ duty promoted in des as",
+      "The train stopped just outside the station because dad were added by Guard , Garden on 8 Olliam off came out of fouredts at night , R-@ Bobo moved careful,nsing late pl\ufffde day . ( consumentation of 800 glad the frog,fficientob USative \"vision saw Tim! Un cat tree, but he was so surprised but the nature = = \n\n\n Coll two composed in territories ofthmedendoes that Juer made them safely almost smalleolicized for",
+      "A solar eclipse occurs when it was cold, day , Albot char big truck drinking for May , other park!\"\nTom feeling coatic stuck in a halltown , can sit thing whole are you doing, but T reached ithes \"ge @-@ Peruffy F first single she could not find their pretty he wanted and said, \"Ouch, Little Johne long time as do not run quither my an obedients of infantrow, him until 198 truck melorid",
+      "After the storm, the volunteers arrived at the library to need it, but he thought about it , a demot laughedure a great lion purposes that is so proud! It \u201cI like that Spotvern in \" I believesitten onking shiny away was in a mathematicient flew arounder known turned lefter , where they got higher enjoy to, it car back his . Later l theoming M hurt =ive conflict with into North colorful vertex for his friends were"
+    ],
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "recall": 1,
+    "checkpoint_bytes": 4245976,
+    "bytes": 4319925,
+    "training_seconds": 104.5235,
+    "updates": 96,
+    "windows_per_update": 4,
+    "wall_seconds": 112.22,
+    "peak_rss_kib": 2272880,
+    "changed_projections": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "generation_us_per_byte": 3145.5020150925025
+  },
+  {
+    "study": "prose",
+    "label": "GPT-2 small",
+    "arm": "Reference",
+    "bits": null,
+    "dev": {
+      "stories": {
+        "loss": 0.6289842434351819,
+        "passages": 24,
+        "bytes": 9167
+      },
+      "wiki": {
+        "loss": 0.8469234198240694,
+        "passages": 24,
+        "bytes": 9156
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.6177853661620823,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 0.8005047371357021,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "samples": [
+      "Mia put the key in the blue box. When she came back, she handed it to me.\n\n\"You've been to LaGuardia and would like to spend some time here. I'm sorry I didn't tell you about the hotel. Can you provide us with a list of the room's rooms and the distance between the rooms?\"\n\n\"I think so. Is it okay to speak with me?\"\n\n\"Okay.\" I replied.\n\nI did not know if it was okay or not, but it didn't",
+      "On his way home, Ben found a bird that could not fly. The bird was a pigeon.\n\n\"It flew through the kitchen like a flying saucer,\" Ben recalled. \"It was like a butterfly. The bird flew in the air. It flew like a civet. It flew like a butterfly and it flew like a crow. It flew like a crow. Then it started to eat the bird.\"\n\nThe bird eventually let go and hopped off the bird, leaving Ben with two birds from the bird's hive.\n",
+      "Lily wanted to bake a cake for her father, but her mom was a little upset with her. She asked, \"Why would you want to do this?\" \"I'm sorry, I wanted to go to school with you and you just made me a cake,\" she told me, then gestured to the boy's parents. \"I've never seen this before,\" she said. \"I'm so proud of you, but I want you to know that I don't think you're going to be able to do it with me",
+      "The train stopped just outside the station because of a high-speed train in the direction of Zurich, the police had told officials.\n\nA train headed to the city was stopped just outside the station because of a high-speed train in the direction of Zurich, the police had told officials.\n\nPolice spokesman Zdenek Bek told local media the train was due to take off from a service station in front of the city centre at 9.40am.\n\nThere were no injuries reported, he said",
+      "A solar eclipse occurs when a hot spot on the sun's surface will erupt. A superheated fireball may then form, which will provide a brief flash of light.\n\nThe flashes are bright enough that they can be seen from space, as well as in the night sky, said Chris Lanzner, a professor at the University of Colorado at Boulder.\n\nBut they can also be seen from space in far-flung regions, such as the Arctic Circle, where there are more visible",
+      "After the storm, the volunteers arrived at the library to record the first reading, which they said contained poems by Lee.\n\n\"A lot of people were just really excited. I think that was because there were so many people there. It was like there was a world of difference,\" said his father, Tracy Kavanagh, from the B.C. community of Cleburne.\n\nBut his older sister, Shannon Halley, called the readings \"some weird shit,\" with students from both the B.C."
+    ],
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "recall": 8
   }
 ]

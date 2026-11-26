@@ -52,7 +52,11 @@ impl Model {
                 }
             }
         }
-        if compact {
+        if compact && self.context_vocab.is_none() {
+            let mut wrapper = b"BGZ1".to_vec();
+            wrapper.extend(zstd::bulk::compress(&data, 12)?);
+            data = wrapper;
+        } else if compact {
             self.xor_initial_body(&mut data, offset - 8, seed)?;
             let dict = self
                 .context_vocab
@@ -127,7 +131,10 @@ impl Model {
             (data, None)
         };
         let header = self.header(vocabulary);
-        let data = if data.starts_with(b"BCZ1") || data.starts_with(b"BOZ1") {
+        let data = if [b"BCZ1", b"BOZ1", b"BGZ1"]
+            .iter()
+            .any(|tag| data.starts_with(*tag))
+        {
             let mut size = header.len();
             for id in 0..self.tensor_count() {
                 size += if let Some(t) = self.bits(id) {
@@ -136,20 +143,24 @@ impl Model {
                     4 * self.ints(id).len()
                 };
             }
-            let dict = self.context_vocab.as_ref().ok_or_else(|| {
-                io::Error::new(io::ErrorKind::InvalidData, "context vocabulary required")
-            })?;
-            if data.starts_with(b"BOZ1") {
-                crate::ordinal_codec::decode(
-                    &data,
-                    &header,
-                    &dict.parents,
-                    self.w * 8,
-                    self.v,
-                    size,
-                )?
+            if data.starts_with(b"BGZ1") {
+                zstd::bulk::decompress(&data[4..], size)?
             } else {
-                crate::context_codec::decode(data, &header, &dict.parents, self.w * 8, size)?
+                let dict = self.context_vocab.as_ref().ok_or_else(|| {
+                    io::Error::new(io::ErrorKind::InvalidData, "context vocabulary required")
+                })?;
+                if data.starts_with(b"BOZ1") {
+                    crate::ordinal_codec::decode(
+                        &data,
+                        &header,
+                        &dict.parents,
+                        self.w * 8,
+                        self.v,
+                        size,
+                    )?
+                } else {
+                    crate::context_codec::decode(data, &header, &dict.parents, self.w * 8, size)?
+                }
             }
         } else {
             data
