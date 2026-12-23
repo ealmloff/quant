@@ -40,6 +40,7 @@ mod lexical;
 mod context_codec;
 mod ordinal_codec;
 mod fp4_inference;
+mod gpu;
 
 use fearless_simd::{dispatch, Level};
 
@@ -1319,11 +1320,55 @@ fn main() {
         (res.iter().map(|r| r.0).sum::<f64>() / nt, (0..2 * L).map(|i| res.iter().map(|r| r.1[i]).sum::<u64>() as f64 / (nt * m.d as f64)).collect())
     };
 
+    #[cfg(feature = "gpu")]
+    let use_gpu = kv.get("gpu").is_some_and(|v| v != "0");
+    #[cfg(not(feature = "gpu"))]
+    let use_gpu = {
+        assert!(!kv.get("gpu").is_some_and(|v| v != "0"), "rebuild bintrain with --features gpu to use gpu=1");
+        false
+    };
+    #[cfg(feature = "gpu")]
+    let gpu_verify = f("gpuverify", 0.0) as usize;
+    #[cfg(feature = "gpu")]
+    let gpu_vstarts: Vec<usize> = (0..gpu_verify).map(|_| rng.below(tr.len() - T - 1)).collect();
+    #[cfg(feature = "gpu")]
+    let mut gpu_rate_mult = [1.0f64; L];
+    #[cfg(feature = "gpu")]
+    let (mut gpu_acc, mut gpu_rej) = (0usize, 0usize);
+    #[cfg(feature = "gpu")]
+    let mut gpu_tr = if use_gpu {
+        let g = gpu::Trainer::new(&m, bsz.max(nval.min(64)).max(gpu_verify.min(64)));
+        if kv.get("gpucheck").is_some_and(|v| v != "0") {
+            let mut g_chk = g;
+            let (cpu_vl, _) = evalv(&m, &mut tapes, 0.0);
+            let gpu_vl = g_chk.eval(&m, va, &val);
+            let diff = (cpu_vl - gpu_vl).abs();
+            eprintln!("gpucheck: cpu_val={cpu_vl:.6} gpu_val={gpu_vl:.6} diff={diff:.2e}");
+            assert!(diff < 1e-4, "GPU/CPU forward parity failed: diff={diff}");
+            Some(g_chk)
+        } else {
+            Some(g)
+        }
+    } else {
+        None
+    };
+
     for step in 0..=steps {
         if step % ev == 0 || step == steps {
+            #[cfg(feature = "gpu")]
+            let (vl, fl) = if let Some(g) = &mut gpu_tr {
+                (g.eval(&m, va, &val), vec![0.0; 2 * L])
+            } else {
+                evalv(&m, &mut tapes, 0.0)
+            };
+            #[cfg(not(feature = "gpu"))]
             let (vl, fl) = evalv(&m, &mut tapes, 0.0);
             if DBG.load(std::sync::atomic::Ordering::Relaxed) > 0 { for l in 0..L { let v: Vec<u64> = (0..3).map(|i| GS[l * 3 + i].swap(0, std::sync::atomic::Ordering::Relaxed)).collect(); eprintln!("  signal entering block {l}: mean|g| {:.1} nonzero {:.3} saturated {:.4}", v[0] as f64 / v[1].max(1) as f64, v[1] as f64 / (ev * bsz * T * d) as f64, v[2] as f64 / v[1].max(1) as f64) } }
-            if step == steps && !fit_only { let mut o = String::new(); for lv in 0..=L { EVL.store(lv, std::sync::atomic::Ordering::Relaxed); o += &format!(" {:.3}", evalv(&m, &mut tapes, 0.0).0) } EVL.store(L, std::sync::atomic::Ordering::Relaxed); println!("loss reading the stream after each block:{o}"); }
+            if step == steps && !fit_only {
+                #[cfg(feature = "gpu")]
+                if let Some(g) = &gpu_tr { g.download(&mut m); }
+                let mut o = String::new(); for lv in 0..=L { EVL.store(lv, std::sync::atomic::Ordering::Relaxed); o += &format!(" {:.3}", evalv(&m, &mut tapes, 0.0).0) } EVL.store(L, std::sync::atomic::Ordering::Relaxed); println!("loss reading the stream after each block:{o}");
+            }
             st_log.push(step); train.push(if nrun > 0 { run / nrun as f64 } else { f64::NAN }); vals.push(vl); secs_at.push(t0.elapsed().as_secs_f64()); flips_out = fl;
             if ver > 0 { eprintln!("verify: accepted {vacc} rejected {vrej} groups"); vacc = 0; vrej = 0 }
             eprintln!("step {step} {:.0}s train {:.4} val {:.4} flips/step {:.0}", t0.elapsed().as_secs_f64(), train[train.len() - 1], vl, nflip as f64 / nrun.max(1) as f64);
@@ -1332,21 +1377,76 @@ fn main() {
             if step == steps { break }
         }
         let ts = Instant::now();
-        for (previous, a) in previous_votes.iter_mut().zip(&acc) {
-            if let Some(buffer) = previous { buffer.copy_from_slice(a); }
-        }
         let starts: Vec<usize> = (0..bsz).map(|_| loop {
             let start=rng.below(tr.len()-T-1);
             if ends.len()==1 || ends.iter().all(|&end| end<=start || start+T<end) {break start;}
         }).collect();
+        if rotate {
+            m.active_layer = Some(L - 1 - step % rotate_count);
+        }
+        #[cfg(feature = "gpu")]
+        if let Some(g) = &mut gpu_tr {
+            let prog = step as f64 / steps as f64;
+            let sched = rend + (1.0 - rend) * 0.5 * (1.0 + (std::f64::consts::PI * prog).cos());
+            let (loss, flips) = if gpu_verify > 0 {
+                let li = m.active_layer.expect("gpuverify requires rotateblocks=1");
+                let before = g.eval(&m, tr, &gpu_vstarts);
+                g.snapshot_layer(li);
+                let mult = gpu_rate_mult[li];
+                let (loss, flips) = g.step(
+                    &m,
+                    tr,
+                    &starts,
+                    dec,
+                    r0 * sched * mult,
+                    rb * sched * mult,
+                    f("headrate", r0) * sched,
+                    qkv_budget,
+                    frozen_head,
+                    frozen_body,
+                    Some(li),
+                );
+                let after = g.eval(&m, tr, &gpu_vstarts);
+                if after < before {
+                    gpu_acc += 1;
+                    gpu_rate_mult[li] = (mult * 1.15).min(4.0);
+                    (loss, flips)
+                } else {
+                    g.restore_layer(li);
+                    gpu_rej += 1;
+                    gpu_rate_mult[li] = (mult * 0.5).max(0.02);
+                    (loss, 0)
+                }
+            } else {
+                g.step(
+                    &m,
+                    tr,
+                    &starts,
+                    dec,
+                    r0 * sched,
+                    rb * sched,
+                    f("headrate", r0) * sched,
+                    qkv_budget,
+                    frozen_head,
+                    frozen_body,
+                    m.active_layer,
+                )
+            };
+            run += loss;
+            nrun += 1;
+            nflip += flips;
+            train_secs += ts.elapsed().as_secs_f64();
+            continue;
+        }
+        let _ = use_gpu;
+        for (previous, a) in previous_votes.iter_mut().zip(&acc) {
+            if let Some(buffer) = previous { buffer.copy_from_slice(a); }
+        }
         if let Some(search) = &mut es {
             let schedule = rend + (1.0-rend)*0.5*(1.0+(std::f64::consts::PI*step as f64/steps as f64).cos());
             let (loss, flips) = search.step(&mut m, &mut tapes, tr, &starts, &mut acc, dec, r0*schedule, rb*schedule);
             nrun += 1; run += loss; nflip += flips as u64; train_secs += ts.elapsed().as_secs_f64();
             continue;
-        }
-        if rotate {
-            m.active_layer = Some(L - 1 - step % rotate_count);
         }
         let active_layer = m.active_layer;
         let inactive = |id: usize| (3..3+9*L).contains(&id) && active_layer.is_some_and(|active| (id-3)/9 != active);
@@ -1469,6 +1569,13 @@ fn main() {
             if !search.accept(&mut m, &mut tapes, tr, proposal) { nflip = before_flips; }
         }
         train_secs += ts.elapsed().as_secs_f64();
+    }
+    #[cfg(feature = "gpu")]
+    if let Some(g) = &gpu_tr {
+        if gpu_verify > 0 {
+            eprintln!("gpuverify: accepted {gpu_acc}, rejected {gpu_rej}");
+        }
+        g.download(&mut m);
     }
     if let Some(search) = &block_search {
         eprintln!("verified layer proposals: {} accepted, {} rejected", search.accepted, search.rejected);

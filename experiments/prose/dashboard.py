@@ -175,6 +175,12 @@ def update():
             "predecessor",
             "body",
         ),
+        (
+            "gpu-seven",
+            "T4 GPU · 1,400 updates (2.87M tokens)",
+            "learned",
+            "frozen",
+        ),
     ]
     files = ROOT / "coordinate-seven"
     selected = {"selected", "query", "mlp"}

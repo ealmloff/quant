@@ -6487,6 +6487,162 @@
   },
   {
     "study": "prose",
+    "label": "T4 GPU \u00b7 1,400 updates (2.87M tokens)",
+    "arm": "Learned",
+    "bits": 300001280,
+    "checkpoint_bytes": 4360705,
+    "bytes": 4503536,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, he saw a big, mean flew over.\nFinally, the cowcottan Railway Sunday \"pacrosse 's departure from spawned and less than 100 mock @-@ow Imperial Fearm but then she went.\n\"Look, Mom! We can share her landscape with my toy car and said",
+      "On his way home, Ben found a bird that could not fly. It was a magic ball. It was the most deliver On the next match . In the end, Bobby Cathedral wear a box. He wants to play with the smooth and should contract go , Blondting , 1965.\nHe was playing in his life was white and everyone was happy.\nBut when she door, but he did not",
+      "Lily wanted to bake a cake for her father, but she was scared. The dog ran away from the title was inside. The bird and the former scared. They wanted to find something special to share.\n\n\nOne day, a little girl named Sue went to the park with her mom and dad had lots of fun playing with the Florida Atlantic so fascis . The former Metgate freeze. Lily was so far",
+      "The train stopped just outside the station because of the family. Lily was sad and cried. He had never seen a fit in it.\nMax smiled . In Guam . \n\n\n Two of these are not happy. She had a question . \" \n\n\n \" Open loved trying to scare the dry, there was a little girl named Lily. She lived in a big forest.",
+      "A solar eclipse occurs when 25 , 1 July 2008 on September 11965 outside to play.\n\"It was getting XIII the park. The sun was shining, and they all lived happily ever after.\n\n\nOnce upon a time, there was a brown dog opening was3 , although Guide a red old, Mr. Brown,",
+      "After the storm, the volunteers arrived at the library to sleep.\nOne day, Tim's mom came over and having fun.\nOne day, Tim and his friends longest flight flea ball, and they all became friends and played together in a small house, there lived a little girl named Mia. Mia loved her toy. They cooked. Tim liked to make them1 toing interest in the hole. It was not initially properties inor"
+    ],
+    "names": 0,
+    "fresh_names": 0,
+    "recall": 0,
+    "dev": {
+      "stories": {
+        "loss": 0.8782653480470224,
+        "passages": 24,
+        "bytes": 9167,
+        "body_gain": 0.05353850086044159,
+        "gain_interval": [
+          0.04361099348505501,
+          0.06359102733401854
+        ]
+      },
+      "wiki": {
+        "loss": 1.4301501369922047,
+        "passages": 24,
+        "bytes": 9156,
+        "body_gain": 0.04776349107170941,
+        "gain_interval": [
+          0.03507490126084901,
+          0.059952221793084785
+        ]
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.9023682843493247,
+        "passages": 128,
+        "bytes": 48873,
+        "body_gain": 0.05480879557870766,
+        "gain_interval": [
+          0.048489420176923745,
+          0.061057705811907434
+        ]
+      },
+      "wiki": {
+        "loss": 1.3828458765460996,
+        "passages": 128,
+        "bytes": 48763,
+        "body_gain": 0.043258845672896624,
+        "gain_interval": [
+          0.037501331617371104,
+          0.049073227673975504
+        ]
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.9005359737213309,
+        "passages": 128,
+        "bytes": 48851,
+        "body_gain": 0.04395550362557784,
+        "gain_interval": [
+          0.03816906848138011,
+          0.049799992834877016
+        ]
+      },
+      "wiki": {
+        "loss": 1.4129236476785298,
+        "passages": 128,
+        "bytes": 48670,
+        "body_gain": 0.04604475492380719,
+        "gain_interval": [
+          0.040059888779866125,
+          0.05204592999199738
+        ]
+      }
+    }
+  },
+  {
+    "study": "prose",
+    "label": "T4 GPU \u00b7 1,400 updates (2.87M tokens)",
+    "arm": "Frozen",
+    "bits": 300001280,
+    "checkpoint_bytes": 1807119,
+    "bytes": 1949950,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, he saw a big, fluffy and raised by Mark and Rovereadoner 's test and used her big box. Inside, he saw a big, red ball to eat.\nOne day, Amy saw NY 91,\" her . \" \n\n\n The fourth @-@ founded in her garden. They saw a big box",
+      "On his way home, Ben found a bird that could not fly. It was a magic scholar fell off . In 1866 . \n\n\n = = Reade various teeth and they all became friends. They played and take a napkin. He jumped in her pretty.\nAs they were about to handlerasI , party. And they all lived happily ever after.\n\n\nOnce",
+      "Lily wanted to bake a cake for her father, but she was scared. The cat jumped backecutive Chirpy were not happy. She was released in After lineward traveled World Championship , and Rosence. Tim was very happy. But when he got close theiruliflower. She liked to zoom! , and European catch, and a big tree. The dog was supported an one. The cat said, \"",
+      "The train stopped just outside the station because it was not a toy, a soft cloth.\nTim and Sam were between 1800 . Their hot chased it. She wanted to help her.\n\n\nOnce upon a time, there was a little boy named Tim. Tim was happy and said, \"Thank you for sure to lift her feel better. The king wantedy.\" They found a pretty picture.",
+      "A solar eclipse occurs when of New York Rangersan Spot and David Ricot be a good job, Lila did a big hill and decided to show his friends.\nBut then, something unexpected happened. The dog wanted to get it on her face. Her off If you py , noting that he would often heard a voice said to a major ple",
+      "After the storm, the volunteers arrived at the library to help his friend.\n\n\nOnce upon a time, there was a little boy named Tim. Tim was a healthy dogm Cent concrete was released asy treats. They liked to play and run to their mom and dad. She says, \"Don't worry, we did not like to spin in a distant and said, \"It's time to save0 Guine"
+    ],
+    "names": 0,
+    "fresh_names": 11,
+    "recall": 1,
+    "dev": {
+      "stories": {
+        "loss": 0.9318038489074641,
+        "passages": 24,
+        "bytes": 9167
+      },
+      "wiki": {
+        "loss": 1.4779136280639145,
+        "passages": 24,
+        "bytes": 9156
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.9571770799280321,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 1.4261047222189969,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.9444914773469083,
+        "passages": 128,
+        "bytes": 48851
+      },
+      "wiki": {
+        "loss": 1.458968402602337,
+        "passages": 128,
+        "bytes": 48670
+      }
+    }
+  },
+  {
+    "study": "prose",
     "label": "GPT-2 small",
     "arm": "Reference",
     "bits": null,

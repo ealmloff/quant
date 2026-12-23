@@ -5,8 +5,8 @@ use crate::context_vocab::ContextVocab;
 
 pub struct Teacher {
     pub contexts: ContextVocab,
-    mass: i16,
-    pseudo_counts: Vec<i16>,
+    pub(crate) mass: i16,
+    pub(crate) pseudo_counts: Vec<i16>,
     vocab: usize,
 }
 
