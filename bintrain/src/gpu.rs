@@ -64,6 +64,7 @@ extern "C" {
         att: *mut i32,
     );
     fn bingpu_download_head(g: *mut BinGpu, head_u32: *mut u32, hb: *mut i32);
+    fn bingpu_download_emb(g: *mut BinGpu, emb_u32: *mut u32);
     fn bingpu_snapshot_layer(g: *mut BinGpu, li: i32);
     fn bingpu_restore_layer(g: *mut BinGpu, li: i32);
     fn bingpu_eval_batch(
@@ -86,9 +87,12 @@ extern "C" {
         rb_sched: f64,
         head_rate_sched: f64,
         qkv_budget: i32,
+        freeze_emb: i32,
         freeze_head: i32,
         freeze_body: i32,
         active_layer: i32,
+        use_rownorm: i32,
+        do_update: i32,
         out_flips: *mut u64,
     ) -> f64;
 }
@@ -194,6 +198,8 @@ impl Trainer {
 
     pub fn download(&self, m: &mut Model) {
         unsafe {
+            bingpu_download_emb(self.ptr, m.emb.w.as_mut_ptr() as *mut u32);
+            sync_signs(&mut m.emb);
             bingpu_download_head(self.ptr, m.head.w.as_mut_ptr() as *mut u32, m.hb.as_mut_ptr());
             sync_signs(&mut m.head);
             for (li, ly) in m.layers.iter_mut().enumerate() {
@@ -270,9 +276,12 @@ impl Trainer {
         rb_sched: f64,
         head_rate_sched: f64,
         qkv_budget: bool,
+        freeze_emb: bool,
         freeze_head: bool,
         freeze_body: bool,
         active_layer: Option<usize>,
+        use_rownorm: i32,
+        do_update: bool,
     ) -> (f64, u64) {
         assert!(starts.len() <= self.b_max);
         let has_soft = m.soft.is_some();
@@ -296,9 +305,12 @@ impl Trainer {
                 rb_sched,
                 head_rate_sched,
                 i32::from(qkv_budget),
+                i32::from(freeze_emb),
                 i32::from(freeze_head),
                 i32::from(freeze_body),
                 active_layer.map_or(-1, |l| l as i32),
+                use_rownorm,
+                i32::from(do_update),
                 &mut flips,
             )
         };

@@ -48,7 +48,7 @@ const L: usize = envn(option_env!("BL"), 4);
 const fn envn(v: Option<&str>, def: usize) -> usize { match v { Some(s) => { let b = s.as_bytes(); let (mut i, mut n) = (0, 0); while i < b.len() { n = n * 10 + (b[i] - b'0') as usize; i += 1 } n }, None => def } }
 const H: usize = envn(option_env!("BH"), 4);
 const MH: usize = envn(option_env!("BMH"), 4);
-const T: usize = 32;
+const T: usize = envn(option_env!("BT"), 32);
 const GC: i32 = 1 << 14; // clamp for backward signals
 
 const SPLITMIX_STEP: u64 = 0x9E3779B97F4A7C15;
@@ -442,7 +442,7 @@ impl Lin {
 struct Layer { frozen: Option<(frozen_gates::Gates, frozen_gates::Gates)>, qkv: Lin, ao: Lin, m1: Lin, m2: Lin, att: Vec<i32> } // att = H thresholds then H*T relative biases
 struct Model { gated_decode: bool, active_layer: Option<usize>, recall_strength:i32, soft:Option<soft_targets::Teacher>, rank_fallback:bool, skip:Option<lexical_skip::Skip>, unary_groups:Option<Vec<u8>>, tree:Option<tree_head::Tree>, context_vocab:Option<context_vocab::ContextVocab>, attention_channels:u64, previous_keys:bool, noise: Option<head::Noise>, self_attention_only: bool, attention_fallback: bool, d: usize, w: usize, v: usize, rule: Rule, emb: BitT, layers: Vec<Layer>, head: BitT, hb: Vec<i32>, wa: i32, fin: Option<Lin>, hw: usize, embedding: embedding::Layout }
 
-struct LT { runner:Vec<u32>, q_cache: Option<projection_cache::Cache>, m_cache: Option<projection_cache::Cache>, q: Vec<u64>, qwin: Vec<u64>, y: Vec<u64>, raw1: Vec<u64>, win1: Vec<u64>, mid: Vec<u64>, h: Vec<u64>, hwin: Vec<u64>, raw2: Vec<u64>, win2: Vec<u64>, sel: Vec<u32>, near: Vec<u32>, margins: Vec<majority::Margin> }
+struct LT { runner:Vec<u128>, q_cache: Option<projection_cache::Cache>, m_cache: Option<projection_cache::Cache>, q: Vec<u64>, qwin: Vec<u64>, y: Vec<u64>, raw1: Vec<u64>, win1: Vec<u64>, mid: Vec<u64>, h: Vec<u64>, hwin: Vec<u64>, raw2: Vec<u64>, win2: Vec<u64>, sel: Vec<u128>, near: Vec<u128>, margins: Vec<majority::Margin> }
 struct Tape { soft_rows:[usize;T], skip: Vec<i32>, head_rng: Rng, gs: Vec<i32>, xc: Vec<u64>, zf: Vec<i32>, xs: Vec<u64>, l: Vec<LT>, g: Vec<i32>, gmid: Vec<i32>, gy: Vec<i32>, gq: Vec<i32>, zq: Vec<i32>, za: Vec<i32>, z1: Vec<i32>, z2: Vec<i32>, xb: Vec<i32>, tmp: Vec<i32>, gb: Vec<i32> }
 type Grad = Vec<Vec<i32>>; // tensor ids: 0 emb, 1 head, 2 head bias, then per layer 3+9l: qkv ao m1 m2 weights, their thresholds, attention ints
 
@@ -503,7 +503,7 @@ impl Model {
             let qp = &t.q[p * 3 * w..(p + 1) * 3 * w];
             for h in 0..H {
                 let (qh, th) = (self.part(qp, 0, h), ly.att[h]);
-                let (mut pl, mut cnt, mut sel, mut near) = ([0u64; 8], 0u32, 0u32, 0u32); // bit-sliced per-channel counters
+                let (mut pl, mut cnt, mut sel, mut near) = ([0u64; 8], 0u32, 0u128, 0u128); // bit-sliced per-channel counters
                 let mut best = (i32::MIN, 0);
                 let mut second = (i32::MIN, 0);
                 let first = if self.self_attention_only { p } else { 0 };
@@ -513,19 +513,19 @@ impl Model {
                     let score = dh as i32 - 2 * (qh ^ self.part(kj, 1, h)).count_ones() as i32 + ly.att[H + h * T + (p - j)] - th;
                     if self.attention_fallback && score >= best.0 { second=best; best = (score, j) }
                     else if self.rank_fallback && score>=second.0 {second=(score,j);}
-                    if score.abs() <= self.wa { near |= 1 << j }
+                    if score.abs() <= self.wa { near |= 1u128 << j }
                     if score > 0 {
-                        sel |= 1 << j; cnt += 1;
+                        sel |= 1u128 << j; cnt += 1;
                         let mut c = self.part(kj, 2, h);
                         for b in pl.iter_mut() { let nc = *b & c; *b ^= c; c = nc; if c == 0 { break } }
                     }
                 }
                 if self.rank_fallback {
-                    t.runner[p*H+h] = if cnt==0 && second.0!=i32::MIN && best.0-second.0 <= 2*self.wa {1<<second.1} else {0};
+                    t.runner[p*H+h] = if cnt==0 && second.0!=i32::MIN && best.0-second.0 <= 2*self.wa {1u128<<second.1} else {0};
                 }
                 if self.attention_fallback && cnt == 0 {
                     let j = best.1;
-                    sel = 1 << j;
+                    sel = 1u128 << j;
                     pl[0] = self.part(&t.q[j * 3 * w..(j + 1) * 3 * w], 2, h);
                     cnt = 1;
                 }
@@ -784,12 +784,12 @@ impl Model {
                 let qh = self.part(&t.q[p * 3 * w..(p + 1) * 3 * w], 0, h);
                 let runner=t.runner.get(p*H+h).copied().unwrap_or(0);
                 let rank_vote=if runner!=0 {
-                    let value=|mask:u32| self.part(&t.q[mask.trailing_zeros() as usize*3*w..],2,h);
+                    let value=|mask:u128| self.part(&t.q[mask.trailing_zeros() as usize*3*w..],2,h);
                     routing::route_vote(gyh,value(sel),value(runner))
                 }else{0};
                 for j in 0..=p {
                     let (s, nr) = ((sel >> j) & 1 == 1, (near >> j) & 1 == 1);
-                    let runner_key=runner & (1<<j) != 0;
+                    let runner_key=runner & (1u128<<j) != 0;
                     if !s && !nr && !runner_key { continue }
                     let qj = &t.q[j * 3 * w..(j + 1) * 3 * w];
                     let vj = self.part(qj, 2, h);
@@ -1388,6 +1388,9 @@ fn main() {
         if let Some(g) = &mut gpu_tr {
             let prog = step as f64 / steps as f64;
             let sched = rend + (1.0 - rend) * 0.5 * (1.0 + (std::f64::consts::PI * prog).cos());
+            let use_rn = rown as i32;
+            let accum = (f("accum", 1.0) as usize).max(1);
+            let do_upd = (step + 1) % accum == 0;
             let (loss, flips) = if gpu_verify > 0 {
                 let li = m.active_layer.expect("gpuverify requires rotateblocks=1");
                 let before = g.eval(&m, tr, &gpu_vstarts);
@@ -1402,9 +1405,12 @@ fn main() {
                     rb * sched * mult,
                     f("headrate", r0) * sched,
                     qkv_budget,
+                    frozen_emb,
                     frozen_head,
                     frozen_body,
                     Some(li),
+                    use_rn,
+                    do_upd,
                 );
                 let after = g.eval(&m, tr, &gpu_vstarts);
                 if after < before {
@@ -1427,9 +1433,12 @@ fn main() {
                     rb * sched,
                     f("headrate", r0) * sched,
                     qkv_budget,
+                    frozen_emb,
                     frozen_head,
                     frozen_body,
                     m.active_layer,
+                    use_rn,
+                    do_upd,
                 )
             };
             run += loss;

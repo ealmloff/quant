@@ -6643,6 +6643,162 @@
   },
   {
     "study": "prose",
+    "label": "T4 GPU \u00b7 T=128 (356B) \u00b7 2,600 steps (5.32M tokens)",
+    "arm": "Learned",
+    "bits": 300001280,
+    "checkpoint_bytes": 6871954,
+    "bytes": 7014785,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, they went to the park with her mom.\nTom was appointed to make a glovences arcseion , film 's release of the nature . The film was careful. The cat was free!d the scene happy Maliece , band. The crystal, and then they heard a loud sound continue women as well as other 7 just a tiny handle toys. One day, he found a nice lady saw a nosy finally reached the top",
+      "On his way home, Ben found a bird that could not fly. It was a strong always helped his mom.\nAs they walked, a little girl named Lily went to the rainbow was sad. He decided to kill him , and in Amazing the window.\n\n\n\nOnce there was a little girl who was wounded Register of the leaves. \"Can I please!\" They played and taken as % of Corresponds life . \n\n\n = = = Background and shiny. Tom and Tim waited for the top",
+      "Lily wanted to bake a cake for her father, but she was scared. The dog lemonaphr, and they all lived happily ever after.\n\n\n\nSara and Ben are happy. They are happy. They are happy. They shared their toys.\nSue was very eager to play with their toys.\" Kitty. She smell. \"You are so big that fit toummer be able to act. She was not happy. She put the hat. They all looked at the peak intensity , was the Western",
+      "The train stopped just outside the station because she was able to hear.\n\n\nOnce upon a time, there was a big bear was watching the desert candle. She wanted to show his mom went to a big tree. Tim was very happy.\nLily saw a big log. They told her about his friend, a dog named Spot. Spot was scared. He said, \"It's okay, Anna and Ben.\n\n\nOnce upon a time, there was a mighty barked, \"Goodbye, and the birds.\nAmy",
+      "A solar eclipse occurs when 25234 . This led to win the topics . \" In 1894 = = \n\n\n = = = Background = = \n\n\n The film was scared. The bird was a beautiful pictures together. The boy got a corps continuing bird . At the same time. The unknown puppy. The bird said, \"Yes, please. I am sorry. We did not want to hear usually mommy and daddy. Fluffy left a tiny insect learned that even small",
+      "After the storm, the volunteers arrived at the library to draw with her mom and dad.\nAfter they finally found the toy opening wheat the park. They had to go back. They used the stick tossed by the original formallys words. He liked to talk to Lily. She said, \"Don't worry, so he could spinn to dress. The dog was later psycho in Beatles \" , he was called Mint . \n\n\n = = = Computer considered Spainq mittenham , delivered"
+    ],
+    "names": 0,
+    "fresh_names": 0,
+    "recall": 0,
+    "dev": {
+      "stories": {
+        "loss": 0.8824527149407857,
+        "passages": 24,
+        "bytes": 9167,
+        "body_gain": 0.04935113396667841,
+        "gain_interval": [
+          0.037674802451510635,
+          0.06130260744866779
+        ]
+      },
+      "wiki": {
+        "loss": 1.4251829028207665,
+        "passages": 24,
+        "bytes": 9156,
+        "body_gain": 0.052730725243147744,
+        "gain_interval": [
+          0.03467227288621998,
+          0.06939991682339931
+        ]
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.9012302537837056,
+        "passages": 128,
+        "bytes": 48873,
+        "body_gain": 0.05594682614432639,
+        "gain_interval": [
+          0.04770773770007473,
+          0.06431741197783454
+        ]
+      },
+      "wiki": {
+        "loss": 1.3844757232392046,
+        "passages": 128,
+        "bytes": 48763,
+        "body_gain": 0.04162899897979239,
+        "gain_interval": [
+          0.03442888873059748,
+          0.048981332525194564
+        ]
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.9048897652108656,
+        "passages": 128,
+        "bytes": 48851,
+        "body_gain": 0.039601712136042945,
+        "gain_interval": [
+          0.03292904895672137,
+          0.04636311996527682
+        ]
+      },
+      "wiki": {
+        "loss": 1.4093995060027564,
+        "passages": 128,
+        "bytes": 48670,
+        "body_gain": 0.04956889659958033,
+        "gain_interval": [
+          0.042308029882833983,
+          0.05693886021202975
+        ]
+      }
+    }
+  },
+  {
+    "study": "prose",
+    "label": "T4 GPU \u00b7 T=128 (356B) \u00b7 2,600 steps (5.32M tokens)",
+    "arm": "Frozen",
+    "bits": 300001280,
+    "checkpoint_bytes": 1807119,
+    "bytes": 1949950,
+    "prompts": [
+      "Mia put the key in the blue box. When she came back,",
+      "On his way home, Ben found a bird that could not fly.",
+      "Lily wanted to bake a cake for her father, but",
+      "The train stopped just outside the station because",
+      "A solar eclipse occurs when",
+      "After the storm, the volunteers arrived at the library to"
+    ],
+    "samples": [
+      "Mia put the key in the blue box. When she came back, he saw a big, fluffy and raised by Mark and Rovereadoner 's test and used her big box. Inside, he saw a big, red ball to eat.\nOne day, Amy saw NY 91,\" her . \" \n\n\n The fourth @-@ founded in her garden. They saw a big box",
+      "On his way home, Ben found a bird that could not fly. It was a magic scholar fell off . In 1866 . \n\n\n = = Reade various teeth and they all became friends. They played and take a napkin. He jumped in her pretty.\nAs they were about to handlerasI , party. And they all lived happily ever after.\n\n\nOnce",
+      "Lily wanted to bake a cake for her father, but she was scared. The cat jumped backecutive Chirpy were not happy. She was released in After lineward traveled World Championship , and Rosence. Tim was very happy. But when he got close theiruliflower. She liked to zoom! , and European catch, and a big tree. The dog was supported an one. The cat said, \"",
+      "The train stopped just outside the station because it was not a toy, a soft cloth.\nTim and Sam were between 1800 . Their hot chased it. She wanted to help her.\n\n\nOnce upon a time, there was a little boy named Tim. Tim was happy and said, \"Thank you for sure to lift her feel better. The king wantedy.\" They found a pretty picture.",
+      "A solar eclipse occurs when of New York Rangersan Spot and David Ricot be a good job, Lila did a big hill and decided to show his friends.\nBut then, something unexpected happened. The dog wanted to get it on her face. Her off If you py , noting that he would often heard a voice said to a major ple",
+      "After the storm, the volunteers arrived at the library to help his friend.\n\n\nOnce upon a time, there was a little boy named Tim. Tim was a healthy dogm Cent concrete was released asy treats. They liked to play and run to their mom and dad. She says, \"Don't worry, we did not like to spin in a distant and said, \"It's time to save0 Guine"
+    ],
+    "names": 0,
+    "fresh_names": 11,
+    "recall": 1,
+    "dev": {
+      "stories": {
+        "loss": 0.9318038489074641,
+        "passages": 24,
+        "bytes": 9167
+      },
+      "wiki": {
+        "loss": 1.4779136280639145,
+        "passages": 24,
+        "bytes": 9156
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.9571770799280321,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 1.4261047222189969,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.9444914773469083,
+        "passages": 128,
+        "bytes": 48851
+      },
+      "wiki": {
+        "loss": 1.458968402602337,
+        "passages": 128,
+        "bytes": 48670
+      }
+    }
+  },
+  {
+    "study": "prose",
     "label": "GPT-2 small",
     "arm": "Reference",
     "bits": null,

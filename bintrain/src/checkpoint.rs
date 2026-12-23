@@ -12,13 +12,17 @@ impl Model {
     }
 
     fn header(&self, vocabulary: &[u8]) -> Vec<u8> {
+        self.header_for_t(vocabulary, T)
+    }
+
+    fn header_for_t(&self, vocabulary: &[u8], t_len: usize) -> Vec<u8> {
         let attention = if self.attention_fallback {
             " best-key"
         } else {
             ""
         };
         format!(
-            "BGATES1\n{} {L} {H} {MH} {T} {} {} {} {} {} {:?} {:?}{attention}\n",
+            "BGATES1\n{} {L} {H} {MH} {t_len} {} {} {} {} {} {:?} {:?}{attention}\n",
             self.d,
             self.rule as u8,
             self.hw,
@@ -96,6 +100,7 @@ impl Model {
                 layer_seeds.as_deref(),
                 masks.as_deref_mut(),
                 true,
+                T,
             )?;
             let dict = self
                 .context_vocab
@@ -158,6 +163,7 @@ impl Model {
         layer_seeds: Option<&[u64]>,
         mut masks: Option<&mut [u8]>,
         encode: bool,
+        file_t: usize,
     ) -> io::Result<()> {
         let mut rng = crate::Rng(seed);
         let mut tile = 0;
@@ -208,7 +214,7 @@ impl Model {
                     tile += 1;
                 }
             }
-            offset += 4 * (ly.att.len() + mats.iter().map(|m| m.th.len()).sum::<usize>());
+            offset += 4 * (H + H * file_t + mats.iter().map(|m| m.th.len()).sum::<usize>());
         }
         Ok(())
     }
@@ -253,42 +259,58 @@ impl Model {
         } else {
             (data, None)
         };
-        let header = self.header(vocabulary);
-        let data = if [b"BCZ1", b"BOZ1", b"BGZ1"]
-            .iter()
-            .any(|tag| data.starts_with(*tag))
-        {
-            let mut size = header.len();
-            for id in 0..self.tensor_count() {
-                size += if let Some(t) = self.bits(id) {
-                    8 + 8 * (t.w.len() + t.m.len())
-                } else {
-                    4 * self.ints(id).len()
-                };
-            }
-            if data.starts_with(b"BGZ1") {
-                zstd::bulk::decompress(&data[4..], size)?
-            } else {
-                let dict = self.context_vocab.as_ref().ok_or_else(|| {
-                    io::Error::new(io::ErrorKind::InvalidData, "context vocabulary required")
-                })?;
-                if data.starts_with(b"BOZ1") {
-                    crate::ordinal_codec::decode(
-                        &data,
-                        &header,
-                        &dict.parents,
-                        self.w * 8,
-                        self.v,
-                        size,
-                    )?
-                } else {
-                    crate::context_codec::decode(data, &header, &dict.parents, self.w * 8, size)?
+        let mut file_t = T;
+        let mut header = self.header(vocabulary);
+        let header32 = self.header_for_t(vocabulary, 32);
+        // Support warm-starting a longer-context model (e.g. T=128) from a T=32 checkpoint.
+        let mut try_decode = |hdr: &[u8], ft: usize| -> io::Result<Vec<u8>> {
+            if [b"BCZ1", b"BOZ1", b"BGZ1"]
+                .iter()
+                .any(|tag| data.starts_with(*tag))
+            {
+                let mut size = hdr.len();
+                for id in 0..self.tensor_count() {
+                    size += if let Some(t) = self.bits(id) {
+                        8 + 8 * (t.w.len() + t.m.len())
+                    } else if id >= 3 && id < 3 + 9 * L && (id - 3) % 9 == 8 {
+                        4 * (H + H * ft)
+                    } else {
+                        4 * self.ints(id).len()
+                    };
                 }
+                if data.starts_with(b"BGZ1") {
+                    zstd::bulk::decompress(&data[4..], size)
+                } else {
+                    let dict = self.context_vocab.as_ref().ok_or_else(|| {
+                        io::Error::new(io::ErrorKind::InvalidData, "context vocabulary required")
+                    })?;
+                    if data.starts_with(b"BOZ1") {
+                        crate::ordinal_codec::decode(
+                            &data,
+                            hdr,
+                            &dict.parents,
+                            self.w * 8,
+                            self.v,
+                            size,
+                        )
+                    } else {
+                        crate::context_codec::decode(data.clone(), hdr, &dict.parents, self.w * 8, size)
+                    }
+                }
+            } else {
+                Ok(data.clone())
             }
-        } else {
-            data
         };
-        let mut data = data;
+        let mut data = match try_decode(&header, T) {
+            Ok(d) if d.starts_with(&header) => d,
+            _ if T > 32 => {
+                file_t = 32;
+                header = header32;
+                try_decode(&header, 32)?
+            }
+            Err(e) => return Err(e),
+            Ok(d) => d,
+        };
         if let Some(seed) = seed {
             self.xor_initial_body(
                 &mut data,
@@ -297,6 +319,7 @@ impl Model {
                 layer_seeds.as_deref(),
                 masks.as_deref_mut(),
                 false,
+                file_t,
             )?;
         }
         let invalid = || {
@@ -326,6 +349,23 @@ impl Model {
                     };
                     if !t.nz.is_empty() {
                         t.nz[i / (64 * t.wi)] += i32::from(active);
+                    }
+                }
+            } else if file_t != T && id >= 3 && id < 3 + 9 * L && (id - 3) % 9 == 8 {
+                let att = self.ints(id);
+                for h in 0..H {
+                    att[h] = i32::from_le_bytes(read_number(&mut data)?);
+                }
+                for h in 0..H {
+                    let mut last = 0i32;
+                    for d_i in 0..file_t {
+                        last = i32::from_le_bytes(read_number(&mut data)?);
+                        if d_i < T {
+                            att[H + h * T + d_i] = last;
+                        }
+                    }
+                    for d_i in file_t..T {
+                        att[H + h * T + d_i] = last;
                     }
                 }
             } else {

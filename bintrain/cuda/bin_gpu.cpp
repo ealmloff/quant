@@ -171,9 +171,9 @@ extern "C" __global__ void attend_fwd_k(
     const unsigned long long* __restrict__ QKV, // [B, T, 3 * (D/64)]
     const int* __restrict__ att,                // [H + H*T]
     unsigned long long* __restrict__ Y,         // [B, T, D/64]
-    unsigned int* __restrict__ sel_out,         // [B, T, H]
-    unsigned int* __restrict__ near_out,        // [B, T, H]
-    unsigned int* __restrict__ runner_out,      // [B, T, H]
+    unsigned long long* __restrict__ sel_out,   // [B, T, H, 2]
+    unsigned long long* __restrict__ near_out,  // [B, T, H, 2]
+    unsigned long long* __restrict__ runner_out,// [B, T, H, 2]
     int B, int T, int D, int H,
     int previous_keys, int att_fallback, int rank_fallback, int self_only, int wa)
 {
@@ -193,7 +193,8 @@ extern "C" __global__ void attend_fwd_k(
     int th = att[h];
 
     unsigned long long pl[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-    unsigned int cnt = 0, sel = 0, near = 0;
+    unsigned int cnt = 0;
+    unsigned long long sel0 = 0ULL, sel1 = 0ULL, near0 = 0ULL, near1 = 0ULL;
     int best_s = -2147483647 - 1, best_j = 0;
     int sec_s = -2147483647 - 1, sec_j = 0;
 
@@ -212,9 +213,11 @@ extern "C" __global__ void attend_fwd_k(
             sec_s = score; sec_j = j;
         }
         int as = score >= 0 ? score : -score;
-        if (as <= wa) near |= (1u << j);
+        if (as <= wa) {
+            if (j < 64) near0 |= (1ULL << j); else near1 |= (1ULL << (j - 64));
+        }
         if (score > 0) {
-            sel |= (1u << j);
+            if (j < 64) sel0 |= (1ULL << j); else sel1 |= (1ULL << (j - 64));
             cnt += 1;
             unsigned long long c = get_part(kj_row, 2, h, D, DH);
             #pragma unroll
@@ -226,20 +229,27 @@ extern "C" __global__ void attend_fwd_k(
             }
         }
     }
-    unsigned int runner = 0;
+    unsigned long long run0 = 0ULL, run1 = 0ULL;
     if (rank_fallback) {
-        if (cnt == 0 && sec_s != (-2147483647 - 1) && best_s - sec_s <= 2 * wa)
-            runner = 1u << sec_j;
+        if (cnt == 0 && sec_s != (-2147483647 - 1) && best_s - sec_s <= 2 * wa) {
+            if (sec_j < 64) run0 = 1ULL << sec_j; else run1 = 1ULL << (sec_j - 64);
+        }
     }
     if (att_fallback && cnt == 0) {
         int j = best_j;
-        sel = 1u << j;
+        sel0 = (j < 64) ? (1ULL << j) : 0ULL;
+        sel1 = (j >= 64) ? (1ULL << (j - 64)) : 0ULL;
         pl[0] = get_part(q_base + (size_t)j * 3 * w64, 2, h, D, DH);
         cnt = 1;
     }
-    sel_out[idx] = sel;
-    near_out[idx] = near;
-    if (rank_fallback) runner_out[idx] = runner;
+    sel_out[(size_t)idx * 2] = sel0;
+    sel_out[(size_t)idx * 2 + 1] = sel1;
+    near_out[(size_t)idx * 2] = near0;
+    near_out[(size_t)idx * 2 + 1] = near1;
+    if (rank_fallback) {
+        runner_out[(size_t)idx * 2] = run0;
+        runner_out[(size_t)idx * 2 + 1] = run1;
+    }
 
     unsigned int need = (cnt + 1) >> 1;
     unsigned long long gt = 0ULL, eq = ~0ULL;
@@ -434,12 +444,12 @@ extern "C" __global__ void lin_bwd_post_k(
     }
 }
 
-// 9. Attention backward (1 warp = 32 threads per (b, h); supports DH <= 64)
+// 9. Attention backward (1 warp = 32 threads per (b, h); supports DH <= 64, T <= 128)
 extern "C" __global__ void attend_bwd_k(
     const unsigned long long* __restrict__ QKV, // [B, T, 3 * (D/64)]
-    const unsigned int* __restrict__ sel_arr,   // [B, T, H]
-    const unsigned int* __restrict__ near_arr,  // [B, T, H]
-    const unsigned int* __restrict__ runner_arr,// [B, T, H]
+    const unsigned long long* __restrict__ sel_arr,   // [B, T, H, 2]
+    const unsigned long long* __restrict__ near_arr,  // [B, T, H, 2]
+    const unsigned long long* __restrict__ runner_arr,// [B, T, H, 2]
     const unsigned int* __restrict__ qwin,      // [B, T, 3 * (D/32)]
     const int* __restrict__ gy,                 // [B, T, D]
     __half* __restrict__ zq_fp16,               // [B, T, 3 * D]
@@ -458,7 +468,7 @@ extern "C" __global__ void attend_bwd_k(
     const unsigned long long* q_base = QKV + (size_t)b * T * 3 * w64;
 
     // Each lane owns up to 2 channels: c0 = lane, c1 = lane + 32 (if < DH)
-    int gq_q0[32], gq_q1[32], gq_k0[32], gq_k1[32], gq_v0[32], gq_v1[32];
+    int gq_q0[128], gq_q1[128], gq_k0[128], gq_k1[128], gq_v0[128], gq_v1[128];
     for (int t = 0; t < T; ++t) {
         gq_q0[t] = gq_q1[t] = gq_k0[t] = gq_k1[t] = gq_v0[t] = gq_v1[t] = 0;
     }
@@ -469,19 +479,21 @@ extern "C" __global__ void attend_bwd_k(
     bool has1 = c1 < DH;
 
     for (int p = 0; p < T; ++p) {
-        int ph_idx = (b * T + p) * H + h;
-        unsigned int sel = sel_arr[ph_idx];
-        unsigned int near = near_arr[ph_idx];
-        unsigned int runner = rank_fallback ? runner_arr[ph_idx] : 0u;
+        size_t ph_idx = (size_t)((b * T + p) * H + h) * 2;
+        unsigned long long sel0 = sel_arr[ph_idx], sel1 = sel_arr[ph_idx + 1];
+        unsigned long long near0 = near_arr[ph_idx], near1 = near_arr[ph_idx + 1];
+        unsigned long long run0 = rank_fallback ? runner_arr[ph_idx] : 0ULL;
+        unsigned long long run1 = rank_fallback ? runner_arr[ph_idx + 1] : 0ULL;
+        bool has_runner = (run0 | run1) != 0ULL;
         const int* gyh = gy + ((size_t)b * T + p) * D + h * DH;
         int gy0 = has0 ? gyh[c0] : 0;
         int gy1 = has1 ? gyh[c1] : 0;
         unsigned long long qh = get_part(q_base + (size_t)p * 3 * w64, 0, h, D, DH);
 
         int rank_vote = 0;
-        if (runner != 0u) {
-            int win_j = __ffs(sel) - 1;
-            int run_j = __ffs(runner) - 1;
+        if (has_runner) {
+            int win_j = sel0 ? (__ffsll((long long)sel0) - 1) : (64 + __ffsll((long long)sel1) - 1);
+            int run_j = run0 ? (__ffsll((long long)run0) - 1) : (64 + __ffsll((long long)run1) - 1);
             unsigned long long vw = get_part(q_base + (size_t)win_j * 3 * w64, 2, h, D, DH);
             unsigned long long vr = get_part(q_base + (size_t)run_j * 3 * w64, 2, h, D, DH);
             int d_local = 0;
@@ -493,9 +505,9 @@ extern "C" __global__ void attend_bwd_k(
         }
 
         for (int j = 0; j <= p; ++j) {
-            bool s = ((sel >> j) & 1u) != 0u;
-            bool nr = ((near >> j) & 1u) != 0u;
-            bool rk = ((runner >> j) & 1u) != 0u;
+            bool s = (j < 64) ? (((sel0 >> j) & 1ULL) != 0ULL) : (((sel1 >> (j - 64)) & 1ULL) != 0ULL);
+            bool nr = (j < 64) ? (((near0 >> j) & 1ULL) != 0ULL) : (((near1 >> (j - 64)) & 1ULL) != 0ULL);
+            bool rk = (j < 64) ? (((run0 >> j) & 1ULL) != 0ULL) : (((run1 >> (j - 64)) & 1ULL) != 0ULL);
             if (!s && !nr && !rk) continue;
             const unsigned long long* qj = q_base + (size_t)j * 3 * w64;
             unsigned long long vj = get_part(qj, 2, h, D, DH);
@@ -503,7 +515,7 @@ extern "C" __global__ void attend_bwd_k(
                 if (has0) gq_v0[j] += gy0;
                 if (has1) gq_v1[j] += gy1;
             }
-            if (nr || (runner != 0u && (s || rk))) {
+            if (nr || (has_runner && (s || rk))) {
                 unsigned long long kj = get_part(qj, 1, h, D, DH);
                 int ds_local = 0;
                 if (has0) ds_local += ((vj >> c0) & 1ULL) ? gy0 : -gy0;
@@ -672,6 +684,243 @@ extern "C" __global__ void decay_i32_k(int* __restrict__ acc, size_t n, unsigned
     size_t i = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
     if (i < n) { int a = acc[i]; acc[i] = a - (a >> dec); }
 }
+
+// 17. Pure-GPU per-row RMS + 1024-bin histogram of normalized positive flip scores (ZERO host sync!)
+// Grid: rows blocks, Block: 256 threads. row_offset in rows.
+extern "C" __global__ void row_rms_hist_k(
+    const unsigned int* __restrict__ W,
+    const int* __restrict__ acc,
+    float* __restrict__ row_rms,
+    unsigned int* __restrict__ hist,
+    int row_offset, int cols, int use_rownorm)
+{
+    int lr = blockIdx.x;
+    int r = row_offset + lr;
+    int tid = threadIdx.x;
+    __shared__ float ssum[256];
+    __shared__ unsigned int shist[1024];
+    for (int i = tid; i < 1024; i += 256) shist[i] = 0u;
+
+    size_t base = (size_t)r * cols;
+    float sum2 = 0.0f;
+    if (use_rownorm) {
+        for (int c = tid; c < cols; c += 256) {
+            float a = (float)acc[base + c];
+            sum2 += a * a;
+        }
+    }
+    ssum[tid] = sum2;
+    __syncthreads();
+    if (use_rownorm) {
+        for (int s = 128; s > 0; s >>= 1) {
+            if (tid < s) ssum[tid] += ssum[tid + s];
+            __syncthreads();
+        }
+    }
+    float inv_scale = use_rownorm ? (128.0f / (sqrtf(ssum[0] / (float)cols) + 1.0f)) : 1.0f;
+    if (tid == 0) row_rms[lr] = inv_scale;
+    __syncthreads();
+
+    int w_cols = cols >> 5;
+    size_t w_base = (size_t)r * w_cols;
+    for (int c = tid; c < cols; c += 256) {
+        int bit = (W[w_base + (c >> 5)] >> (c & 31)) & 1;
+        int a = acc[base + c];
+        int s = bit ? a : (a == (-2147483647 - 1) ? 2147483647 : -a);
+        if (s > 0) {
+            int bin;
+            if (use_rownorm) {
+                bin = (int)((float)s * inv_scale);
+                if (bin < 1) bin = 1;
+                if (bin > 1023) bin = 1023;
+            } else {
+                // Log-linear binning for unnormalized int32 scores
+                bin = (int)(log2f((float)s + 1.0f) * 32.0f);
+                if (bin < 1) bin = 1;
+                if (bin > 1023) bin = 1023;
+            }
+            atomicAdd(&shist[bin], 1u);
+        }
+    }
+    __syncthreads();
+    for (int i = tid; i < 1024; i += 256) {
+        if (shist[i]) atomicAdd(&hist[i], shist[i]);
+    }
+}
+
+// 18. Find threshold bin on GPU (1 block, 1 thread): writes tau_info[0]=tau_bin, tau_info[1]=tie_quota
+extern "C" __global__ void find_tau_bin_k(
+    const unsigned int* __restrict__ hist,
+    unsigned int* __restrict__ tau_info,
+    unsigned int quota)
+{
+    if (threadIdx.x != 0) return;
+    unsigned int cum = 0;
+    unsigned int tau_bin = 1024;
+    unsigned int tie_quota = 0;
+    for (int b = 1023; b >= 1; --b) {
+        unsigned int c = hist[b];
+        if (cum + c >= quota) {
+            tau_bin = (unsigned int)b;
+            tie_quota = quota - cum;
+            break;
+        }
+        cum += c;
+    }
+    if (tau_bin == 1024 && cum > 0) {
+        tau_bin = 1;
+        tie_quota = quota;
+    }
+    tau_info[0] = tau_bin;
+    tau_info[1] = tie_quota;
+    tau_info[2] = 0u; // tie_used counter
+}
+
+// 19. Pure-GPU normalized flip apply (1 thread per uint32 word = 32 weights, optional W_fp16 update)
+extern "C" __global__ void apply_flips_norm_k(
+    unsigned int* __restrict__ W,
+    __half* __restrict__ W_fp16,
+    int* __restrict__ acc,
+    const float* __restrict__ row_rms,
+    unsigned int* __restrict__ tau_info,
+    unsigned long long* __restrict__ flip_count,
+    int row_offset, int rows, int cols, int use_rownorm)
+{
+    int w_cols = cols >> 5;
+    size_t lw = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
+    size_t total_w = (size_t)rows * w_cols;
+    if (lw >= total_w) return;
+    unsigned int tau_bin = tau_info[0];
+    if (tau_bin >= 1024u) return;
+    unsigned int tie_quota = tau_info[1];
+
+    int lr = (int)(lw / w_cols);
+    int wc = (int)(lw - (size_t)lr * w_cols);
+    int r = row_offset + lr;
+    size_t w = (size_t)r * w_cols + wc;
+    unsigned int wd = W[w];
+    float inv_scale = row_rms[lr];
+    unsigned int flip_mask = 0u;
+    size_t base = (size_t)r * cols + (size_t)wc * 32;
+    int local_flips = 0;
+
+    #pragma unroll
+    for (int b = 0; b < 32; ++b) {
+        int bit = (wd >> b) & 1;
+        int a = acc[base + b];
+        int s = bit ? a : (a == (-2147483647 - 1) ? 2147483647 : -a);
+        if (s > 0) {
+            unsigned int bin;
+            if (use_rownorm) {
+                int bi = (int)((float)s * inv_scale);
+                bin = (unsigned int)(bi < 1 ? 1 : (bi > 1023 ? 1023 : bi));
+            } else {
+                int bi = (int)(log2f((float)s + 1.0f) * 32.0f);
+                bin = (unsigned int)(bi < 1 ? 1 : (bi > 1023 ? 1023 : bi));
+            }
+            if (bin > tau_bin || (bin == tau_bin && atomicAdd(&tau_info[2], 1u) < tie_quota)) {
+                flip_mask |= (1u << b);
+                acc[base + b] = 0;
+                if (W_fp16) W_fp16[base + b] = __float2half(bit ? -1.0f : 1.0f);
+                local_flips++;
+            }
+        }
+    }
+    if (flip_mask) {
+        W[w] = wd ^ flip_mask;
+        atomicAdd(flip_count, (unsigned long long)local_flips);
+    }
+}
+
+// 20. Initialize latent FP32 weights u from packed 1-bit W: u = bit ? +u_init : -u_init
+extern "C" __global__ void init_latent_k(
+    const unsigned int* __restrict__ W,
+    float* __restrict__ u,
+    float* __restrict__ m,
+    size_t n_words, float u_init)
+{
+    size_t w = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
+    if (w >= n_words) return;
+    unsigned int wd = W[w];
+    size_t base = w * 32;
+    #pragma unroll
+    for (int b = 0; b < 32; ++b) {
+        u[base + b] = ((wd >> b) & 1u) ? u_init : -u_init;
+        m[base + b] = 0.0f;
+    }
+}
+
+// 21. Pure-GPU Binary Latent AdamW (STE) with per-row RMS preconditioning (1 block per row, 256 threads)
+// Reads gradient from int32 acc[rows, cols], updates momentum m and latent u in [-1, 1],
+// flips packed 1-bit W and W_fp16 whenever sign(u) crosses 0, and resets acc = 0.
+extern "C" __global__ void latent_adam_step_k(
+    unsigned int* __restrict__ W,
+    __half* __restrict__ W_fp16,
+    int* __restrict__ acc,
+    float* __restrict__ u,
+    float* __restrict__ m_buf,
+    float* __restrict__ v_row,
+    unsigned long long* __restrict__ flip_count,
+    int rows, int cols, float lr, float beta1, float beta2)
+{
+    int r = blockIdx.x;
+    if (r >= rows) return;
+    int tid = threadIdx.x;
+    __shared__ float ssum[256];
+    size_t base = (size_t)r * cols;
+    float sum2 = 0.0f;
+    for (int c = tid; c < cols; c += 256) {
+        float g = (float)acc[base + c];
+        sum2 += g * g;
+    }
+    ssum[tid] = sum2;
+    __syncthreads();
+    for (int s = 128; s > 0; s >>= 1) {
+        if (tid < s) ssum[tid] += ssum[tid + s];
+        __syncthreads();
+    }
+    __shared__ float s_inv_rms;
+    if (tid == 0) {
+        float rms2 = ssum[0] / (float)cols;
+        float vr = v_row[r];
+        float v_new = (vr == 0.0f) ? rms2 : (beta2 * vr + (1.0f - beta2) * rms2);
+        v_row[r] = v_new;
+        s_inv_rms = (v_new > 1e-8f) ? rsqrtf(v_new + 1e-6f) : 0.0f;
+    }
+    __syncthreads();
+    float inv_rms = s_inv_rms;
+    int w_cols = cols >> 5;
+    size_t w_base = (size_t)r * w_cols;
+    unsigned long long local_flips = 0;
+
+    for (int wc = tid; wc < w_cols; wc += 256) {
+        unsigned int wd = W[w_base + wc];
+        unsigned int flip_mask = 0u;
+        size_t cbase = base + (size_t)wc * 32;
+        #pragma unroll
+        for (int b = 0; b < 32; ++b) {
+            size_t idx = cbase + b;
+            float g = (float)acc[idx];
+            acc[idx] = 0;
+            float g_hat = g * inv_rms;
+            float m_new = beta1 * m_buf[idx] + (1.0f - beta1) * g_hat;
+            m_buf[idx] = m_new;
+            float u_new = u[idx] - lr * m_new;
+            if (u_new > 1.0f) u_new = 1.0f;
+            if (u_new < -1.0f) u_new = -1.0f;
+            u[idx] = u_new;
+            int old_bit = (wd >> b) & 1;
+            int new_bit = (u_new >= 0.0f) ? 1 : 0;
+            if (new_bit != old_bit) {
+                flip_mask |= (1u << b);
+                if (W_fp16) W_fp16[idx] = __float2half(new_bit ? 1.0f : -1.0f);
+                local_flips++;
+            }
+        }
+        if (flip_mask) W[w_base + wc] = wd ^ flip_mask;
+    }
+    if (local_flips) atomicAdd(flip_count, local_flips);
+}
 )CUDA";
 
 struct GpuLin {
@@ -683,6 +932,9 @@ struct GpuLin {
     int* d_th = nullptr;             // [rows]
     int* d_acc = nullptr;            // [rows * cols]
     int* d_th_acc = nullptr;         // [rows]
+    float* d_u = nullptr;            // lazy FP32 latent weights for rown=2
+    float* d_m = nullptr;            // lazy FP32 momentum for rown=2
+    float* d_v_row = nullptr;        // [rows] per-row second moment for rown=2
 };
 
 struct GpuLayer {
@@ -701,9 +953,9 @@ struct GpuLayer {
     unsigned int* d_hwin = nullptr;  // [M, MH*W]
     unsigned int* d_raw2 = nullptr;  // [M, 2*W]
     unsigned int* d_win2 = nullptr;  // [M, 2*W]
-    unsigned int* d_sel = nullptr;   // [M, H]
-    unsigned int* d_near = nullptr;  // [M, H]
-    unsigned int* d_runner = nullptr;// [M, H]
+    unsigned long long* d_sel = nullptr;   // [M, H, 2]
+    unsigned long long* d_near = nullptr;  // [M, H, 2]
+    unsigned long long* d_runner = nullptr;// [M, H, 2]
 };
 
 struct BinGpu {
@@ -728,6 +980,11 @@ struct BinGpu {
     CUfunction fn_apply_flips = nullptr;
     CUfunction fn_scatter_emb = nullptr;
     CUfunction fn_decay_i32 = nullptr;
+    CUfunction fn_row_rms_hist = nullptr;
+    CUfunction fn_find_tau_bin = nullptr;
+    CUfunction fn_apply_flips_norm = nullptr;
+    CUfunction fn_init_latent = nullptr;
+    CUfunction fn_latent_adam = nullptr;
 
     cublasHandle_t cublas = nullptr;
 
@@ -735,10 +992,16 @@ struct BinGpu {
     unsigned int* d_emb_w = nullptr;
     __half* d_emb_w16 = nullptr;     // only if emb trained
     int* d_emb_acc = nullptr;
+    float* d_emb_u = nullptr;
+    float* d_emb_m = nullptr;
+    float* d_emb_v = nullptr;
     unsigned int* d_head_w = nullptr;
     __half* d_head_w16 = nullptr;
     int* d_hb = nullptr;
     int* d_head_acc = nullptr;
+    float* d_head_u = nullptr;
+    float* d_head_m = nullptr;
+    float* d_head_v = nullptr;
     int* d_hb_acc = nullptr;
     int* d_hb_g = nullptr;
 
@@ -768,6 +1031,9 @@ struct BinGpu {
     int* d_scores = nullptr;           // subsample buffer for flip threshold
     size_t scores_cap = 0;
     unsigned long long* d_flip_count = nullptr;
+    float* d_row_rms = nullptr;        // [max_rows] for pure-GPU row-normalized flip
+    unsigned int* d_hist = nullptr;    // [1024]
+    unsigned int* d_tau_info = nullptr;// [4]
     // Snapshot buffers for 1-layer GPU trust-region verify (device-to-device ~0.04ms)
     unsigned int* d_snap_qkv_w = nullptr;
     int* d_snap_qkv_th = nullptr;
@@ -797,6 +1063,32 @@ static void alloc_lin(GpuLin& l, int rows, int cols, int wnd, unsigned int sh) {
 
 static void free_lin(GpuLin& l) {
     cudaFree(l.d_w); cudaFree(l.d_w16); cudaFree(l.d_th); cudaFree(l.d_acc); cudaFree(l.d_th_acc);
+    cudaFree(l.d_u); cudaFree(l.d_m); cudaFree(l.d_v_row);
+}
+
+static void ensure_latent_buf(BinGpu* g, const unsigned int* d_w, float*& d_u, float*& d_m, float*& d_v, int rows, int cols, float u_init) {
+    if (d_u) return;
+    size_t ne = (size_t)rows * cols;
+    CHECK_CUDA(cudaMalloc(&d_u, ne * 4));
+    CHECK_CUDA(cudaMalloc(&d_m, ne * 4));
+    CHECK_CUDA(cudaMalloc(&d_v, (size_t)rows * 4));
+    CHECK_CUDA(cudaMemset(d_v, 0, (size_t)rows * 4));
+    size_t nw = ne / 32;
+    unsigned int gr = (unsigned int)((nw + 255) / 256);
+    void* args[] = {(void*)&d_w, (void*)&d_u, (void*)&d_m, &nw, &u_init};
+    CHECK_CU(cuLaunchKernel(g->fn_init_latent, gr, 1, 1, 256, 1, 1, 0, 0, args, nullptr));
+}
+
+static void gpu_latent_adam_step(
+    BinGpu* g, unsigned int* d_w, __half* d_w16, int* d_acc,
+    float*& d_u, float*& d_m, float*& d_v, int rows, int cols, double lr_d)
+{
+    if (lr_d <= 0.0 || rows == 0 || cols == 0) return;
+    ensure_latent_buf(g, d_w, d_u, d_m, d_v, rows, cols, 0.08f);
+    float lr = (float)lr_d;
+    float beta1 = 0.9f, beta2 = 0.99f;
+    void* args[] = {(void*)&d_w, (void*)&d_w16, (void*)&d_acc, (void*)&d_u, (void*)&d_m, (void*)&d_v, (void*)&g->d_flip_count, &rows, &cols, &lr, &beta1, &beta2};
+    CHECK_CU(cuLaunchKernel(g->fn_latent_adam, (unsigned int)rows, 1, 1, 256, 1, 1, 0, 0, args, nullptr));
 }
 
 static void launch_unpack(BinGpu* g, const unsigned int* bits, __half* out, size_t n_words) {
@@ -986,12 +1278,19 @@ BinGpu* bingpu_create(
     CHECK_CU(cuModuleGetFunction(&g->fn_apply_flips, g->mod, "apply_flips_k"));
     CHECK_CU(cuModuleGetFunction(&g->fn_scatter_emb, g->mod, "scatter_emb_votes_k"));
     CHECK_CU(cuModuleGetFunction(&g->fn_decay_i32, g->mod, "decay_i32_k"));
+    CHECK_CU(cuModuleGetFunction(&g->fn_row_rms_hist, g->mod, "row_rms_hist_k"));
+    CHECK_CU(cuModuleGetFunction(&g->fn_find_tau_bin, g->mod, "find_tau_bin_k"));
+    CHECK_CU(cuModuleGetFunction(&g->fn_apply_flips_norm, g->mod, "apply_flips_norm_k"));
+    CHECK_CU(cuModuleGetFunction(&g->fn_init_latent, g->mod, "init_latent_k"));
+    CHECK_CU(cuModuleGetFunction(&g->fn_latent_adam, g->mod, "latent_adam_step_k"));
 
     CHECK_CUBLAS(cublasCreate(&g->cublas));
     CHECK_CUBLAS(cublasSetMathMode(g->cublas, CUBLAS_TENSOR_OP_MATH));
 
     // Embeddings & head
     CHECK_CUDA(cudaMalloc(&g->d_emb_w, (size_t)emb_rows * g->W * 4));
+    CHECK_CUDA(cudaMalloc(&g->d_emb_acc, (size_t)emb_rows * D * 4));
+    CHECK_CUDA(cudaMemset(g->d_emb_acc, 0, (size_t)emb_rows * D * 4));
     CHECK_CUDA(cudaMalloc(&g->d_head_w, (size_t)V * g->W * 4));
     CHECK_CUDA(cudaMalloc(&g->d_head_w16, (size_t)V * D * 2));
     CHECK_CUDA(cudaMalloc(&g->d_hb, (size_t)V * 4));
@@ -1026,9 +1325,9 @@ BinGpu* bingpu_create(
         CHECK_CUDA(cudaMalloc(&ly.d_hwin, (size_t)M * MH * W * 4));
         CHECK_CUDA(cudaMalloc(&ly.d_raw2, (size_t)M * 2 * W * 4));
         CHECK_CUDA(cudaMalloc(&ly.d_win2, (size_t)M * 2 * W * 4));
-        CHECK_CUDA(cudaMalloc(&ly.d_sel, (size_t)M * H * 4));
-        CHECK_CUDA(cudaMalloc(&ly.d_near, (size_t)M * H * 4));
-        CHECK_CUDA(cudaMalloc(&ly.d_runner, (size_t)M * H * 4));
+        CHECK_CUDA(cudaMalloc(&ly.d_sel, (size_t)M * H * 16));
+        CHECK_CUDA(cudaMalloc(&ly.d_near, (size_t)M * H * 16));
+        CHECK_CUDA(cudaMalloc(&ly.d_runner, (size_t)M * H * 16));
     }
 
     CHECK_CUDA(cudaMalloc(&g->d_xs, (size_t)(L + 1) * M * W * 4));
@@ -1047,6 +1346,10 @@ BinGpu* bingpu_create(
     size_t max_w = std::max({(size_t)3 * D * D, (size_t)2 * D * MH * D, (size_t)V * D});
     CHECK_CUDA(cudaMalloc(&g->d_dgw32, max_w * 4));
     CHECK_CUDA(cudaMalloc(&g->d_flip_count, 8));
+    int max_rows = std::max({3 * D, MH * D, V, emb_rows});
+    CHECK_CUDA(cudaMalloc(&g->d_row_rms, (size_t)max_rows * 4));
+    CHECK_CUDA(cudaMalloc(&g->d_hist, 1024 * 4));
+    CHECK_CUDA(cudaMalloc(&g->d_tau_info, 16));
     CHECK_CUDA(cudaMalloc(&g->d_snap_qkv_w, (size_t)3 * D * (D / 32) * 4));
     CHECK_CUDA(cudaMalloc(&g->d_snap_qkv_th, (size_t)3 * D * 4));
     CHECK_CUDA(cudaMalloc(&g->d_snap_ao_w, (size_t)2 * D * (D / 32) * 4));
@@ -1071,14 +1374,17 @@ void bingpu_destroy(BinGpu* g) {
         cudaFree(ly.d_sel); cudaFree(ly.d_near); cudaFree(ly.d_runner);
     }
     cudaFree(g->d_emb_w); cudaFree(g->d_emb_w16); cudaFree(g->d_emb_acc);
+    cudaFree(g->d_emb_u); cudaFree(g->d_emb_m); cudaFree(g->d_emb_v);
     cudaFree(g->d_head_w); cudaFree(g->d_head_w16); cudaFree(g->d_hb);
     cudaFree(g->d_head_acc); cudaFree(g->d_hb_acc); cudaFree(g->d_hb_g);
+    cudaFree(g->d_head_u); cudaFree(g->d_head_m); cudaFree(g->d_head_v);
     cudaFree(g->d_soft_pseudo);
     cudaFree(g->d_xs); cudaFree(g->d_emb_ids); cudaFree(g->d_tgts); cudaFree(g->d_soft_rows);
     cudaFree(g->d_losses); cudaFree(g->d_err16);
     cudaFree(g->d_g); cudaFree(g->d_gmid); cudaFree(g->d_gy);
     cudaFree(g->d_z16); cudaFree(g->d_x16); cudaFree(g->d_gin32); cudaFree(g->d_dgw32);
     cudaFree(g->d_scores); cudaFree(g->d_flip_count);
+    cudaFree(g->d_row_rms); cudaFree(g->d_hist); cudaFree(g->d_tau_info);
     cudaFree(g->d_snap_qkv_w); cudaFree(g->d_snap_qkv_th);
     cudaFree(g->d_snap_ao_w); cudaFree(g->d_snap_ao_th);
     cudaFree(g->d_snap_m1_w); cudaFree(g->d_snap_m1_th);
@@ -1156,6 +1462,29 @@ void bingpu_download_layer(
 void bingpu_download_head(BinGpu* g, unsigned int* head_u32, int* hb) {
     CHECK_CUDA(cudaMemcpy(head_u32, g->d_head_w, (size_t)g->V * g->W * 4, cudaMemcpyDeviceToHost));
     CHECK_CUDA(cudaMemcpy(hb, g->d_hb, (size_t)g->V * 4, cudaMemcpyDeviceToHost));
+}
+
+void bingpu_download_emb(BinGpu* g, unsigned int* emb_u32) {
+    CHECK_CUDA(cudaMemcpy(emb_u32, g->d_emb_w, (size_t)g->emb_rows * g->W * 4, cudaMemcpyDeviceToHost));
+}
+
+static void gpu_flip_topk_norm(
+    BinGpu* g, unsigned int* d_w, __half* d_w16, int* d_acc,
+    int row_offset, int rows, int cols, size_t quota, int use_rownorm)
+{
+    if (quota == 0 || rows == 0 || cols == 0) return;
+    CHECK_CUDA(cudaMemset(g->d_hist, 0, 1024 * 4));
+    void* hargs[] = {(void*)&d_w, (void*)&d_acc, (void*)&g->d_row_rms, (void*)&g->d_hist, &row_offset, &cols, &use_rownorm};
+    CHECK_CU(cuLaunchKernel(g->fn_row_rms_hist, (unsigned int)rows, 1, 1, 256, 1, 1, 0, 0, hargs, nullptr));
+
+    unsigned int q32 = (unsigned int)std::min<size_t>(quota, 0xffffffffu);
+    void* targs[] = {(void*)&g->d_hist, (void*)&g->d_tau_info, &q32};
+    CHECK_CU(cuLaunchKernel(g->fn_find_tau_bin, 1, 1, 1, 1, 1, 1, 0, 0, targs, nullptr));
+
+    size_t total_w = (size_t)rows * (cols / 32);
+    unsigned int gr = (unsigned int)((total_w + 255) / 256);
+    void* aargs[] = {(void*)&d_w, (void*)&d_w16, (void*)&d_acc, (void*)&g->d_row_rms, (void*)&g->d_tau_info, (void*)&g->d_flip_count, &row_offset, &rows, &cols, &use_rownorm};
+    CHECK_CU(cuLaunchKernel(g->fn_apply_flips_norm, gr, 1, 1, 256, 1, 1, 0, 0, aargs, nullptr));
 }
 
 void bingpu_snapshot_layer(BinGpu* g, int li) {
@@ -1268,7 +1597,8 @@ double bingpu_train_step(
     const unsigned int* soft_rows, int soft_mass,
     double scale, unsigned int dec,
     double r0_sched, double rb_sched, double head_rate_sched,
-    int qkv_budget, int freeze_head, int freeze_body, int active_layer,
+    int qkv_budget, int freeze_emb, int freeze_head, int freeze_body,
+    int active_layer, int use_rownorm, int do_update,
     unsigned long long* out_flips)
 {
     int M = B * g->T;
@@ -1340,12 +1670,12 @@ double bingpu_train_step(
     }
 
     // Backward through layers L-1 .. 0
-    if (!freeze_body) {
-        int min_l = (active_layer >= 0) ? active_layer : 0;
+    if (!freeze_body || !freeze_emb) {
+        int min_l = (!freeze_emb) ? 0 : ((active_layer >= 0) ? active_layer : 0);
         for (int li = g->L - 1; li >= min_l; --li) {
             auto& ly = g->layers[li];
             unsigned int* inp = g->d_xs + (size_t)li * M * W;
-            bool do_votes = (active_layer < 0 || active_layer == li);
+            bool do_votes = !freeze_body && (active_layer < 0 || active_layer == li);
 
             // Gate 2 backward -> gmid, z2 (in d_z16)
             {
@@ -1418,8 +1748,8 @@ double bingpu_train_step(
                 for (int i = 0; i < att_n; ++i) aa[i] = (aa[i] - (aa[i] >> dec)) + ag[i];
                 CHECK_CUDA(cudaMemcpy(ly.d_att_acc, aa.data(), att_n * 4, cudaMemcpyHostToDevice));
             }
-            // QKV backward -> g += gb (unless this is the lowest layer needed)
-            if (li > min_l) {
+            // QKV backward -> g += gb (unless this is the lowest layer needed and emb is frozen)
+            if (li > min_l || !freeze_emb) {
                 launch_gemm_bwd(g, ly.qkv, g->d_z16, M);
                 int total = M * D;
                 unsigned int gr = (unsigned int)((total + 255) / 256);
@@ -1430,39 +1760,82 @@ double bingpu_train_step(
                 CHECK_CU(cuLaunchKernel(g->fn_lin_bwd_post, gr, 1, 1, 256, 1, 1, 0, 0, args, nullptr));
             }
         }
+        if (!freeze_emb) {
+            size_t emb_ne = (size_t)g->emb_rows * D;
+            unsigned int gr_d = (unsigned int)((emb_ne + 255) / 256);
+            void* dargs[] = {(void*)&g->d_emb_acc, &emb_ne, &dec};
+            CHECK_CU(cuLaunchKernel(g->fn_decay_i32, gr_d, 1, 1, 256, 1, 1, 0, 0, dargs, nullptr));
+            int total = M * D;
+            unsigned int gr_s = (unsigned int)((total + 255) / 256);
+            void* sargs[] = {(void*)&g->d_emb_ids, (void*)&g->d_g, (void*)&g->d_emb_acc, &M, &D};
+            CHECK_CU(cuLaunchKernel(g->fn_scatter_emb, gr_s, 1, 1, 256, 1, 1, 0, 0, sargs, nullptr));
+        }
     }
 
-    // Apply weight & threshold flips
+    // Apply weight & threshold flips (pure GPU, zero host nth_element!)
     unsigned long long flips = 0;
-    if (train_head && head_rate_sched > 0.0) {
-        size_t len = (size_t)g->V * D;
-        size_t k = std::max<size_t>(1, (size_t)std::ceil((double)len * head_rate_sched));
-        flips += update_bits_slice(g, g->d_head_w, g->d_head_w16, g->d_head_acc, 0, len, k);
-        update_ints_host(g->d_hb, g->d_hb_acc, g->V, rb_sched);
-    }
-    if (!freeze_body && r0_sched > 0.0) {
-        int l0 = (active_layer >= 0) ? active_layer : 0;
-        int l1 = (active_layer >= 0) ? active_layer : (g->L - 1);
-        for (int li = l0; li <= l1; ++li) {
-            auto& ly = g->layers[li];
-            GpuLin* lins[4] = {&ly.qkv, &ly.ao, &ly.m1, &ly.m2};
-            for (int j = 0; j < 4; ++j) {
-                GpuLin& l = *lins[j];
-                size_t len = (size_t)l.rows * l.cols;
-                size_t k = std::max<size_t>(1, (size_t)std::ceil((double)len * r0_sched));
-                if (j == 0 && qkv_budget) {
-                    size_t part = len / 3;
-                    for (int q = 0; q < 3; ++q) {
-                        size_t qk = k / 3 + (q < (int)(k % 3) ? 1 : 0);
-                        flips += update_bits_slice(g, l.d_w, l.d_w16, l.d_acc, q * part, part, qk);
-                    }
-                } else {
-                    flips += update_bits_slice(g, l.d_w, l.d_w16, l.d_acc, 0, len, k);
-                }
-                if (rb_sched > 0.0) update_ints_host(l.d_th, l.d_th_acc, l.rows, rb_sched);
+    if (do_update) {
+        CHECK_CUDA(cudaMemset(g->d_flip_count, 0, 8));
+        if (use_rownorm == 2) {
+            if (!freeze_emb && r0_sched > 0.0) {
+                gpu_latent_adam_step(g, g->d_emb_w, nullptr, g->d_emb_acc, g->d_emb_u, g->d_emb_m, g->d_emb_v, g->emb_rows, D, r0_sched);
             }
-            if (rb_sched > 0.0) update_ints_host(ly.d_att, ly.d_att_acc, g->H + g->H * g->T, rb_sched);
+            if (train_head && head_rate_sched > 0.0) {
+                gpu_latent_adam_step(g, g->d_head_w, g->d_head_w16, g->d_head_acc, g->d_head_u, g->d_head_m, g->d_head_v, g->V, D, head_rate_sched);
+                if (rb_sched > 0.0) update_ints_host(g->d_hb, g->d_hb_acc, g->V, rb_sched);
+            }
+            if (!freeze_body && r0_sched > 0.0) {
+                int l0 = (active_layer >= 0) ? active_layer : 0;
+                int l1 = (active_layer >= 0) ? active_layer : (g->L - 1);
+                for (int li = l0; li <= l1; ++li) {
+                    auto& ly = g->layers[li];
+                    GpuLin* lins[4] = {&ly.qkv, &ly.ao, &ly.m1, &ly.m2};
+                    for (int j = 0; j < 4; ++j) {
+                        GpuLin& l = *lins[j];
+                        gpu_latent_adam_step(g, l.d_w, l.d_w16, l.d_acc, l.d_u, l.d_m, l.d_v_row, l.rows, l.cols, r0_sched);
+                        if (rb_sched > 0.0) update_ints_host(l.d_th, l.d_th_acc, l.rows, rb_sched);
+                    }
+                    if (rb_sched > 0.0) update_ints_host(ly.d_att, ly.d_att_acc, g->H + g->H * g->T, rb_sched);
+                }
+            }
+        } else {
+            if (!freeze_emb && r0_sched > 0.0) {
+                size_t len = (size_t)g->emb_rows * D;
+                size_t k = std::max<size_t>(1, (size_t)std::ceil((double)len * r0_sched));
+                gpu_flip_topk_norm(g, g->d_emb_w, nullptr, g->d_emb_acc, 0, g->emb_rows, D, k, use_rownorm);
+            }
+            if (train_head && head_rate_sched > 0.0) {
+                size_t len = (size_t)g->V * D;
+                size_t k = std::max<size_t>(1, (size_t)std::ceil((double)len * head_rate_sched));
+                gpu_flip_topk_norm(g, g->d_head_w, g->d_head_w16, g->d_head_acc, 0, g->V, D, k, use_rownorm);
+                if (rb_sched > 0.0) update_ints_host(g->d_hb, g->d_hb_acc, g->V, rb_sched);
+            }
+            if (!freeze_body && r0_sched > 0.0) {
+                int l0 = (active_layer >= 0) ? active_layer : 0;
+                int l1 = (active_layer >= 0) ? active_layer : (g->L - 1);
+                for (int li = l0; li <= l1; ++li) {
+                    auto& ly = g->layers[li];
+                    GpuLin* lins[4] = {&ly.qkv, &ly.ao, &ly.m1, &ly.m2};
+                    for (int j = 0; j < 4; ++j) {
+                        GpuLin& l = *lins[j];
+                        size_t len = (size_t)l.rows * l.cols;
+                        size_t k = std::max<size_t>(1, (size_t)std::ceil((double)len * r0_sched));
+                        if (j == 0 && qkv_budget) {
+                            int part_rows = l.rows / 3;
+                            for (int q = 0; q < 3; ++q) {
+                                size_t qk = k / 3 + (q < (int)(k % 3) ? 1 : 0);
+                                gpu_flip_topk_norm(g, l.d_w, l.d_w16, l.d_acc, q * part_rows, part_rows, l.cols, qk, use_rownorm);
+                            }
+                        } else {
+                            gpu_flip_topk_norm(g, l.d_w, l.d_w16, l.d_acc, 0, l.rows, l.cols, k, use_rownorm);
+                        }
+                        if (rb_sched > 0.0) update_ints_host(l.d_th, l.d_th_acc, l.rows, rb_sched);
+                    }
+                    if (rb_sched > 0.0) update_ints_host(ly.d_att, ly.d_att_acc, g->H + g->H * g->T, rb_sched);
+                }
+            }
         }
+        CHECK_CUDA(cudaMemcpy(&flips, g->d_flip_count, 8, cudaMemcpyDeviceToHost));
     }
     if (out_flips) *out_flips = flips;
 

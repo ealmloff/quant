@@ -181,6 +181,12 @@ def update():
             "learned",
             "frozen",
         ),
+        (
+            "gpu-t128",
+            "T4 GPU · T=128 (356B) · 2,600 steps (5.32M tokens)",
+            "learned",
+            "frozen",
+        ),
     ]
     files = ROOT / "coordinate-seven"
     selected = {"selected", "query", "mlp"}
