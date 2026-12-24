@@ -329,6 +329,35 @@ def update():
                         for key in ("q", "k", "v", "ao", "m1", "m2")
                     ]
             rows.append(result)
+    path = ROOT / "binlm-v3"
+    if (path / "learned-test.json").exists():
+        packed = path / "model_packed.npz"
+        tok_file = path / "tokenizer.json"
+        ckpt_bytes = packed.stat().st_size if packed.exists() else 15_550_000
+        tok_bytes = tok_file.stat().st_size if tok_file.exists() else 0
+        fact_rows = read(path / "learned-facts.json")
+        single_f = [r for r in fact_rows if r["id"].startswith("single-")]
+        binding_f = [r for r in fact_rows if r["id"].startswith("binding-")]
+        rows.append(
+            {
+                "study": "prose",
+                "label": "BinLM-v3 · 121.6M 1-bit (15.5 MB packed, exact int)",
+                "arm": "Learned",
+                "bits": 121634816,
+                "checkpoint_bytes": ckpt_bytes,
+                "bytes": ckpt_bytes + tok_bytes,
+                "dev": aggregate(path, "learned", "dev"),
+                "test": aggregate(path, "learned", "test"),
+                "confirm": aggregate(path, "learned", "confirm"),
+                "names": names(path / "learned-names.json"),
+                "fresh_names": names(path / "learned-fresh-names.json"),
+                "facts": {
+                    "single": sum(r["both"] for r in single_f),
+                    "binding": sum(r["both"] for r in binding_f),
+                },
+                "samples": read(path / "learned-test.json")["samples"],
+            }
+        )
     path = ROOT / "benchmark"
     gpt = prior["GPT-2 small", "Reference"]
     gpt.update(

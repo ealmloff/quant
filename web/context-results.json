@@ -6799,6 +6799,64 @@
   },
   {
     "study": "prose",
+    "label": "BinLM-v3 \u00b7 121.6M 1-bit (15.5 MB packed, exact int)",
+    "arm": "Learned",
+    "bits": 121634816,
+    "checkpoint_bytes": 15549498,
+    "bytes": 16098035,
+    "dev": {
+      "stories": {
+        "loss": 0.5379022893929567,
+        "passages": 24,
+        "bytes": 9167
+      },
+      "wiki": {
+        "loss": 1.086525729984735,
+        "passages": 24,
+        "bytes": 9156
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.5657359557147599,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 1.0370626652161516,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.5637514580919131,
+        "passages": 128,
+        "bytes": 48851
+      },
+      "wiki": {
+        "loss": 1.0708494375686222,
+        "passages": 128,
+        "bytes": 48670
+      }
+    },
+    "names": 25,
+    "fresh_names": 21,
+    "facts": {
+      "single": 3,
+      "binding": 3
+    },
+    "samples": [
+      "Mia put the key in the blue box. When she came back, she saw the box and said, \"I will help you fix it.\" The box opened and saw the box. Inside, there were many toys inside. They were both very happy.\nMia was so happy! She said, \"Thank you, Mia! I found a magic box!\" The other toys were happy and played with the magic things together.",
+      "On his way home, Ben found a bird that could not fly. He was sad and wanted to help his friend.\n\"Hi, bird!\" said the bird. \"Do you want to play with me?\" The bird replied, \"Yes, I have a fun race. I want to go too!\"\nBut Ben was too fast. He did not want to be fast. He wanted to win the race. But he was hard, but he was only faster. He tried again and again, but he could not catch the bird. He",
+      "Lily wanted to bake a cake for her father, but she was still scared of the cake. She told her mom and dad about the cake and the cake.\n\"Can I have the cake, please?\" Lily asked.\n\"Of course, Tom. You can have the cake, you can make a cake. Can you help me?\" Tom said.\n\"Of course, Lily. Can you help me?\" Lily asked.\n\"Of course, it is time for a birthday party?\" Tom said.\nLily and Tom",
+      "The train stopped just outside the station because it was very big.\nBut then, something unexpected happened! The train was not a real train that was a new train. It was a magic train, and it made a plan. The other train started to fly! But then, something unexpected happened. The train started to move! It went very far and it was a magic train in the town.\nThe jet was surprised! It was a new toy and said, \"Thank you, big plane! I am very",
+      "A solar eclipse occurs when the dwarfs in the Pinaforeate orelligae are in the stomaching the glaciers , but it is almost altered to the water 's diverge in the water 's upper atmosphere and the visible vein . \n\n The tyramite is considered a useful animal to identify with the Odypensis of this . It is largely important that of the many species , including other macies .",
+      "After the storm, the volunteers arrived at the library to see the same kitchen and the people to do many things."
+    ]
+  },
+  {
+    "study": "prose",
     "label": "GPT-2 small",
     "arm": "Reference",
     "bits": null,
