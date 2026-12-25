@@ -6802,49 +6802,49 @@
     "label": "BinLM-v3 \u00b7 121.6M 1-bit (15.5 MB packed, exact int)",
     "arm": "Learned",
     "bits": 121634816,
-    "checkpoint_bytes": 15549498,
-    "bytes": 16098035,
+    "checkpoint_bytes": 15550000,
+    "bytes": 16098537,
     "dev": {
       "stories": {
-        "loss": 0.5379022893929567,
+        "loss": 0.527980198136616,
         "passages": 24,
         "bytes": 9167
       },
       "wiki": {
-        "loss": 1.086525729984735,
+        "loss": 1.0788466160658823,
         "passages": 24,
         "bytes": 9156
       }
     },
     "test": {
       "stories": {
-        "loss": 0.5657359557147599,
+        "loss": 0.5611564418149644,
         "passages": 128,
         "bytes": 48873
       },
       "wiki": {
-        "loss": 1.0370626652161516,
+        "loss": 1.0197907676403095,
         "passages": 128,
         "bytes": 48763
       }
     },
     "confirm": {
       "stories": {
-        "loss": 0.5637514580919131,
+        "loss": 0.5629351701939675,
         "passages": 128,
         "bytes": 48851
       },
       "wiki": {
-        "loss": 1.0708494375686222,
+        "loss": 1.0498567197512425,
         "passages": 128,
         "bytes": 48670
       }
     },
-    "names": 25,
-    "fresh_names": 21,
+    "names": 27,
+    "fresh_names": 24,
     "facts": {
-      "single": 3,
-      "binding": 3
+      "single": 2,
+      "binding": 2
     },
     "samples": [
       "Mia put the key in the blue box. When she came back, she saw the box and said, \"I will help you fix it.\" The box opened and saw the box. Inside, there were many toys inside. They were both very happy.\nMia was so happy! She said, \"Thank you, Mia! I found a magic box!\" The other toys were happy and played with the magic things together.",
