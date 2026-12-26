@@ -6857,6 +6857,64 @@
   },
   {
     "study": "prose",
+    "label": "BinLM-v5 \u00b7 180.4M 2-bit-plane (46.0 MB packed, exact int BMMA)",
+    "arm": "Learned",
+    "bits": 360710144,
+    "checkpoint_bytes": 46009736,
+    "bytes": 46009736,
+    "dev": {
+      "stories": {
+        "loss": 0.4544610836727741,
+        "passages": 24,
+        "bytes": 9167
+      },
+      "wiki": {
+        "loss": 0.9895018531329354,
+        "passages": 24,
+        "bytes": 9156
+      }
+    },
+    "test": {
+      "stories": {
+        "loss": 0.48867386292301923,
+        "passages": 128,
+        "bytes": 48873
+      },
+      "wiki": {
+        "loss": 0.936018526569998,
+        "passages": 128,
+        "bytes": 48763
+      }
+    },
+    "confirm": {
+      "stories": {
+        "loss": 0.4856734693493292,
+        "passages": 128,
+        "bytes": 48851
+      },
+      "wiki": {
+        "loss": 0.958130306371654,
+        "passages": 128,
+        "bytes": 48670
+      }
+    },
+    "names": 30,
+    "fresh_names": 22,
+    "facts": {
+      "single": 4,
+      "binding": 2
+    },
+    "samples": [
+      "Mia put the key in the blue box. When she came back, she saw that the key was open. She was very curious and wanted to show her mommy. So, Mia went to her mommy and asked, \"Mommy, can I open the box?\" Her mommy said, \"Yes, you can!\"\nMia and her mommy took the key and closed the box. Mia was very happy and excited. She put the key in the box and went inside the box. The box opened, and a big, colorful box came out! Mia and",
+      "On his way home, Ben found a bird that could not fly. He was sad because he lost his toy.\nBen's mom told him not to be sad. He said, \"Tim, you should not be careless and not disturb your toy. It is just a big bear.\" Ben was sad and wanted to help. He asked his mom, \"Can I have my toy, please?\"\nHis mom said, \"Yes, you can have it, Ben. Let's get it. But you have to be careful.\"\nBen worked",
+      "Lily wanted to bake a cake for her father, but she was worried. She was very unhappy and said, \"What can I do? I am hungry. I am hungry and I want to bake cookies!\"\nHer mother smiled and said, \"I'm sorry, Lily. I will help you. I will try to bake cookies.\"\nLily took out her baby brother, Tom, and he was very happy. He said, \"Thank you, Lily, for your baby sister. I love you and my baby sister.",
+      "The train stopped just outside the station because it was a big train. Amy was so happy and said, \"Thank you, Tom! You did a great job.\"\nAmy and Tom went to the station to look for the train. They put the train on the train and waited for the train to come back. They were both very happy and their trip was ready to go.",
+      "A solar eclipse occurs when the sun becomes dark , while the gull is similar to the other storms . \n\n = = Cyclonic and medium = = \n\n Cyclonic originates from the Cyclonic @-@ Sabegrops , as of 1905 , the exact date of the second season of the JTWC began in the 1980s . It is an A & M , EE and a 5 @.@ 1 \u2013 0 @.@ 1 \u2013 0 @.@ 06 mm and",
+      "After the storm, the volunteers arrived at the library to cover the world. The tummy helped the job. The tummy was not happy. The tummy acted for the tummy and they went home to eat the tummy. The tummy was very happy, and they continued to eat dinner."
+    ]
+  },
+  {
+    "study": "prose",
     "label": "GPT-2 small",
     "arm": "Reference",
     "bits": null,

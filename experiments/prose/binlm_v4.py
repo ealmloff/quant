@@ -260,11 +260,14 @@ class BinLMV4(nn.Module):
                 blk.mlp.up12.weight.clamp_(-1.5, 1.5)
                 blk.mlp.down.weight.clamp_(-1.5, 1.5)
 
-    def forward(self, ids: torch.Tensor, tau: float = 1.0, exact_int: bool = False) -> torch.Tensor:
+    def forward(self, ids: torch.Tensor, tau: float = 1.0, exact_int: bool = False, grad_ckpt: bool = False) -> torch.Tensor:
         e_bin = sign_ste(self.emb)
         r = F.embedding(ids, e_bin) * 16.0
         for blk in self.blocks:
-            r = blk(r, tau=tau, exact_int=exact_int)
+            if grad_ckpt and self.training and not exact_int:
+                r = torch.utils.checkpoint.checkpoint(blk, r, tau, exact_int, use_reentrant=False)
+            else:
+                r = blk(r, tau=tau, exact_int=exact_int)
         x_final = self.final_bin(r, tau=tau, exact_int=exact_int)
         hw_bin = sign_ste(self.head_w).to(x_final.dtype)
         logits_int = F.linear(x_final, hw_bin)
@@ -401,6 +404,7 @@ def main():
     ap.add_argument("--teacher", default="")
     ap.add_argument("--kd-alpha", type=float, default=0.5)
     ap.add_argument("--resume", default="")
+    ap.add_argument("--grad-ckpt", action="store_true")
     ap.add_argument("--eval-every", type=int, default=400)
     ap.add_argument("--out", default="/home/ubuntu/prose-data/runs/binlm_v4")
     args = ap.parse_args()
@@ -470,7 +474,7 @@ def main():
             bt = torch.from_numpy(bnp).to(device, non_blocking=True)
             inp, tgt = bt[:, :-1], bt[:, 1:]
             with torch.amp.autocast("cuda", dtype=torch.float16):
-                logits = model(inp, tau=tau, exact_int=False)
+                logits = model(inp, tau=tau, exact_int=False, grad_ckpt=args.grad_ckpt)
                 ce = F.cross_entropy(logits.reshape(-1, vocab), tgt.reshape(-1))
                 if teacher is not None and args.kd_alpha > 0:
                     with torch.no_grad():
