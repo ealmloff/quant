@@ -225,7 +225,7 @@ def main():
     ap.add_argument("--batch-size", type=int, default=16)
     ap.add_argument("--grad-accum", type=int, default=4)
     ap.add_argument("--steps", type=int, default=3500)
-    ap.add_argument("--lr", type=float, default=2.5e-3)
+    ap.add_argument("--lr", type=float, default=1.5e-3)
     ap.add_argument("--min-lr", type=float, default=1e-4)
     ap.add_argument("--wiki-frac", type=float, default=0.72)
     ap.add_argument("--eval-every", type=int, default=250)
@@ -305,8 +305,8 @@ def main():
                     t_logits = teacher(x)
                 T_kd = 1.5
                 kl = F.kl_div(
-                    F.log_softmax(logits.float() / T_kd, dim=-1),
-                    F.softmax(t_logits.float() / T_kd, dim=-1),
+                    F.log_softmax(logits.reshape(-1, logits.size(-1)).float() / T_kd, dim=-1),
+                    F.softmax(t_logits.reshape(-1, t_logits.size(-1)).float() / T_kd, dim=-1),
                     reduction="batchmean",
                 ) * (T_kd * T_kd)
                 loss = (0.4 * ce + 0.6 * kl) / args.grad_accum
