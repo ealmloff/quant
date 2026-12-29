@@ -1067,6 +1067,8 @@
     <div class="io-box">
       <div class="io-lbl">SCALING:</div>
       <div class="io-mono"><strong>Monarch-2b dominates the entire 1.8–7.4 MB scaling frontier:</strong> <strong>-0.0761 bpb per 2× MB</strong> (α=0.082, 61% steeper than dense W2A4's -0.0472). At <strong>6.92 MB</strong>, Monarch-2b hits <strong>1.2653 test (1.5924 Wiki)</strong> — beating dense W2A4 (1.2999), Float Q4_K (1.3082), and even unquantized FP16 (1.3052 at 26.5 MB) while matching Q4_K's quality in <strong>1.64× fewer bytes (4.53 vs 7.44 MB)</strong>!</div>
+      <div class="io-lbl">LOOPED:</div>
+      <div class="io-mono"><strong>Looped Monarch-2b (per-loop RMSNorms + loop embeddings):</strong> Reusing unique blocks across loops improves fixed-byte quality (<code>3u×4lp</code> = 12 eff. L @ <strong>3.19 MB</strong> → <strong>1.3388</strong> vs <code>3u×2lp</code> → 1.3443; <code>2u×4lp D=768</code> @ <strong>3.68 MB</strong> → <strong>1.3304</strong>, beating dense W2A4 1.3483 and Q4_K 1.3993), trailing non-looped Monarch-2b (<code>3.67 MB → 1.3245</code>) by just <code>+0.0059 bpb</code> at the 3.6 MB scale where emb+head is ~80% of bytes.</div>
       <div class="io-lbl">PACKING:</div>
       <div class="io-mono"><strong>Why static index-formula packing loses monotonically with table variance:</strong> A channel permutation has only <strong>O(D) ≈ 512</strong> degrees of freedom to pack <strong>O(D²) ≈ 262k</strong> weights into a fixed <code>mag(r,c)</code> grid — so 99.8% of coordinates still inherit the wrong scale (×8 = 64× variance noise, ×2 = 4×, uniform {1} = 0 mismatch).</div>
     </div>
