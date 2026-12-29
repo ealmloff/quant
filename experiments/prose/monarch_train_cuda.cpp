@@ -1,5 +1,14 @@
-// Fused CUDA kernels for BinLM-v7-Monarch W2A4 QAT training (FP16 + BF16 + FP32).
-// Compiled via NVRTC at runtime (no nvcc / Python.h / Triton needed; <1s compile).
+// Ultra-fast fused CUDA kernels for BinLM-v7-Monarch W2A4 QAT training (FP16 + BF16 + FP32).
+// Compiled via NVRTC at runtime (<1s compile, zero Triton/Python.h/nvcc dependency).
+//
+// ZERO CPU-GPU syncs (.item() eliminated via device-side scale pointers!):
+//   1. quant_w_2plane_k: 1-pass weight quantizer (mean_abs -> q + mask + sw on GPU)
+//   2. quant_a_rms_trans_k: 1-pass activation RMS quant + transpose [BT, G*in_b] -> [G, BT, in_b]
+//   3. monarch_b2_fwd_k: 1-pass RMS quant(Y1) + P + coalesced DP4A B2 matmul
+//   4. monarch_b2_bwd_dy1_k: fused B2 dY1 backward with STE mask
+//   5. monarch_b2_bwd_dw2_k: 100% COALESCED tiled B2 dW2 backward (32 cols/warp x 4 warps!)
+//   6. rmsnorm_fwd_k / rmsnorm_bwd_k: 1-pass fused RMSNorm
+//   7. swiglu_fwd_k / swiglu_bwd_k: 1-pass fused SwiGLU (silu(u1) * u2)
 
 #include <cuda.h>
 #include <cuda_runtime.h>
@@ -66,11 +75,39 @@ __device__ __forceinline__ float block_sum_256(float v) {
     return wsum[0];
 }
 
+// 0. Fast 1-pass weight quantizer (given precomputed s = mean(|w|).clamp(1e-4)):
+//    out_mode == 0 -> writes target dtype (for W1 cuBLAS bmm)
+//    out_mode == 1 -> writes int8 (for W2 DP4A)
+//    Also writes uint8 STE mask (|w/s| <= 2.0) and sets sw_out[0] = s / 1.5!
+extern "C" __global__ void quant_w_2plane_k(
+    const float* __restrict__ W,
+    const float* __restrict__ S_in,
+    void* __restrict__ Q_out,
+    unsigned char* __restrict__ MASK_out,
+    float* __restrict__ SW_out,
+    int N, int out_mode, int dtype)
+{
+    float s = fmaxf(S_in[0], 1e-4f);
+    float inv_s = 1.0f / s;
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx == 0) SW_out[0] = s * (1.0f / 1.5f);
+    if (idx >= N) return;
+    float wn = W[idx] * inv_s;
+    float q;
+    if (wn >= 0.0f) q = (wn >= 1.0f) ? 3.0f : 1.0f;
+    else            q = (wn < -1.0f) ? -3.0f : -1.0f;
+    if (out_mode == 1) {
+        ((signed char*)Q_out)[idx] = (signed char)((int)q);
+    } else {
+        store_elem(Q_out, idx, q, dtype);
+    }
+    MASK_out[idx] = (fabsf(wn) <= 2.0f) ? 1 : 0;
+}
+
 // 1. Fused quant_a_4plane_rms + transpose [BT, G*in_b] -> [G, BT, in_b]
-//    Also stores 1-bit clamp mask (|xn| <= 15) in MASK_Q1 for exact STE backward.
-// Grid: (BT), Block: (256)
 extern "C" __global__ void quant_a_rms_trans_k(
-    const void* X, void* OUT, float* STEP, unsigned char* MASK,
+    const void* __restrict__ X, void* __restrict__ OUT,
+    float* __restrict__ STEP, unsigned char* __restrict__ MASK,
     int BT, int G, int in_b, int dtype)
 {
     int m = blockIdx.x;
@@ -83,8 +120,7 @@ extern "C" __global__ void quant_a_rms_trans_k(
         float v = load_elem(X, row_off + c, dtype);
         ss += v * v;
     }
-    float total_ss = block_sum_256(ss);
-    float rms = sqrtf(total_ss / (float)D + 1e-6f);
+    float rms = sqrtf(block_sum_256(ss) / (float)D + 1e-6f);
     float target = fmaxf(rms * 0.2f, 1e-6f);
     float exp_f = rintf(log2f(target));
     float step = exp2f(exp_f);
@@ -106,7 +142,8 @@ extern "C" __global__ void quant_a_rms_trans_k(
 
 // 2. Un-transpose + scale + exact STE clamp mask for B1 backward
 extern "C" __global__ void b1_bwd_untrans_k(
-    const void* DX1, const unsigned char* MASK, void* DX, const float* STEP,
+    const void* __restrict__ DX1, const unsigned char* __restrict__ MASK,
+    void* __restrict__ DX, const float* __restrict__ STEP,
     int BT, int G, int in_b, int dtype)
 {
     int m = blockIdx.x;
@@ -125,19 +162,35 @@ extern "C" __global__ void b1_bwd_untrans_k(
     }
 }
 
-// 3. Fused Monarch B2 forward for G=4 with SMEM Q2 + coalesced DP4A!
-//    Saves packed int32 Q2_i32[m, mb] (4 int8s in 1 int) & clamp mask M2[m, mb] (4 bits in 1 uint8).
-//    Grid: (BT), Block: (256), Shared: mid_b * 4 bytes (<= 4.6 KB)
+// 2b. Scale + mask dW1 in-place on GPU (avoids eager .float() * (1/sw1) * w1_mask!)
+extern "C" __global__ void scale_mask_dw_k(
+    const void* __restrict__ DW_in, const unsigned char* __restrict__ MASK,
+    const float* __restrict__ SW_ptr, float* __restrict__ DW_out,
+    int N, int inv_sw, int dtype)
+{
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx >= N) return;
+    if (!MASK[idx]) {
+        DW_out[idx] = 0.0f;
+        return;
+    }
+    float v = load_elem(DW_in, idx, dtype);
+    DW_out[idx] = inv_sw ? (v / SW_ptr[0]) : v;
+}
+
+// 3. Fused Monarch B2 forward for G=4 with SMEM Q2 + coalesced DP4A (device-side sw1/sw2 -> 0 syncs!)
 extern "C" __global__ void monarch_b2_fwd_k(
-    const void* Y1, const float* STEP1, const int* W2_i32,
-    void* OUT, int* Q2_i32, unsigned char* M2, float* STEP2,
-    float sw1_16, float sw2,
+    const void* __restrict__ Y1, const float* __restrict__ STEP1,
+    const int* __restrict__ W2_i32,
+    void* __restrict__ OUT, int* __restrict__ Q2_i32,
+    unsigned char* __restrict__ M2, float* __restrict__ STEP2,
+    const float* __restrict__ SW1_ptr, const float* __restrict__ SW2_ptr,
     int BT, int mid_b, int out_b, int dtype)
 {
-    extern __shared__ int s_q2[]; // [mid_b]
+    extern __shared__ int s_q2[];
     int m = blockIdx.x;
     int tid = threadIdx.x;
-    float sc1 = sw1_16 * STEP1[m];
+    float sc1 = 16.0f * SW1_ptr[0] * STEP1[m];
     int D_mid = 4 * mid_b;
 
     float ss = 0.0f;
@@ -148,8 +201,7 @@ extern "C" __global__ void monarch_b2_fwd_k(
         float y3 = load_elem(Y1, (3 * BT + m) * mid_b + mb, dtype) * sc1;
         ss += y0*y0 + y1*y1 + y2*y2 + y3*y3;
     }
-    float total_ss = block_sum_256(ss);
-    float rms = sqrtf(total_ss / (float)D_mid + 1e-6f);
+    float rms = sqrtf(block_sum_256(ss) / (float)D_mid + 1e-6f);
     float target = fmaxf(rms * 0.2f, 1e-6f);
     float exp_f = rintf(log2f(target));
     float step2 = exp2f(exp_f);
@@ -171,17 +223,14 @@ extern "C" __global__ void monarch_b2_fwd_k(
         int packed = (q0 & 0xff) | ((q1 & 0xff) << 8) | ((q2 & 0xff) << 16) | ((q3 & 0xff) << 24);
         s_q2[mb] = packed;
         Q2_i32[q_row + mb] = packed;
-
-        unsigned char mask4 = ((fabsf(y0) <= 15.0f) ? 1u : 0u)
-                            | ((fabsf(y1) <= 15.0f) ? 2u : 0u)
-                            | ((fabsf(y2) <= 15.0f) ? 4u : 0u)
-                            | ((fabsf(y3) <= 15.0f) ? 8u : 0u);
-        M2[q_row + mb] = mask4;
+        M2[q_row + mb] = ((fabsf(y0) <= 15.0f) ? 1u : 0u)
+                       | ((fabsf(y1) <= 15.0f) ? 2u : 0u)
+                       | ((fabsf(y2) <= 15.0f) ? 4u : 0u)
+                       | ((fabsf(y3) <= 15.0f) ? 8u : 0u);
     }
     __syncthreads();
 
-    // Coalesced DP4A across all out_f = mid_b * out_b!
-    float sc2 = step2 * sw2;
+    float sc2 = step2 * SW2_ptr[0];
     int out_f = mid_b * out_b;
     int out_row = m * out_f;
     for (int col = tid; col < out_f; col += 256) {
@@ -191,15 +240,17 @@ extern "C" __global__ void monarch_b2_fwd_k(
     }
 }
 
-// 4. Fused Monarch B2 backward for dY1[0..3, m, mb] with exact M2 STE clamp mask!
-// Grid: (BT), Block: (256)
+// 4. Fused Monarch B2 backward for dY1[0..3, m, mb]
 extern "C" __global__ void monarch_b2_bwd_dy1_k(
-    const void* DOUT, const int* W2_i32, const unsigned char* M2, const float* STEP1, void* DY1,
-    float sw1_16_sw2, int BT, int mid_b, int out_b, int dtype)
+    const void* __restrict__ DOUT, const int* __restrict__ W2_i32,
+    const unsigned char* __restrict__ M2, const float* __restrict__ STEP1,
+    void* __restrict__ DY1,
+    const float* __restrict__ SW1_ptr, const float* __restrict__ SW2_ptr,
+    int BT, int mid_b, int out_b, int dtype)
 {
     int m = blockIdx.x;
     int tid = threadIdx.x;
-    float sc = sw1_16_sw2 * STEP1[m];
+    float sc = 16.0f * SW1_ptr[0] * SW2_ptr[0] * STEP1[m];
     int dout_row = m * (mid_b * out_b);
     int m2_row = m * mid_b;
 
@@ -223,53 +274,156 @@ extern "C" __global__ void monarch_b2_bwd_dy1_k(
     }
 }
 
-// 5. Fast tiled Monarch B2 backward for dW2[mb, ob, 0..3]:
-//    Each block handles 1 warp (32 threads) per column? Even better:
-//    Block = 128 threads = 4 warps, each warp reduces 1 column (col = blockIdx.x*4 + wid) over BT!
-//    Zero shared memory, zero __syncthreads()!
-// Grid: ((mid_b*out_b + 3)/4), Block: (128)
+// 5. 100% COALESCED Monarch B2 backward for dW2[col, 0..3] with fused w2_mask!
+//    Block = (32, 4) = 128 threads:
+//      tx = threadIdx.x (0..31) -> 32 CONSECUTIVE columns col = blockIdx.x*32 + tx (100% coalesced DOUT loads!)
+//      ty = threadIdx.y (0..3)  -> splits BT across 4 warps, then reduces in SMEM!
+//    Grid: ((out_f + 31) / 32), Block: (32, 4)
 extern "C" __global__ void monarch_b2_bwd_dw2_k(
-    const void* DOUT, const int* Q2_i32, const float* STEP2, float* DW2,
+    const void* __restrict__ DOUT, const int* __restrict__ Q2_i32,
+    const float* __restrict__ STEP2, const unsigned char* __restrict__ W2_MASK,
+    float* __restrict__ DW2,
     int BT, int mid_b, int out_b, int dtype)
 {
-    int wid = threadIdx.x >> 5;
-    int lane = threadIdx.x & 31;
-    int col = blockIdx.x * 4 + wid;
+    __shared__ float s_acc[4][32][4]; // 2 KB SMEM
+    int tx = threadIdx.x; // 0..31 (column within tile)
+    int ty = threadIdx.y; // 0..3  (M-split)
+    int col = blockIdx.x * 32 + tx;
     int out_f = mid_b * out_b;
-    if (col >= out_f) return;
-    int mb = col / out_b;
+    int mb = (col < out_f) ? (col / out_b) : 0;
 
     float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
-    for (int m = lane; m < BT; m += 32) {
-        float dys = load_elem(DOUT, m * out_f + col, dtype) * STEP2[m];
-        int q = Q2_i32[m * mid_b + mb];
-        a0 += dys * (float)(signed char)(q & 0xff);
-        a1 += dys * (float)(signed char)((q >> 8) & 0xff);
-        a2 += dys * (float)(signed char)((q >> 16) & 0xff);
-        a3 += dys * (float)(signed char)((q >> 24) & 0xff);
+    if (col < out_f) {
+        for (int m = ty; m < BT; m += 4) {
+            float dys = load_elem(DOUT, m * out_f + col, dtype) * STEP2[m];
+            int q = Q2_i32[m * mid_b + mb];
+            a0 += dys * (float)(signed char)(q & 0xff);
+            a1 += dys * (float)(signed char)((q >> 8) & 0xff);
+            a2 += dys * (float)(signed char)((q >> 16) & 0xff);
+            a3 += dys * (float)(signed char)((q >> 24) & 0xff);
+        }
     }
-    #pragma unroll
-    for (int s = 16; s > 0; s >>= 1) {
-        a0 += __shfl_down_sync(0xffffffffu, a0, s);
-        a1 += __shfl_down_sync(0xffffffffu, a1, s);
-        a2 += __shfl_down_sync(0xffffffffu, a2, s);
-        a3 += __shfl_down_sync(0xffffffffu, a3, s);
+    s_acc[ty][tx][0] = a0;
+    s_acc[ty][tx][1] = a1;
+    s_acc[ty][tx][2] = a2;
+    s_acc[ty][tx][3] = a3;
+    __syncthreads();
+
+    if (ty == 0 && col < out_f) {
+        float r0 = s_acc[0][tx][0] + s_acc[1][tx][0] + s_acc[2][tx][0] + s_acc[3][tx][0];
+        float r1 = s_acc[0][tx][1] + s_acc[1][tx][1] + s_acc[2][tx][1] + s_acc[3][tx][1];
+        float r2 = s_acc[0][tx][2] + s_acc[1][tx][2] + s_acc[2][tx][2] + s_acc[3][tx][2];
+        float r3 = s_acc[0][tx][3] + s_acc[1][tx][3] + s_acc[2][tx][3] + s_acc[3][tx][3];
+        int base = col * 4;
+        DW2[base + 0] = W2_MASK[base + 0] ? r0 : 0.0f;
+        DW2[base + 1] = W2_MASK[base + 1] ? r1 : 0.0f;
+        DW2[base + 2] = W2_MASK[base + 2] ? r2 : 0.0f;
+        DW2[base + 3] = W2_MASK[base + 3] ? r3 : 0.0f;
     }
-    if (lane == 0) {
-        DW2[col * 4 + 0] = a0;
-        DW2[col * 4 + 1] = a1;
-        DW2[col * 4 + 2] = a2;
-        DW2[col * 4 + 3] = a3;
+}
+
+// 6. 1-pass Fused RMSNorm forward (saves rstd[m] for backward!)
+// Grid: (BT), Block: (256)
+extern "C" __global__ void rmsnorm_fwd_k(
+    const void* __restrict__ X, const float* __restrict__ W,
+    void* __restrict__ Y, float* __restrict__ RSTD,
+    int BT, int D, float eps, int dtype)
+{
+    int m = blockIdx.x;
+    int tid = threadIdx.x;
+    int row = m * D;
+    float ss = 0.0f;
+    for (int c = tid; c < D; c += 256) {
+        float v = load_elem(X, row + c, dtype);
+        ss += v * v;
     }
+    float rstd = rsqrtf(block_sum_256(ss) / (float)D + eps);
+    if (tid == 0) RSTD[m] = rstd;
+    for (int c = tid; c < D; c += 256) {
+        float v = load_elem(X, row + c, dtype);
+        store_elem(Y, row + c, v * rstd * W[c], dtype);
+    }
+}
+
+// 6b. Fused RMSNorm backward for dX (and partial dW atomicAdd!)
+// Grid: (BT), Block: (256)
+extern "C" __global__ void rmsnorm_bwd_k(
+    const void* __restrict__ DY, const void* __restrict__ X,
+    const float* __restrict__ W, const float* __restrict__ RSTD,
+    void* __restrict__ DX, float* __restrict__ DW,
+    int BT, int D, int dtype_dy, int dtype_x)
+{
+    int m = blockIdx.x;
+    int tid = threadIdx.x;
+    int row = m * D;
+    float rstd = RSTD[m];
+    float dot = 0.0f;
+    for (int c = tid; c < D; c += 256) {
+        float dy = load_elem(DY, row + c, dtype_dy);
+        float x  = load_elem(X,  row + c, dtype_x);
+        dot += dy * W[c] * x;
+    }
+    float mean_dot = block_sum_256(dot) * (rstd * rstd / (float)D);
+    for (int c = tid; c < D; c += 256) {
+        float dy = load_elem(DY, row + c, dtype_dy);
+        float x  = load_elem(X,  row + c, dtype_x);
+        float dx = (dy * W[c] - x * mean_dot) * rstd;
+        store_elem(DX, row + c, dx, dtype_x);
+        atomicAdd(&DW[c], dy * x * rstd);
+    }
+}
+
+// 7. 1-pass Fused SwiGLU forward: OUT[m, c] = silu(U[m, c]) * U[m, M + c]
+extern "C" __global__ void swiglu_fwd_k(
+    const void* __restrict__ U, void* __restrict__ OUT,
+    int BT, int M, int dtype)
+{
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    int total = BT * M;
+    if (idx >= total) return;
+    int m = idx / M;
+    int c = idx - m * M;
+    int u_base = m * (2 * M) + c;
+    float u1 = load_elem(U, u_base, dtype);
+    float u2 = load_elem(U, u_base + M, dtype);
+    float sig = 1.0f / (1.0f + expf(-u1));
+    store_elem(OUT, idx, (u1 * sig) * u2, dtype);
+}
+
+// 7b. 1-pass Fused SwiGLU backward: dU[m, c] and dU[m, M + c]
+extern "C" __global__ void swiglu_bwd_k(
+    const void* __restrict__ DOUT, const void* __restrict__ U, void* __restrict__ DU,
+    int BT, int M, int dtype)
+{
+    int idx = blockIdx.x * blockDim.x + threadIdx.x;
+    int total = BT * M;
+    if (idx >= total) return;
+    int m = idx / M;
+    int c = idx - m * M;
+    int u_base = m * (2 * M) + c;
+    float dy = load_elem(DOUT, idx, dtype);
+    float u1 = load_elem(U, u_base, dtype);
+    float u2 = load_elem(U, u_base + M, dtype);
+    float sig = 1.0f / (1.0f + expf(-u1));
+    float silu = u1 * sig;
+    float dsilu = sig * (1.0f + u1 * (1.0f - sig));
+    store_elem(DU, u_base,     dy * u2 * dsilu, dtype);
+    store_elem(DU, u_base + M, dy * silu,       dtype);
 }
 )CUDA";
 
 static CUmodule g_mod = nullptr;
+static CUfunction g_quant_w = nullptr;
 static CUfunction g_quant_trans = nullptr;
 static CUfunction g_b1_untrans = nullptr;
+static CUfunction g_scale_mask = nullptr;
 static CUfunction g_b2_fwd = nullptr;
 static CUfunction g_b2_bwd_dy1 = nullptr;
 static CUfunction g_b2_bwd_dw2 = nullptr;
+static CUfunction g_rn_fwd = nullptr;
+static CUfunction g_rn_bwd = nullptr;
+static CUfunction g_swi_fwd = nullptr;
+static CUfunction g_swi_bwd = nullptr;
 
 extern "C" int monarch_train_init() {
     if (g_mod) return 0;
@@ -301,16 +455,31 @@ extern "C" int monarch_train_init() {
     nvrtcDestroyProgram(&prog);
 
     if (cuModuleLoadData(&g_mod, ptx.c_str()) != CUDA_SUCCESS) return -3;
+    cuModuleGetFunction(&g_quant_w,     g_mod, "quant_w_2plane_k");
     cuModuleGetFunction(&g_quant_trans, g_mod, "quant_a_rms_trans_k");
     cuModuleGetFunction(&g_b1_untrans,  g_mod, "b1_bwd_untrans_k");
+    cuModuleGetFunction(&g_scale_mask,  g_mod, "scale_mask_dw_k");
     cuModuleGetFunction(&g_b2_fwd,      g_mod, "monarch_b2_fwd_k");
     cuModuleGetFunction(&g_b2_bwd_dy1,  g_mod, "monarch_b2_bwd_dy1_k");
     cuModuleGetFunction(&g_b2_bwd_dw2,  g_mod, "monarch_b2_bwd_dw2_k");
+    cuModuleGetFunction(&g_rn_fwd,      g_mod, "rmsnorm_fwd_k");
+    cuModuleGetFunction(&g_rn_bwd,      g_mod, "rmsnorm_bwd_k");
+    cuModuleGetFunction(&g_swi_fwd,     g_mod, "swiglu_fwd_k");
+    cuModuleGetFunction(&g_swi_bwd,     g_mod, "swiglu_bwd_k");
     return 0;
 }
 
+extern "C" void monarch_quant_w(
+    void* W, void* S_in, void* Q_out, void* MASK_out, void* SW_out,
+    int N, int out_mode, int dtype, void* stream)
+{
+    int blocks = (N + 255) / 256;
+    void* args[] = { &W, &S_in, &Q_out, &MASK_out, &SW_out, &N, &out_mode, &dtype };
+    cuLaunchKernel(g_quant_w, blocks, 1, 1, 256, 1, 1, 0, (CUstream)stream, args, nullptr);
+}
+
 extern "C" void monarch_quant_trans_fwd(
-    void* X, void* OUT, float* STEP, void* MASK,
+    void* X, void* OUT, void* STEP, void* MASK,
     int BT, int G, int in_b, int dtype, void* stream)
 {
     void* args[] = { &X, &OUT, &STEP, &MASK, &BT, &G, &in_b, &dtype };
@@ -318,36 +487,78 @@ extern "C" void monarch_quant_trans_fwd(
 }
 
 extern "C" void monarch_b1_bwd_untrans(
-    void* DX1, void* MASK, void* DX, float* STEP,
+    void* DX1, void* MASK, void* DX, void* STEP,
     int BT, int G, int in_b, int dtype, void* stream)
 {
     void* args[] = { &DX1, &MASK, &DX, &STEP, &BT, &G, &in_b, &dtype };
     cuLaunchKernel(g_b1_untrans, BT, 1, 1, 256, 1, 1, 0, (CUstream)stream, args, nullptr);
 }
 
+extern "C" void monarch_scale_mask_dw(
+    void* DW_in, void* MASK, void* SW_ptr, void* DW_out,
+    int N, int inv_sw, int dtype, void* stream)
+{
+    int blocks = (N + 255) / 256;
+    void* args[] = { &DW_in, &MASK, &SW_ptr, &DW_out, &N, &inv_sw, &dtype };
+    cuLaunchKernel(g_scale_mask, blocks, 1, 1, 256, 1, 1, 0, (CUstream)stream, args, nullptr);
+}
+
 extern "C" void monarch_b2_fwd(
-    void* Y1, float* STEP1, void* W2_i32,
-    void* OUT, void* Q2_i32, void* M2, float* STEP2,
-    float sw1_16, float sw2,
+    void* Y1, void* STEP1, void* W2_i32,
+    void* OUT, void* Q2_i32, void* M2, void* STEP2,
+    void* SW1_ptr, void* SW2_ptr,
     int BT, int mid_b, int out_b, int dtype, void* stream)
 {
-    void* args[] = { &Y1, &STEP1, &W2_i32, &OUT, &Q2_i32, &M2, &STEP2, &sw1_16, &sw2, &BT, &mid_b, &out_b, &dtype };
+    void* args[] = { &Y1, &STEP1, &W2_i32, &OUT, &Q2_i32, &M2, &STEP2, &SW1_ptr, &SW2_ptr, &BT, &mid_b, &out_b, &dtype };
     cuLaunchKernel(g_b2_fwd, BT, 1, 1, 256, 1, 1, (unsigned int)(mid_b * 4), (CUstream)stream, args, nullptr);
 }
 
 extern "C" void monarch_b2_bwd_dy1(
-    void* DOUT, void* W2_i32, void* M2, float* STEP1, void* DY1,
-    float sw1_16_sw2, int BT, int mid_b, int out_b, int dtype, void* stream)
+    void* DOUT, void* W2_i32, void* M2, void* STEP1, void* DY1,
+    void* SW1_ptr, void* SW2_ptr,
+    int BT, int mid_b, int out_b, int dtype, void* stream)
 {
-    void* args[] = { &DOUT, &W2_i32, &M2, &STEP1, &DY1, &sw1_16_sw2, &BT, &mid_b, &out_b, &dtype };
+    void* args[] = { &DOUT, &W2_i32, &M2, &STEP1, &DY1, &SW1_ptr, &SW2_ptr, &BT, &mid_b, &out_b, &dtype };
     cuLaunchKernel(g_b2_bwd_dy1, BT, 1, 1, 256, 1, 1, 0, (CUstream)stream, args, nullptr);
 }
 
 extern "C" void monarch_b2_bwd_dw2(
-    void* DOUT, void* Q2_i32, float* STEP2, float* DW2,
+    void* DOUT, void* Q2_i32, void* STEP2, void* W2_MASK, void* DW2,
     int BT, int mid_b, int out_b, int dtype, void* stream)
 {
-    int blocks = (mid_b * out_b + 3) / 4;
-    void* args[] = { &DOUT, &Q2_i32, &STEP2, &DW2, &BT, &mid_b, &out_b, &dtype };
-    cuLaunchKernel(g_b2_bwd_dw2, blocks, 1, 1, 128, 1, 1, 0, (CUstream)stream, args, nullptr);
+    int blocks = (mid_b * out_b + 31) / 32;
+    void* args[] = { &DOUT, &Q2_i32, &STEP2, &W2_MASK, &DW2, &BT, &mid_b, &out_b, &dtype };
+    cuLaunchKernel(g_b2_bwd_dw2, blocks, 1, 1, 32, 4, 1, 0, (CUstream)stream, args, nullptr);
+}
+
+extern "C" void monarch_rmsnorm_fwd(
+    void* X, void* W, void* Y, void* RSTD,
+    int BT, int D, float eps, int dtype, void* stream)
+{
+    void* args[] = { &X, &W, &Y, &RSTD, &BT, &D, &eps, &dtype };
+    cuLaunchKernel(g_rn_fwd, BT, 1, 1, 256, 1, 1, 0, (CUstream)stream, args, nullptr);
+}
+
+extern "C" void monarch_rmsnorm_bwd(
+    void* DY, void* X, void* W, void* RSTD, void* DX, void* DW,
+    int BT, int D, int dtype_dy, int dtype_x, void* stream)
+{
+    void* args[] = { &DY, &X, &W, &RSTD, &DX, &DW, &BT, &D, &dtype_dy, &dtype_x };
+    cuLaunchKernel(g_rn_bwd, BT, 1, 1, 256, 1, 1, 0, (CUstream)stream, args, nullptr);
+}
+
+extern "C" void monarch_swiglu_fwd(
+    void* U, void* OUT, int BT, int M, int dtype, void* stream)
+{
+    int blocks = (BT * M + 255) / 256;
+    void* args[] = { &U, &OUT, &BT, &M, &dtype };
+    cuLaunchKernel(g_swi_fwd, blocks, 1, 1, 256, 1, 1, 0, (CUstream)stream, args, nullptr);
+}
+
+extern "C" void monarch_swiglu_bwd(
+    void* DOUT, void* U, void* DU, int BT, int M, int dtype, void* stream)
+{
+    int blocks = (BT * M + 255) / 256;
+    void* args[] = { &DOUT, &U, &DU, &BT, &M, &dtype };
+    cuLaunchKernel(g_swi_bwd, blocks, 1, 1, 256, 1, 1, 0, (CUstream)stream, args, nullptr);
 }

@@ -23,9 +23,15 @@ from tokenizers import Tokenizer
 from binlm_v6 import RMSNorm, W2A4Linear, quant_a_4plane_rms, quant_w_2plane_ste
 
 try:
-    from monarch_train_cuda import _FusedMonarchCUDAFn as _FusedMonarchFn
+    from monarch_train_cuda import (
+        _FusedMonarchCUDAFn as _FusedMonarchFn,
+        fused_rmsnorm as _fused_rmsnorm,
+        fused_swiglu as _fused_swiglu,
+    )
 except Exception:
     _FusedMonarchFn = None
+    _fused_rmsnorm = None
+    _fused_swiglu = None
 
 
 class MonarchW2A4Linear(nn.Module):
@@ -93,15 +99,22 @@ class MonarchBlockV7(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         B, T, D = x.shape
         H, DH = self.heads, self.dh
-        qkv = self.qkv(self.n1(x)).view(B, T, 3, H, DH)
+        nx = _fused_rmsnorm(x, self.n1.weight, self.n1.eps) if (_fused_rmsnorm is not None and x.is_cuda) else self.n1(x)
+        qkv = self.qkv(nx).view(B, T, 3, H, DH)
         q, k, v = qkv[:, :, 0].permute(0, 2, 1, 3), qkv[:, :, 1].permute(0, 2, 1, 3), qkv[:, :, 2].permute(0, 2, 1, 3)
         bias = self.pos_bias[:, self.dist_idx[:T, :T]].to(q.dtype).unsqueeze(0)
         bias = bias.masked_fill(self.causal_mask[:, :, :T, :T], float("-inf"))
         ctx = F.scaled_dot_product_attention(q, k, v, attn_mask=bias)
         ctx = ctx.permute(0, 2, 1, 3).contiguous().view(B, T, D)
         x = x + self.o(ctx)
-        u1, u2 = self.up12(self.n2(x)).chunk(2, dim=-1)
-        return x + self.down(F.silu(u1) * u2)
+        nx2 = _fused_rmsnorm(x, self.n2.weight, self.n2.eps) if (_fused_rmsnorm is not None and x.is_cuda) else self.n2(x)
+        u = self.up12(nx2)
+        if _fused_swiglu is not None and u.is_cuda:
+            h_mlp = _fused_swiglu(u)
+        else:
+            u1, u2 = u.chunk(2, dim=-1)
+            h_mlp = F.silu(u1) * u2
+        return x + self.down(h_mlp)
 
 
 class BinLMV7Monarch(nn.Module):
