@@ -82,8 +82,13 @@ def _get_lib():
     lib_obj.monarch_b2_bwd_dw2.argtypes      = [vp, vp, vp, vp, vp, ci, ci, ci, ci, vp]
     lib_obj.monarch_rmsnorm_fwd.argtypes     = [vp, vp, vp, vp, ci, ci, cf, ci, vp]
     lib_obj.monarch_rmsnorm_bwd.argtypes     = [vp, vp, vp, vp, vp, vp, ci, ci, ci, ci, vp]
-    lib_obj.monarch_swiglu_fwd.argtypes      = [vp, vp, ci, ci, ci, vp]
-    lib_obj.monarch_swiglu_bwd.argtypes      = [vp, vp, vp, ci, ci, ci, vp]
+    lib_obj.monarch_swiglu_fwd.argtypes          = [vp, vp, ci, ci, ci, vp]
+    lib_obj.monarch_swiglu_bwd.argtypes          = [vp, vp, vp, ci, ci, ci, vp]
+    lib_obj.monarch_causal_pos_bias_fwd.argtypes = [vp, vp, ci, ci, ci, ci, vp]
+    lib_obj.monarch_causal_pos_bias_bwd.argtypes = [vp, vp, ci, ci, ci, ci, ci, vp]
+    lib_obj.monarch_qkv_split_fwd.argtypes       = [vp, vp, vp, vp, ci, ci, ci, ci, ci, vp]
+    lib_obj.monarch_qkv_merge_bwd.argtypes       = [vp, vp, vp, vp, ci, ci, ci, ci, ci, vp]
+    lib_obj.monarch_ctx_perm.argtypes            = [vp, vp, ci, ci, ci, ci, ci, ci, vp]
     _LIB = lib_obj
     return _LIB
 
@@ -272,3 +277,103 @@ def fused_rmsnorm(x: torch.Tensor, weight: torch.Tensor, eps: float = 1e-5) -> t
 
 def fused_swiglu(u: torch.Tensor) -> torch.Tensor:
     return _FusedSwiGLUFn.apply(u)
+
+
+class _FusedCausalPosBiasFn(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, pos_bias: torch.Tensor, T: int, out_dtype: torch.dtype):
+        lib = _get_lib()
+        H, max_t = pos_bias.shape
+        pb = pos_bias.float().contiguous()
+        bias = torch.empty((1, H, T, T), device=pos_bias.device, dtype=out_dtype)
+        stream = torch.cuda.current_stream().cuda_stream
+        lib.monarch_causal_pos_bias_fwd(
+            pb.data_ptr(), bias.data_ptr(), H, T, max_t, _dtype_code(out_dtype), stream,
+        )
+        ctx.meta = (H, T, max_t)
+        return bias
+
+    @staticmethod
+    def backward(ctx, grad_bias: torch.Tensor):
+        lib = _get_lib()
+        H, T, max_t = ctx.meta
+        gb = grad_bias.contiguous()
+        B_bias = gb.shape[0]
+        d_pos = torch.zeros((H, max_t), device=gb.device, dtype=torch.float32)
+        stream = torch.cuda.current_stream().cuda_stream
+        lib.monarch_causal_pos_bias_bwd(
+            gb.data_ptr(), d_pos.data_ptr(), B_bias, H, T, max_t, _dtype_code(gb.dtype), stream,
+        )
+        return d_pos, None, None
+
+
+class _FusedQKVSplitFn(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, qkv: torch.Tensor, H: int):
+        lib = _get_lib()
+        B, T, three_D = qkv.shape
+        D = three_D // 3
+        DH = D // H
+        qkv_c = qkv.contiguous()
+        q = torch.empty((B, H, T, DH), device=qkv.device, dtype=qkv.dtype)
+        k = torch.empty((B, H, T, DH), device=qkv.device, dtype=qkv.dtype)
+        v = torch.empty((B, H, T, DH), device=qkv.device, dtype=qkv.dtype)
+        stream = torch.cuda.current_stream().cuda_stream
+        lib.monarch_qkv_split_fwd(
+            qkv_c.data_ptr(), q.data_ptr(), k.data_ptr(), v.data_ptr(),
+            B, T, H, DH, _dtype_code(qkv.dtype), stream,
+        )
+        ctx.meta = (B, T, H, DH)
+        return q, k, v
+
+    @staticmethod
+    def backward(ctx, dq: torch.Tensor, dk: torch.Tensor, dv: torch.Tensor):
+        lib = _get_lib()
+        B, T, H, DH = ctx.meta
+        dq_c, dk_c, dv_c = dq.contiguous(), dk.contiguous(), dv.contiguous()
+        dqkv = torch.empty((B, T, 3 * H * DH), device=dq.device, dtype=dq.dtype)
+        stream = torch.cuda.current_stream().cuda_stream
+        lib.monarch_qkv_merge_bwd(
+            dq_c.data_ptr(), dk_c.data_ptr(), dv_c.data_ptr(), dqkv.data_ptr(),
+            B, T, H, DH, _dtype_code(dq.dtype), stream,
+        )
+        return dqkv, None
+
+
+class _FusedCtxUnpermFn(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, x: torch.Tensor):
+        lib = _get_lib()
+        B, H, T, DH = x.shape
+        x_c = x.contiguous()
+        out = torch.empty((B, T, H * DH), device=x.device, dtype=x.dtype)
+        stream = torch.cuda.current_stream().cuda_stream
+        lib.monarch_ctx_perm(
+            x_c.data_ptr(), out.data_ptr(), B, T, H, DH, 0, _dtype_code(x.dtype), stream,
+        )
+        ctx.meta = (B, T, H, DH)
+        return out
+
+    @staticmethod
+    def backward(ctx, grad_out: torch.Tensor):
+        lib = _get_lib()
+        B, T, H, DH = ctx.meta
+        dy_c = grad_out.contiguous()
+        dx = torch.empty((B, H, T, DH), device=grad_out.device, dtype=grad_out.dtype)
+        stream = torch.cuda.current_stream().cuda_stream
+        lib.monarch_ctx_perm(
+            dy_c.data_ptr(), dx.data_ptr(), B, T, H, DH, 1, _dtype_code(grad_out.dtype), stream,
+        )
+        return dx
+
+
+def fused_causal_pos_bias(pos_bias: torch.Tensor, T: int, out_dtype: torch.dtype) -> torch.Tensor:
+    return _FusedCausalPosBiasFn.apply(pos_bias, T, out_dtype)
+
+
+def fused_qkv_split(qkv: torch.Tensor, H: int):
+    return _FusedQKVSplitFn.apply(qkv, H)
+
+
+def fused_ctx_unperm(x: torch.Tensor) -> torch.Tensor:
+    return _FusedCtxUnpermFn.apply(x)

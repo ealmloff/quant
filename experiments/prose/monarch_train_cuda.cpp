@@ -373,35 +373,31 @@ extern "C" __global__ void rmsnorm_bwd_k(
     }
 }
 
-// 7. 1-pass Fused SwiGLU forward: OUT[m, c] = silu(U[m, c]) * U[m, M + c]
+// 7. 1-pass Fused SwiGLU forward (2D grid: zero integer division): OUT[m, c] = silu(U[m, c]) * U[m, M + c]
 extern "C" __global__ void swiglu_fwd_k(
     const void* __restrict__ U, void* __restrict__ OUT,
     int BT, int M, int dtype)
 {
-    int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    int total = BT * M;
-    if (idx >= total) return;
-    int m = idx / M;
-    int c = idx - m * M;
+    int m = blockIdx.y;
+    int c = blockIdx.x * blockDim.x + threadIdx.x;
+    if (m >= BT || c >= M) return;
     int u_base = m * (2 * M) + c;
     float u1 = load_elem(U, u_base, dtype);
     float u2 = load_elem(U, u_base + M, dtype);
     float sig = 1.0f / (1.0f + expf(-u1));
-    store_elem(OUT, idx, (u1 * sig) * u2, dtype);
+    store_elem(OUT, m * M + c, (u1 * sig) * u2, dtype);
 }
 
-// 7b. 1-pass Fused SwiGLU backward: dU[m, c] and dU[m, M + c]
+// 7b. 1-pass Fused SwiGLU backward (2D grid: zero integer division)
 extern "C" __global__ void swiglu_bwd_k(
     const void* __restrict__ DOUT, const void* __restrict__ U, void* __restrict__ DU,
     int BT, int M, int dtype)
 {
-    int idx = blockIdx.x * blockDim.x + threadIdx.x;
-    int total = BT * M;
-    if (idx >= total) return;
-    int m = idx / M;
-    int c = idx - m * M;
+    int m = blockIdx.y;
+    int c = blockIdx.x * blockDim.x + threadIdx.x;
+    if (m >= BT || c >= M) return;
     int u_base = m * (2 * M) + c;
-    float dy = load_elem(DOUT, idx, dtype);
+    float dy = load_elem(DOUT, m * M + c, dtype);
     float u1 = load_elem(U, u_base, dtype);
     float u2 = load_elem(U, u_base + M, dtype);
     float sig = 1.0f / (1.0f + expf(-u1));
@@ -409,6 +405,147 @@ extern "C" __global__ void swiglu_bwd_k(
     float dsilu = sig * (1.0f + u1 * (1.0f - sig));
     store_elem(DU, u_base,     dy * u2 * dsilu, dtype);
     store_elem(DU, u_base + M, dy * silu,       dtype);
+}
+
+// 8. 1-pass Causal Relative Position Bias forward:
+//    pos_bias [H, max_t] (FP32) -> bias [1, H, T, T] (dtype)
+//    bias[0, h, i, j] = (j <= i) ? pos_bias[h, i - j] : -inf
+extern "C" __global__ void causal_pos_bias_fwd_k(
+    const float* __restrict__ POS_BIAS, void* __restrict__ BIAS,
+    int H, int T, int max_t, int dtype)
+{
+    int h = blockIdx.y;
+    int i = blockIdx.x;
+    int j = threadIdx.x;
+    if (h >= H || i >= T) return;
+    int base = (h * T + i) * T;
+    for (; j < T; j += blockDim.x) {
+        float v = (j <= i) ? POS_BIAS[h * max_t + (i - j)] : __int_as_float(0xff800000);
+        store_elem(BIAS, base + j, v, dtype);
+    }
+}
+
+// 8b. Zero-atomic Diagonal Reduction for Causal Position Bias backward:
+//     d_bias [B_or_1, H, T, T] (dtype) -> d_pos_bias [H, max_t] (FP32)
+//     Grid: (T, H), Block: 128 threads — one block per (h, d) sums over b and i = d..T-1
+extern "C" __global__ void causal_pos_bias_bwd_k(
+    const void* __restrict__ DBIAS, float* __restrict__ DPOS_BIAS,
+    int B_bias, int H, int T, int max_t, int dtype)
+{
+    int d = blockIdx.x;
+    int h = blockIdx.y;
+    int tid = threadIdx.x;
+    if (d >= T || h >= H) return;
+    float s = 0.0f;
+    int num_i = T - d;
+    int total = B_bias * num_i;
+    for (int idx = tid; idx < total; idx += blockDim.x) {
+        int b = idx / num_i;
+        int i = d + (idx - b * num_i);
+        int j = i - d;
+        int off = ((b * H + h) * T + i) * T + j;
+        s += load_elem(DBIAS, off, dtype);
+    }
+    __shared__ float smem[4];
+    for (int off = 16; off > 0; off >>= 1) s += __shfl_down_sync(0xffffffff, s, off);
+    int lane = tid & 31, warp = tid >> 5;
+    if (lane == 0) smem[warp] = s;
+    __syncthreads();
+    if (tid == 0) {
+        float tot = smem[0] + smem[1] + smem[2] + smem[3];
+        DPOS_BIAS[h * max_t + d] = tot;
+    }
+}
+
+// 9. 1-pass Fused QKV Split + Permute: [B, T, 3, H, DH] -> Q, K, V [B, H, T, DH]
+//    Grid: (T, B), Block: 256 threads — coalesced DH-stride copies
+extern "C" __global__ void qkv_split_fwd_k(
+    const void* __restrict__ QKV,
+    void* __restrict__ Q, void* __restrict__ K, void* __restrict__ V,
+    int B, int T, int H, int DH, int dtype)
+{
+    int t = blockIdx.x;
+    int b = blockIdx.y;
+    int D = H * DH;
+    int tid = threadIdx.x;
+    int qkv_base = (b * T + t) * (3 * D);
+    for (int c = tid; c < D; c += blockDim.x) {
+        int h = c / DH;
+        int dh = c - h * DH;
+        int dst = ((b * H + h) * T + t) * DH + dh;
+        if (dtype == 1) {
+            const unsigned short* s = (const unsigned short*)QKV;
+            ((unsigned short*)Q)[dst] = s[qkv_base + c];
+            ((unsigned short*)K)[dst] = s[qkv_base + D + c];
+            ((unsigned short*)V)[dst] = s[qkv_base + 2 * D + c];
+        } else if (dtype == 2) {
+            const unsigned short* s = (const unsigned short*)QKV;
+            ((unsigned short*)Q)[dst] = s[qkv_base + c];
+            ((unsigned short*)K)[dst] = s[qkv_base + D + c];
+            ((unsigned short*)V)[dst] = s[qkv_base + 2 * D + c];
+        } else {
+            const float* s = (const float*)QKV;
+            ((float*)Q)[dst] = s[qkv_base + c];
+            ((float*)K)[dst] = s[qkv_base + D + c];
+            ((float*)V)[dst] = s[qkv_base + 2 * D + c];
+        }
+    }
+}
+
+// 9b. 1-pass Fused QKV Merge backward: dQ, dK, dV [B, H, T, DH] -> dQKV [B, T, 3, H, DH]
+//     Eliminates 3x SliceBackward0 + zeros + copy + add!
+extern "C" __global__ void qkv_merge_bwd_k(
+    const void* __restrict__ DQ, const void* __restrict__ DK, const void* __restrict__ DV,
+    void* __restrict__ DQKV,
+    int B, int T, int H, int DH, int dtype)
+{
+    int t = blockIdx.x;
+    int b = blockIdx.y;
+    int D = H * DH;
+    int tid = threadIdx.x;
+    int qkv_base = (b * T + t) * (3 * D);
+    for (int c = tid; c < D; c += blockDim.x) {
+        int h = c / DH;
+        int dh = c - h * DH;
+        int src = ((b * H + h) * T + t) * DH + dh;
+        if (dtype == 1 || dtype == 2) {
+            unsigned short* d = (unsigned short*)DQKV;
+            d[qkv_base + c]         = ((const unsigned short*)DQ)[src];
+            d[qkv_base + D + c]     = ((const unsigned short*)DK)[src];
+            d[qkv_base + 2 * D + c] = ((const unsigned short*)DV)[src];
+        } else {
+            float* d = (float*)DQKV;
+            d[qkv_base + c]         = ((const float*)DQ)[src];
+            d[qkv_base + D + c]     = ((const float*)DK)[src];
+            d[qkv_base + 2 * D + c] = ((const float*)DV)[src];
+        }
+    }
+}
+
+// 10. 1-pass Attention Context Unpermute: [B, H, T, DH] <-> [B, T, H*DH]
+//     dir=0: [B, H, T, DH] -> [B, T, D]; dir=1: [B, T, D] -> [B, H, T, DH]
+extern "C" __global__ void ctx_perm_k(
+    const void* __restrict__ SRC, void* __restrict__ DST,
+    int B, int T, int H, int DH, int dir, int dtype)
+{
+    int t = blockIdx.x;
+    int b = blockIdx.y;
+    int D = H * DH;
+    int tid = threadIdx.x;
+    int btd_base = (b * T + t) * D;
+    for (int c = tid; c < D; c += blockDim.x) {
+        int h = c / DH;
+        int dh = c - h * DH;
+        int bhtd = ((b * H + h) * T + t) * DH + dh;
+        int btd  = btd_base + c;
+        if (dtype == 1 || dtype == 2) {
+            if (dir == 0) ((unsigned short*)DST)[btd]  = ((const unsigned short*)SRC)[bhtd];
+            else          ((unsigned short*)DST)[bhtd] = ((const unsigned short*)SRC)[btd];
+        } else {
+            if (dir == 0) ((float*)DST)[btd]  = ((const float*)SRC)[bhtd];
+            else          ((float*)DST)[bhtd] = ((const float*)SRC)[btd];
+        }
+    }
 }
 )CUDA";
 
@@ -424,6 +561,11 @@ static CUfunction g_rn_fwd = nullptr;
 static CUfunction g_rn_bwd = nullptr;
 static CUfunction g_swi_fwd = nullptr;
 static CUfunction g_swi_bwd = nullptr;
+static CUfunction g_pos_fwd = nullptr;
+static CUfunction g_pos_bwd = nullptr;
+static CUfunction g_qkv_split = nullptr;
+static CUfunction g_qkv_merge = nullptr;
+static CUfunction g_ctx_perm = nullptr;
 
 extern "C" int monarch_train_init() {
     if (g_mod) return 0;
@@ -466,6 +608,11 @@ extern "C" int monarch_train_init() {
     cuModuleGetFunction(&g_rn_bwd,      g_mod, "rmsnorm_bwd_k");
     cuModuleGetFunction(&g_swi_fwd,     g_mod, "swiglu_fwd_k");
     cuModuleGetFunction(&g_swi_bwd,     g_mod, "swiglu_bwd_k");
+    cuModuleGetFunction(&g_pos_fwd,     g_mod, "causal_pos_bias_fwd_k");
+    cuModuleGetFunction(&g_pos_bwd,     g_mod, "causal_pos_bias_bwd_k");
+    cuModuleGetFunction(&g_qkv_split,   g_mod, "qkv_split_fwd_k");
+    cuModuleGetFunction(&g_qkv_merge,   g_mod, "qkv_merge_bwd_k");
+    cuModuleGetFunction(&g_ctx_perm,    g_mod, "ctx_perm_k");
     return 0;
 }
 
@@ -550,15 +697,50 @@ extern "C" void monarch_rmsnorm_bwd(
 extern "C" void monarch_swiglu_fwd(
     void* U, void* OUT, int BT, int M, int dtype, void* stream)
 {
-    int blocks = (BT * M + 255) / 256;
+    int gx = (M + 255) / 256;
     void* args[] = { &U, &OUT, &BT, &M, &dtype };
-    cuLaunchKernel(g_swi_fwd, blocks, 1, 1, 256, 1, 1, 0, (CUstream)stream, args, nullptr);
+    cuLaunchKernel(g_swi_fwd, gx, BT, 1, 256, 1, 1, 0, (CUstream)stream, args, nullptr);
 }
 
 extern "C" void monarch_swiglu_bwd(
     void* DOUT, void* U, void* DU, int BT, int M, int dtype, void* stream)
 {
-    int blocks = (BT * M + 255) / 256;
+    int gx = (M + 255) / 256;
     void* args[] = { &DOUT, &U, &DU, &BT, &M, &dtype };
-    cuLaunchKernel(g_swi_bwd, blocks, 1, 1, 256, 1, 1, 0, (CUstream)stream, args, nullptr);
+    cuLaunchKernel(g_swi_bwd, gx, BT, 1, 256, 1, 1, 0, (CUstream)stream, args, nullptr);
+}
+
+extern "C" void monarch_causal_pos_bias_fwd(
+    void* POS_BIAS, void* BIAS, int H, int T, int max_t, int dtype, void* stream)
+{
+    void* args[] = { &POS_BIAS, &BIAS, &H, &T, &max_t, &dtype };
+    cuLaunchKernel(g_pos_fwd, T, H, 1, 128, 1, 1, 0, (CUstream)stream, args, nullptr);
+}
+
+extern "C" void monarch_causal_pos_bias_bwd(
+    void* DBIAS, void* DPOS_BIAS, int B_bias, int H, int T, int max_t, int dtype, void* stream)
+{
+    void* args[] = { &DBIAS, &DPOS_BIAS, &B_bias, &H, &T, &max_t, &dtype };
+    cuLaunchKernel(g_pos_bwd, T, H, 1, 128, 1, 1, 0, (CUstream)stream, args, nullptr);
+}
+
+extern "C" void monarch_qkv_split_fwd(
+    void* QKV, void* Q, void* K, void* V, int B, int T, int H, int DH, int dtype, void* stream)
+{
+    void* args[] = { &QKV, &Q, &K, &V, &B, &T, &H, &DH, &dtype };
+    cuLaunchKernel(g_qkv_split, T, B, 1, 256, 1, 1, 0, (CUstream)stream, args, nullptr);
+}
+
+extern "C" void monarch_qkv_merge_bwd(
+    void* DQ, void* DK, void* DV, void* DQKV, int B, int T, int H, int DH, int dtype, void* stream)
+{
+    void* args[] = { &DQ, &DK, &DV, &DQKV, &B, &T, &H, &DH, &dtype };
+    cuLaunchKernel(g_qkv_merge, T, B, 1, 256, 1, 1, 0, (CUstream)stream, args, nullptr);
+}
+
+extern "C" void monarch_ctx_perm(
+    void* SRC, void* DST, int B, int T, int H, int DH, int dir, int dtype, void* stream)
+{
+    void* args[] = { &SRC, &DST, &B, &T, &H, &DH, &dir, &dtype };
+    cuLaunchKernel(g_ctx_perm, T, B, 1, 256, 1, 1, 0, (CUstream)stream, args, nullptr);
 }

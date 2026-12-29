@@ -27,11 +27,17 @@ try:
         _FusedMonarchCUDAFn as _FusedMonarchFn,
         fused_rmsnorm as _fused_rmsnorm,
         fused_swiglu as _fused_swiglu,
+        fused_causal_pos_bias as _fused_causal_pos_bias,
+        fused_qkv_split as _fused_qkv_split,
+        fused_ctx_unperm as _fused_ctx_unperm,
     )
 except Exception:
     _FusedMonarchFn = None
     _fused_rmsnorm = None
     _fused_swiglu = None
+    _fused_causal_pos_bias = None
+    _fused_qkv_split = None
+    _fused_ctx_unperm = None
 
 
 class MonarchW2A4Linear(nn.Module):
@@ -100,12 +106,22 @@ class MonarchBlockV7(nn.Module):
         B, T, D = x.shape
         H, DH = self.heads, self.dh
         nx = _fused_rmsnorm(x, self.n1.weight, self.n1.eps) if (_fused_rmsnorm is not None and x.is_cuda) else self.n1(x)
-        qkv = self.qkv(nx).view(B, T, 3, H, DH)
-        q, k, v = qkv[:, :, 0].permute(0, 2, 1, 3), qkv[:, :, 1].permute(0, 2, 1, 3), qkv[:, :, 2].permute(0, 2, 1, 3)
-        bias = self.pos_bias[:, self.dist_idx[:T, :T]].to(q.dtype).unsqueeze(0)
-        bias = bias.masked_fill(self.causal_mask[:, :, :T, :T], float("-inf"))
+        qkv = self.qkv(nx)
+        if _fused_qkv_split is not None and qkv.is_cuda:
+            q, k, v = _fused_qkv_split(qkv, H)
+        else:
+            qkv = qkv.view(B, T, 3, H, DH)
+            q, k, v = qkv[:, :, 0].permute(0, 2, 1, 3), qkv[:, :, 1].permute(0, 2, 1, 3), qkv[:, :, 2].permute(0, 2, 1, 3)
+        if _fused_causal_pos_bias is not None and q.is_cuda:
+            bias = _fused_causal_pos_bias(self.pos_bias, T, q.dtype)
+        else:
+            bias = self.pos_bias[:, self.dist_idx[:T, :T]].to(q.dtype).unsqueeze(0)
+            bias = bias.masked_fill(self.causal_mask[:, :, :T, :T], float("-inf"))
         ctx = F.scaled_dot_product_attention(q, k, v, attn_mask=bias)
-        ctx = ctx.permute(0, 2, 1, 3).contiguous().view(B, T, D)
+        if _fused_ctx_unperm is not None and ctx.is_cuda:
+            ctx = _fused_ctx_unperm(ctx)
+        else:
+            ctx = ctx.permute(0, 2, 1, 3).contiguous().view(B, T, D)
         x = x + self.o(ctx)
         nx2 = _fused_rmsnorm(x, self.n2.weight, self.n2.eps) if (_fused_rmsnorm is not None and x.is_cuda) else self.n2(x)
         u = self.up12(nx2)
