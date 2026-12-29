@@ -1221,13 +1221,13 @@
           <td>165.9k tok/s (13.0 MB)</td>
           <td>—</td>
         </tr>
-        <tr>
+        <tr class="hi-row">
           <td>BinLM-v7-Monarch (L=16, D=1536, G=4)</td>
           <td>21.05 MB</td>
           <td>77.7k tok/s (3.7k/MB)</td>
           <td>0.90×</td>
           <td>94.6k tok/s (21.1 MB)</td>
-          <td>Training on Colab L4</td>
+          <td>5k pure CE: 1.0932 test (0.8300 S★ / 1.3564 W)</td>
         </tr>
       </tbody>
     </table>
@@ -1237,45 +1237,47 @@
         <tr>
           <th>Fused NVRTC CUDA QAT Training (T4, 21.05 MB L=16 D=1536)</th>
           <th>Eager PyTorch</th>
-          <th>Fused NVRTC v1</th>
-          <th>Fused NVRTC v2</th>
-          <th>Speedup</th>
-          <th>Parity</th>
+          <th>Fused v1</th>
+          <th>Fused v2</th>
+          <th>Fused v3</th>
+          <th>Speedup / Parity</th>
         </tr>
       </thead>
       <tbody>
         <tr>
           <td>Single 1536→9216 Monarch Projection (B=16, T=160)</td>
           <td>13.67 ms</td>
-          <td>4.13 ms (1.97× &lt; dense FP16)</td>
+          <td>4.13 ms (1.97× &lt; FP16)</td>
           <td>—</td>
-          <td>3.31×</td>
-          <td>0.00e+00 fwd / 1e-7 bwd</td>
+          <td>—</td>
+          <td>3.31× · 0.00e+00 fwd</td>
         </tr>
         <tr>
           <td>Full 21.05 MB Model (grad_ckpt=True, 1.16 GB VRAM)</td>
           <td>1.40k tok/s</td>
           <td>4.40k tok/s</td>
           <td>7.35k tok/s</td>
-          <td>5.25×</td>
-          <td>0.00e+00 packed BMMA</td>
+          <td>—</td>
+          <td>5.25× · 0.00e+00 BMMA</td>
         </tr>
         <tr class="hi-row">
           <td>Full 21.05 MB Model (grad_ckpt=False, 5.58 GB VRAM)</td>
           <td>1.40k tok/s</td>
           <td>5.90k tok/s</td>
           <td>9.05k tok/s</td>
-          <td>6.46×</td>
-          <td>0.00e+00 packed BMMA</td>
+          <td>11.30k tok/s</td>
+          <td>8.07× · 0.00e+00 BMMA</td>
         </tr>
       </tbody>
     </table>
 
     <div class="io-box">
+      <div class="io-lbl">5K PURE CE:</div>
+      <div class="io-mono"><strong>BinLM-v7-Monarch (21.05 MB, 82.87M weights, 5,000 steps = 51.2M tokens in 20.3 min on L4 @ 42.1k tok/s, 0 KD):</strong> Monotonic descent at every 250-step eval (<code>1.6424 → 1.1342</code> dev), finishing at <strong>1.0932 test bpb</strong> — <strong>Stories 0.8300 beats GPT-2 (0.8913) by -0.0613 bpb</strong> at 12× fewer bytes than FP16 GPT-2, with <strong>0.00e+00</strong> packed <code>XOR+popcount</code> BMMA parity (continuing on A100 with v3 kernels to close the Wiki gap: <code>1.3564</code> vs <code>1.1549</code>).</div>
       <div class="io-lbl">INFERENCE:</div>
       <div class="io-mono"><strong>Native <code>sm_75</code> CUDA (<code>binlm_v7_cuda.cpp</code>):</strong> 32-reg 8× BMMA <code>B₁</code> + DP4A <code>B₂</code> + fused <code>o.B₂+n₂</code> / <code>dn.B₂+n₁</code> + 256-thread <code>up_silu</code> + Turing FP16 Tensor Core <code>m16n8k8</code> attention hits <strong>192.4k tok/s (2.22× GPT-2)</strong> at 6.92 MB and <strong>108.5k tok/s (1.25× GPT-2)</strong> at 13.0 MB. Its <code>4.80e-01</code> logit delta vs FP32 matches PyTorch's own FP32-vs-FP16 autocast rounding identically (<code>4.80e-01</code>).</div>
       <div class="io-lbl">TRAINING:</div>
-      <div class="io-mono"><strong>Zero-sync NVRTC CUDA (<code>monarch_train_cuda.cpp</code>):</strong> Compiles in &lt;1s on T4/L4/A100/G4 (FP16/BF16/FP32) with 1-pass RMSNorm, 1-pass SwiGLU, 1-pass GPU <code>quant_w_2plane</code> (eliminating 128 <code>.item()</code> syncs/step), fused quant+transpose <code>B₁</code>, DP4A <code>B₂</code>, and coalesced <code>dW₂</code> — <strong>6.46× faster end-to-end on T4</strong>.</div>
+      <div class="io-mono"><strong>Zero-sync NVRTC CUDA v3 (<code>monarch_train_cuda.cpp</code>):</strong> Compiles in &lt;1s on T4/L4/A100/G4 (FP16/BF16/FP32) with 1-pass RMSNorm, 2D SwiGLU, zero-sync GPU <code>quant_w_2plane</code>, fused quant+transpose <code>B₁</code>, DP4A <code>B₂</code>, coalesced <code>dW₂</code>, zero-atomic <code>causal_pos_bias</code>, 1-pass <code>qkv_split/merge</code>, and <code>ctx_unperm</code> — <strong>8.07× faster end-to-end on T4 (11.30k tok/s)</strong> and <strong>42.1k tok/s</strong> (v2) on L4.</div>
     </div>
   </figure>
 
