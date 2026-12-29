@@ -9,6 +9,7 @@ Provides:
 
 import ctypes
 import glob
+import hashlib
 import os
 import subprocess
 from pathlib import Path
@@ -48,8 +49,9 @@ def _get_lib():
     if _LIB is not None:
         return _LIB
     src = Path(__file__).with_name("monarch_train_cuda.cpp")
-    so = src.with_name("libmonarch_train_cuda.so")
-    if not so.exists() or so.stat().st_mtime < src.stat().st_mtime:
+    h = hashlib.sha256(src.read_bytes()).hexdigest()[:8]
+    so = src.with_name(f"libmonarch_train_cuda_{h}.so")
+    if not so.exists():
         inc, lib = _find_nvidia_paths()
         cmd = ["g++", "-O3", "-shared", "-fPIC", str(src), "-o", str(so)]
         for i in inc:
