@@ -67,7 +67,7 @@
       <span id="status" class="status">Initializing WASM…</span>
     </div>
     <div class="stats" id="stats">
-      <span>Backend: <strong>WebGPU (fusor)</strong></span>
+      <span>Backend: <strong>WebGPU (hand-written 2-bit WGSL + KV-cache)</strong></span>
       <span>Model: <strong id="stModel">not loaded</strong></span>
       <span>Packed size: <strong id="stSize">—</strong></span>
       <span>Speed: <strong id="stSpeed">—</strong></span>
@@ -232,16 +232,23 @@ $('btnGen').addEventListener('click', async () => {
   setStatus('Generating on WebGPU…', true);
 
   let genCount = 0;
-  const tStart = performance.now();
   try {
-    for (let i = 0; i < maxNew && !stopFlag; i++) {
-      const nextId = await runner.next_token(new Uint32Array(ids), temp, topK);
+    const tPre = performance.now();
+    let nextId = await runner.prefill_and_sample(new Uint32Array(ids), temp, topK);
+    const preMs = performance.now() - tPre;
+    ids.push(nextId);
+    genCount++;
+    $('output').textContent = tokenizer.decode(ids);
+
+    const tDec = performance.now();
+    for (let i = 1; i < maxNew && !stopFlag; i++) {
+      nextId = await runner.decode_and_sample(nextId, temp, topK);
       ids.push(nextId);
       genCount++;
       $('output').textContent = tokenizer.decode(ids);
-      const elapsed = (performance.now() - tStart) / 1000;
-      const tps = genCount / Math.max(elapsed, 1e-3);
-      $('stSpeed').textContent = `${tps.toFixed(1)} tok/s (${(1000 / tps).toFixed(0)} ms/tok)`;
+      const elapsed = (performance.now() - tDec) / 1000;
+      const tps = (genCount - 1) / Math.max(elapsed, 1e-4);
+      $('stSpeed').textContent = `${tps.toFixed(1)} tok/s (${(1000 / tps).toFixed(1)} ms/tok · prefill ${preMs.toFixed(0)} ms)`;
       await new Promise((r) => setTimeout(r, 0));
     }
     setStatus(`Done (${genCount} tokens)`);

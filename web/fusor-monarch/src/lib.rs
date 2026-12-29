@@ -1,7 +1,10 @@
+#[cfg(target_arch = "wasm32")]
+mod wgsl_runner;
+
 use fusor::{Device, Tensor};
 use serde::Serialize;
 
-const MAGIC: &[u8; 4] = b"B7M1";
+pub(crate) const MAGIC: &[u8; 4] = b"B7M1";
 
 #[derive(Clone, Debug, Serialize)]
 pub struct ModelConfig {
@@ -15,17 +18,17 @@ pub struct ModelConfig {
     pub packed_bytes: usize,
 }
 
-struct Cursor<'a> {
+pub(crate) struct Cursor<'a> {
     data: &'a [u8],
     pos: usize,
 }
 
 impl<'a> Cursor<'a> {
-    fn new(data: &'a [u8]) -> Self {
+    pub(crate) fn new(data: &'a [u8]) -> Self {
         Self { data, pos: 0 }
     }
 
-    fn read_bytes(&mut self, n: usize) -> Result<&'a [u8], String> {
+    pub(crate) fn read_bytes(&mut self, n: usize) -> Result<&'a [u8], String> {
         if self.pos + n > self.data.len() {
             return Err(format!("unexpected EOF at {} (need {} bytes)", self.pos, n));
         }
@@ -34,17 +37,17 @@ impl<'a> Cursor<'a> {
         Ok(s)
     }
 
-    fn read_u32(&mut self) -> Result<u32, String> {
+    pub(crate) fn read_u32(&mut self) -> Result<u32, String> {
         let b = self.read_bytes(4)?;
         Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
     }
 
-    fn read_f32(&mut self) -> Result<f32, String> {
+    pub(crate) fn read_f32(&mut self) -> Result<f32, String> {
         let b = self.read_bytes(4)?;
         Ok(f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
     }
 
-    fn read_f32_vec(&mut self, expected_len: usize) -> Result<Vec<f32>, String> {
+    pub(crate) fn read_f32_vec(&mut self, expected_len: usize) -> Result<Vec<f32>, String> {
         let nbytes = self.read_u32()? as usize;
         if nbytes != expected_len * 4 {
             return Err(format!(
@@ -59,6 +62,15 @@ impl<'a> Cursor<'a> {
             out.push(f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
         }
         Ok(out)
+    }
+
+    /// Read raw 2-bit packed bytes + scale without unpacking to f32 (for direct WGSL u32 kernels).
+    #[allow(dead_code)]
+    pub(crate) fn read_w2_raw(&mut self) -> Result<(f32, &'a [u8]), String> {
+        let sw = self.read_f32()?;
+        let nbytes = self.read_u32()? as usize;
+        let packed = self.read_bytes(nbytes)?;
+        Ok((sw, packed))
     }
 
     /// Unpack 2-bit-plane W2 weights: code in {0,1,2,3} -> {-3,-1,+1,+3} * sw.
@@ -392,61 +404,82 @@ pub fn sample_token(logits: &[f32], temperature: f32, top_k: usize, rng_u32: u32
 #[cfg(target_arch = "wasm32")]
 mod wasm_api {
     use super::*;
+    use crate::wgsl_runner::WgslMonarchEngine;
     use wasm_bindgen::prelude::*;
 
     #[wasm_bindgen]
     pub struct MonarchRunner {
-        model: BinLMV7Monarch,
+        engine: WgslMonarchEngine,
         rng_state: u32,
     }
 
     #[wasm_bindgen]
     impl MonarchRunner {
-        /// Load a 2-bit packed `.b7m` model onto the browser's WebGPU device via `kalosm/fusor`.
+        /// Load a 2-bit packed `.b7m` model directly into packed u32 WebGPU buffers (hand-written WGSL + KV-cache).
         #[wasm_bindgen]
         pub async fn load(b7m_bytes: &[u8]) -> Result<MonarchRunner, JsValue> {
             console_error_panic_hook::set_once();
-            let device = Device::gpu()
+            let engine = WgslMonarchEngine::from_b7m_bytes(b7m_bytes)
                 .await
-                .map_err(|e| JsValue::from_str(&format!("WebGPU init failed: {e:?}")))?;
-            let model = BinLMV7Monarch::from_b7m_bytes(b7m_bytes, device)
                 .map_err(|e| JsValue::from_str(&e))?;
             Ok(MonarchRunner {
-                model,
+                engine,
                 rng_state: 0x9E37_79B9,
             })
         }
 
         #[wasm_bindgen]
         pub fn config_json(&self) -> String {
-            serde_json::to_string(&self.model.cfg).unwrap_or_default()
+            serde_json::to_string(&self.engine.cfg).unwrap_or_default()
         }
 
+        fn next_rng(&mut self) -> u32 {
+            let mut s = self.rng_state;
+            s ^= s << 13;
+            s ^= s >> 17;
+            s ^= s << 5;
+            self.rng_state = s;
+            s
+        }
+
+        /// Prefill prompt into KV-cache and sample the first generated token.
         #[wasm_bindgen]
-        pub async fn next_token(
+        pub async fn prefill_and_sample(
             &mut self,
             ids: &[u32],
             temperature: f32,
             top_k: usize,
         ) -> Result<u32, JsValue> {
-            let max_t = self.model.cfg.max_t;
+            let max_t = self.engine.cfg.max_t;
             let ctx = if ids.len() > max_t {
                 &ids[ids.len() - max_t..]
             } else {
                 ids
             };
             let logits = self
-                .model
-                .forward_last_logits(ctx)
+                .engine
+                .prefill(ctx)
                 .await
                 .map_err(|e| JsValue::from_str(&e))?;
-            // xorshift32
-            let mut s = self.rng_state;
-            s ^= s << 13;
-            s ^= s >> 17;
-            s ^= s << 5;
-            self.rng_state = s;
-            Ok(sample_token(&logits, temperature, top_k, s))
+            let r = self.next_rng();
+            Ok(sample_token(&logits, temperature, top_k, r))
+        }
+
+        /// O(1) KV-cached autoregressive decode of one token using hand-written 2-bit WGSL kernels.
+        #[wasm_bindgen]
+        pub async fn decode_and_sample(
+            &mut self,
+            token_id: u32,
+            temperature: f32,
+            top_k: usize,
+        ) -> Result<u32, JsValue> {
+            let logits = self
+                .engine
+                .decode_one(token_id)
+                .await
+                .map_err(|e| JsValue::from_str(&e))?;
+            let r = self.next_rng();
+            Ok(sample_token(&logits, temperature, top_k, r))
         }
     }
 }

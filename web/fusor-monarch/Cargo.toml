@@ -14,6 +14,9 @@ web-time = "1"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 fusor = { git = "https://github.com/floneum/kalosm", default-features = false, features = ["gpu"] }
+wgpu = { version = "29", default-features = false, features = ["std", "webgpu", "wgsl"] }
+bytemuck = { version = "1.25", features = ["derive"] }
+futures-channel = "0.3"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
