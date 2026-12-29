@@ -1,0 +1,32 @@
+[package]
+name = "fusor-monarch"
+version = "0.1.0"
+edition = "2024"
+description = "BinLM-v7-Monarch 2-bit binary transformer running in the browser on WebGPU via kalosm/fusor"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+web-time = "1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+fusor = { git = "https://github.com/floneum/kalosm", default-features = false, features = ["gpu"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["console"] }
+console_error_panic_hook = "0.1"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+fusor = { git = "https://github.com/floneum/kalosm", default-features = false, features = ["cpu"] }
+
+[patch.crates-io]
+wgpu = { git = "https://github.com/ealmloff/wgpu", rev = "24a7d3577213fc147637fe7fb20e0e845a74df8a" }
+naga = { git = "https://github.com/ealmloff/wgpu", rev = "24a7d3577213fc147637fe7fb20e0e845a74df8a" }
+
+[profile.release]
+opt-level = 2
+strip = "debuginfo"
