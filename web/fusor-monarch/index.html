@@ -47,6 +47,15 @@
     padding: 14px; min-height: 140px; white-space: pre-wrap;
     font-family: ui-monospace, monospace; font-size: 14px; margin-top: 12px;
   }
+  .pill-eval { background: #1e293b; color: #38bdf8; border: 1px solid #38bdf844; border-radius: 5px; padding: 1px 6px; margin: 0 2px; }
+  .pill-res  { background: #052e16; color: #4ade80; border: 1px solid #4ade8044; border-radius: 5px; padding: 1px 6px; margin: 0 2px; }
+  .pill-ans  { color: #f8fafc; font-weight: 700; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip {
+    background: #161f2e; color: #94a3b8; border: 1px solid #243043; border-radius: 999px;
+    padding: 4px 10px; font-size: 11.5px; cursor: pointer; font-family: ui-monospace, monospace;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--text); }
   .status { font-family: ui-monospace, monospace; font-size: 12px; color: var(--ok); }
   .status.warn { color: var(--warn); }
   input[type=range] { width: 96px; vertical-align: middle; }
@@ -55,21 +64,22 @@
 </head>
 <body>
 <main>
-  <h1>BinLM-v7-Monarch · WebGPU Runner (kalosm/fusor)</h1>
-  <div class="sub">2-bit-plane Monarch weights (<code>W = 2·W₁ + W₀ ∈ {-3,-1,+1,+3}</code>) × 4-bit RMS activations running directly in the browser on WebGPU via Rust + <code>kalosm/fusor</code>.</div>
+  <h1>BinLM-v7-Monarch + Live JS <code>&lt;|eval|&gt;</code> · WebGPU Runner</h1>
+  <div class="sub">2-bit-plane Monarch weights (<code>W = 2·W₁ + W₀ ∈ {-3,-1,+1,+3}</code>) × 4-bit RMS activations running on WebGPU via Rust + <code>kalosm/fusor</code>, with native in-browser JavaScript <code>&lt;|eval|&gt;</code> execution.</div>
 
   <div class="card">
     <div class="row">
-      <button id="btnFull">Load BinLM-v7-Monarch (21.05 MB)</button>
-      <button id="btnDemo" class="secondary">Load 3.7 MB Tiny Demo</button>
+      <button id="btnEvalJs">Load BinLM-v7 + JS &lt;|eval|&gt; (21.37 MB)</button>
+      <button id="btnFull" class="secondary">Load Base Prose (21.35 MB)</button>
+      <button id="btnDemo" class="secondary">Load 3.7 MB Demo</button>
       <label class="file">
-        Drop / Choose .b7m Checkpoint
+        Drop / Choose .b7m
         <input id="fileB7m" type="file" accept=".b7m" />
       </label>
       <span id="status" class="status">Initializing WASM…</span>
     </div>
     <div class="stats" id="stats">
-      <span>Backend: <strong>WebGPU (hand-written 2-bit WGSL + KV-cache)</strong></span>
+      <span>Backend: <strong>WebGPU (2-bit WGSL + KV-cache + Live JS eval)</strong></span>
       <span>Model: <strong id="stModel">not loaded</strong></span>
       <span>Packed size: <strong id="stSize">—</strong></span>
       <span>Speed: <strong id="stSpeed">—</strong></span>
@@ -77,19 +87,28 @@
   </div>
 
   <div class="card">
-    <textarea id="prompt">Once upon a time, a little dog named Max </textarea>
+    <textarea id="prompt">What is 87 * 93 + 45?</textarea>
+    <div class="chips" id="chips">
+      <button class="chip" data-p="What is 87 * 93 + 45?">87 * 93 + 45</button>
+      <button class="chip" data-p="Sort [89,76,94,81,77] ascending.">Sort array</button>
+      <button class="chip" data-p="Sum even numbers in [82,77,94,85,90].">Sum evens</button>
+      <button class="chip" data-p="What is the square root of 7744?">sqrt(7744)</button>
+      <button class="chip" data-p="Convert 315 to hex.">315 → hex</button>
+      <button class="chip" data-p='Reverse the string "quantum".'>Reverse str</button>
+      <button class="chip" data-p="Once upon a time, a little dog named Max ">Prose story</button>
+    </div>
     <div class="row" style="margin-top:10px; justify-content:space-between;">
       <div class="row">
         <button id="btnGen" disabled>Generate</button>
         <button id="btnStop" class="secondary" disabled>Stop</button>
       </div>
       <div class="row">
-        <span class="ctrl">Tokens <input id="maxTok" type="range" min="16" max="128" value="48" /><b id="maxTokVal">48</b></span>
-        <span class="ctrl">Temp <input id="temp" type="range" min="0" max="1.2" step="0.05" value="0.7" /><b id="tempVal">0.70</b></span>
+        <span class="ctrl">Tokens <input id="maxTok" type="range" min="16" max="128" value="64" /><b id="maxTokVal">64</b></span>
+        <span class="ctrl">Temp <input id="temp" type="range" min="0" max="1.2" step="0.05" value="0.0" /><b id="tempVal">0.00</b></span>
         <span class="ctrl">Top-K <input id="topK" type="range" min="1" max="80" value="40" /><b id="topKVal">40</b></span>
       </div>
     </div>
-    <div id="output" class="out">Load a .b7m model above to generate text on WebGPU…</div>
+    <div id="output" class="out">Load BinLM-v7 + JS &lt;|eval|&gt; above to run live WebGPU + JavaScript eval…</div>
   </div>
 </main>
 
@@ -171,12 +190,74 @@ class BPETokenizer {
 }
 
 const $ = (id) => document.getElementById(id);
-let runner = null, tokenizer = null, tok21m = null, tokDemo = null, stopFlag = false;
+let runner = null, tokenizer = null, tok21m = null, tokDemo = null, stopFlag = false, currentVocab = 8192;
+
+const SP = { EVAL: 8192, END_EVAL: 8193, RESULT: 8194, END_RESULT: 8195, ANS: 8196, EOS: 8197 };
+const BLOCKED_JS = /\b(window|document|globalThis|self|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|cookie|navigator|location|alert|confirm|prompt|Function|eval|import|require|process|constructor|__proto__|prototype)\b/;
+
+function safeEvalJS(expr, ctx) {
+  const s = expr.trim();
+  if (!s || s.length > 200 || BLOCKED_JS.test(s)) return { ok: false, out: 'ERR', ms: 0 };
+  const t0 = performance.now();
+  try {
+    const fn = new Function('ctx', `'use strict'; return (${s});`);
+    const val = fn(ctx);
+    const out = Array.isArray(val) ? val.join(',') : String(val);
+    return { ok: true, out: out.slice(0, 120), ms: performance.now() - t0 };
+  } catch (e) {
+    return { ok: false, out: 'ERR', ms: performance.now() - t0 };
+  }
+}
+
+function renderTokens(el, ids, tok) {
+  el.textContent = '';
+  let mode = 'text', buf = [];
+  const flush = () => {
+    if (!buf.length) return;
+    const txt = tok.decode(buf);
+    if (mode === 'eval') {
+      const sp = document.createElement('span');
+      sp.className = 'pill-eval';
+      sp.textContent = `⚡ eval: ${txt}`;
+      el.appendChild(sp);
+    } else if (mode === 'result') {
+      const sp = document.createElement('span');
+      sp.className = 'pill-res';
+      sp.textContent = `→ ${txt}`;
+      el.appendChild(sp);
+    } else if (mode === 'ans') {
+      const sp = document.createElement('span');
+      sp.className = 'pill-ans';
+      sp.textContent = txt;
+      el.appendChild(sp);
+    } else {
+      el.appendChild(document.createTextNode(txt));
+    }
+    buf = [];
+  };
+  for (const id of ids) {
+    if (id === SP.EVAL) { flush(); mode = 'eval'; }
+    else if (id === SP.END_EVAL) { flush(); mode = 'text'; }
+    else if (id === SP.RESULT) { flush(); mode = 'result'; }
+    else if (id === SP.END_RESULT) { flush(); mode = 'text'; }
+    else if (id === SP.ANS) { flush(); el.appendChild(document.createTextNode('\nAnswer:')); mode = 'ans'; }
+    else if (id === SP.EOS) { flush(); break; }
+    else if (id < 8192) { buf.push(id); }
+  }
+  flush();
+}
 
 function setStatus(msg, warn = false) {
   $('status').textContent = msg;
   $('status').className = warn ? 'status warn' : 'status';
 }
+
+$('chips').addEventListener('click', (e) => {
+  const btn = e.target.closest('.chip');
+  if (!btn) return;
+  $('prompt').value = btn.dataset.p;
+  if (!$('btnGen').disabled) $('btnGen').click();
+});
 
 ['maxTok', 'temp', 'topK'].forEach((id) => {
   $(id).addEventListener('input', () => {
@@ -191,8 +272,9 @@ async function loadModelBytes(bytes, label) {
     runner = await MonarchRunner.load(bytes);
     const dt = performance.now() - t0;
     const cfg = JSON.parse(runner.config_json());
+    currentVocab = cfg.vocab;
     tokenizer = cfg.layers >= 16 ? tok21m : tokDemo;
-    $('stModel').textContent = `${label} (L=${cfg.layers}, D=${cfg.d}, H=${cfg.heads}, G=${cfg.groups})`;
+    $('stModel').textContent = `${label} (L=${cfg.layers}, D=${cfg.d}, V=${cfg.vocab}, G=${cfg.groups})`;
     $('stSize').textContent = `${(cfg.packed_bytes / 1e6).toFixed(2)} MB`;
     $('btnGen').disabled = false;
     setStatus(`Ready on WebGPU in ${dt.toFixed(0)} ms`);
@@ -202,8 +284,16 @@ async function loadModelBytes(bytes, label) {
   }
 }
 
+$('btnEvalJs').addEventListener('click', async () => {
+  setStatus('Fetching binlm_v7_eval_js.b7m (21.37 MB)…', true);
+  const resp = await fetch('./binlm_v7_eval_js.b7m');
+  if (!resp.ok) { setStatus('binlm_v7_eval_js.b7m not found', true); return; }
+  const buf = new Uint8Array(await resp.arrayBuffer());
+  await loadModelBytes(buf, 'BinLM-v7-Eval-JS');
+});
+
 $('btnFull').addEventListener('click', async () => {
-  setStatus('Fetching binlm_v7_21m.b7m (21.05 MB)…', true);
+  setStatus('Fetching binlm_v7_21m.b7m (21.35 MB)…', true);
   const resp = await fetch('./binlm_v7_21m.b7m');
   if (!resp.ok) { setStatus('binlm_v7_21m.b7m not found', true); return; }
   const buf = new Uint8Array(await resp.arrayBuffer());
@@ -239,30 +329,57 @@ $('btnGen').addEventListener('click', async () => {
   const temp = Number($('temp').value);
   const topK = Number($('topK').value);
 
-  $('output').textContent = prompt;
+  renderTokens($('output'), ids, tokenizer);
   setStatus('Generating on WebGPU…', true);
 
-  let genCount = 0;
+  let genCount = 0, inEval = false, evalBuf = [], evalCalls = 0, lastEvalMs = 0;
   try {
     const tPre = performance.now();
     let nextId = await runner.prefill_and_sample(new Uint32Array(ids), temp, topK);
     const preMs = performance.now() - tPre;
     ids.push(nextId);
     genCount++;
-    $('output').textContent = tokenizer.decode(ids);
+    if (nextId === SP.EVAL && currentVocab > 8192) { inEval = true; evalBuf = []; }
+    renderTokens($('output'), ids, tokenizer);
 
     const tDec = performance.now();
     for (let i = 1; i < maxNew && !stopFlag; i++) {
+      if (nextId === SP.EOS && currentVocab > 8192) break;
+
+      if (inEval && nextId === SP.END_EVAL) {
+        inEval = false;
+        const expr = tokenizer.decode(evalBuf);
+        const ev = safeEvalJS(expr, prompt);
+        evalCalls++;
+        lastEvalMs = ev.ms;
+        const resIds = tokenizer.encode(ev.out);
+        ids.push(SP.RESULT, ...resIds, SP.END_RESULT);
+        renderTokens($('output'), ids, tokenizer);
+        // Re-prefill WebGPU KV-cache with the injected <|result|> ... <|end_result|> tokens
+        nextId = await runner.prefill_and_sample(new Uint32Array(ids), temp, topK);
+        ids.push(nextId);
+        genCount++;
+        if (nextId === SP.EVAL) { inEval = true; evalBuf = []; }
+        renderTokens($('output'), ids, tokenizer);
+        continue;
+      }
+
       nextId = await runner.decode_and_sample(nextId, temp, topK);
       ids.push(nextId);
       genCount++;
-      $('output').textContent = tokenizer.decode(ids);
+      if (currentVocab > 8192) {
+        if (nextId === SP.EVAL) { inEval = true; evalBuf = []; }
+        else if (inEval && nextId !== SP.END_EVAL && nextId < 8192) { evalBuf.push(nextId); }
+      }
+      renderTokens($('output'), ids, tokenizer);
+
       const elapsed = (performance.now() - tDec) / 1000;
       const tps = (genCount - 1) / Math.max(elapsed, 1e-4);
-      $('stSpeed').textContent = `${tps.toFixed(1)} tok/s (${(1000 / tps).toFixed(1)} ms/tok · prefill ${preMs.toFixed(0)} ms)`;
+      const evalInfo = evalCalls ? ` · ${evalCalls} JS eval (${lastEvalMs.toFixed(2)} ms)` : '';
+      $('stSpeed').textContent = `${tps.toFixed(1)} tok/s (${(1000 / tps).toFixed(1)} ms/tok · prefill ${preMs.toFixed(0)} ms${evalInfo})`;
       await new Promise((r) => setTimeout(r, 0));
     }
-    setStatus(`Done (${genCount} tokens)`);
+    setStatus(`Done (${genCount} tokens${evalCalls ? `, ${evalCalls} live JS eval` : ''})`);
   } catch (err) {
     setStatus(`Generation error: ${err}`, true);
     console.error(err);
@@ -282,7 +399,7 @@ $('btnGen').addEventListener('click', async () => {
   tok21m = new BPETokenizer(await r21.json());
   tokDemo = new BPETokenizer(await rDemo.json());
   tokenizer = tok21m;
-  setStatus('WASM + WebGPU + 8k BPE tokenizers ready — click Load BinLM-v7-Monarch (21.05 MB)');
+  setStatus('WASM + WebGPU ready — click Load BinLM-v7 + JS <|eval|> (21.37 MB)');
 })();
 </script>
 </body>
