@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
+<link rel="icon" href="data:," />
 <title>BinLM-v7-Monarch · kalosm/fusor WebGPU Runner</title>
 <style>
   :root {
@@ -59,7 +60,8 @@
 
   <div class="card">
     <div class="row">
-      <button id="btnDemo">Load Built-in Demo (.b7m)</button>
+      <button id="btnFull">Load BinLM-v7-Monarch (21.05 MB)</button>
+      <button id="btnDemo" class="secondary">Load 3.7 MB Tiny Demo</button>
       <label class="file">
         Drop / Choose .b7m Checkpoint
         <input id="fileB7m" type="file" accept=".b7m" />
@@ -169,7 +171,7 @@ class BPETokenizer {
 }
 
 const $ = (id) => document.getElementById(id);
-let runner = null, tokenizer = null, stopFlag = false;
+let runner = null, tokenizer = null, tok21m = null, tokDemo = null, stopFlag = false;
 
 function setStatus(msg, warn = false) {
   $('status').textContent = msg;
@@ -189,6 +191,7 @@ async function loadModelBytes(bytes, label) {
     runner = await MonarchRunner.load(bytes);
     const dt = performance.now() - t0;
     const cfg = JSON.parse(runner.config_json());
+    tokenizer = cfg.layers >= 16 ? tok21m : tokDemo;
     $('stModel').textContent = `${label} (L=${cfg.layers}, D=${cfg.d}, H=${cfg.heads}, G=${cfg.groups})`;
     $('stSize').textContent = `${(cfg.packed_bytes / 1e6).toFixed(2)} MB`;
     $('btnGen').disabled = false;
@@ -199,12 +202,20 @@ async function loadModelBytes(bytes, label) {
   }
 }
 
+$('btnFull').addEventListener('click', async () => {
+  setStatus('Fetching binlm_v7_21m.b7m (21.05 MB)…', true);
+  const resp = await fetch('./binlm_v7_21m.b7m');
+  if (!resp.ok) { setStatus('binlm_v7_21m.b7m not found', true); return; }
+  const buf = new Uint8Array(await resp.arrayBuffer());
+  await loadModelBytes(buf, 'BinLM-v7-Monarch-21M');
+});
+
 $('btnDemo').addEventListener('click', async () => {
   setStatus('Fetching demo_3.7m.b7m…', true);
   const resp = await fetch('./demo_3.7m.b7m');
   if (!resp.ok) { setStatus('demo_3.7m.b7m not found', true); return; }
   const buf = new Uint8Array(await resp.arrayBuffer());
-  await loadModelBytes(buf, 'BinLM-v7-Monarch');
+  await loadModelBytes(buf, 'BinLM-v7-Demo-3.7M');
 });
 
 $('fileB7m').addEventListener('change', async (e) => {
@@ -267,9 +278,11 @@ $('btnGen').addEventListener('click', async () => {
     return;
   }
   await init();
-  const tokResp = await fetch('./tokenizer.json');
-  tokenizer = new BPETokenizer(await tokResp.json());
-  setStatus('WASM + WebGPU + 8k BPE tokenizer ready — click Load Built-in Demo or drop a .b7m');
+  const [r21, rDemo] = await Promise.all([fetch('./tokenizer_21m.json'), fetch('./tokenizer.json')]);
+  tok21m = new BPETokenizer(await r21.json());
+  tokDemo = new BPETokenizer(await rDemo.json());
+  tokenizer = tok21m;
+  setStatus('WASM + WebGPU + 8k BPE tokenizers ready — click Load BinLM-v7-Monarch (21.05 MB)');
 })();
 </script>
 </body>

@@ -48,6 +48,7 @@ fn main(@builtin(local_invocation_id) lid: vec3<u32>) {
         workgroupBarrier();
     }
     let inv_rms = inverseSqrt(sh[0] / f32(n) + p.eps);
+    workgroupBarrier();
 
     var a_rms: f32;
     if (p.do_norm != 0u) {
@@ -232,6 +233,7 @@ fn main(
         workgroupBarrier();
     }
     let global_max = sh_red[0];
+    workgroupBarrier();
 
     var ex_sum: f32 = 0.0;
     for (var j = tid; j <= pos; j += 64u) {
@@ -246,6 +248,7 @@ fn main(
         workgroupBarrier();
     }
     let inv_sum = 1.0 / sh_red[0];
+    workgroupBarrier();
 
     for (var i = tid; i < dh; i += 64u) {
         var out_v: f32 = 0.0;
@@ -482,8 +485,7 @@ impl WgslMonarchEngine {
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("binlm-v7-monarch"),
                 required_features: wgpu::Features::empty(),
-                required_limits: wgpu::Limits::downlevel_defaults()
-                    .using_resolution(adapter.limits()),
+                required_limits: wgpu::Limits::default(),
                 ..Default::default()
             })
             .await
