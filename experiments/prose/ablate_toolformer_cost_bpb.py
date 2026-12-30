@@ -138,7 +138,7 @@ class MonarchBlock(nn.Module):
 
     def forward(self, x, cos, sin, e_vec=None):
         if self.engram_gate is not None and e_vec is not None:
-            x = x + self.engram_gate(x, e_vec)
+            x = self.engram_gate(x, e_vec)
         B, T, D = x.shape
         h_in = self.n1(x)
         q = self.qn(self.wq(h_in).view(B, T, self.h, self.hd)).transpose(1, 2)
@@ -240,33 +240,38 @@ def train_model(model, wiki_pool, math_pool, steps: int = 500, device=torch.devi
 
 
 @torch.no_grad()
-def score_delta_bpb(model, tok, prefix_ids, cont_ids, tool_call_ids, res_ids, device):
-    """Exact Δ bpb = bpb(cont | prefix) - bpb(cont | prefix + tool_call + res)."""
+def score_delta_bpb_plain(model, tok, prefix_ids, cont_ids, hint_ids, device):
+    """Cold-start-free Δ bpb using plain-text context (no unseen special tokens for M0):
+    Δ bpb = bpb(cont | prefix) - bpb(cont | hint + prefix).
+    """
     model.eval()
     cont_bytes = max(1, len(tok.decode(cont_ids).encode("utf-8")))
-    s_no = prefix_ids + cont_ids
+    s_no = (prefix_ids + cont_ids)[:160]
+    p0 = len(prefix_ids)
+    if p0 >= len(s_no):
+        return 0.0
     x0 = torch.tensor([s_no[:-1]], dtype=torch.long, device=device)
     with torch.amp.autocast("cuda", dtype=torch.float16):
         lg0 = model(x0)[0].float()
-    p0 = len(prefix_ids)
     nll0 = F.cross_entropy(lg0[p0 - 1 : len(s_no) - 1], torch.tensor(s_no[p0:], device=device), reduction="sum").item()
+    bpb0 = nll0 / (max(1, len(tok.decode(s_no[p0:]).encode("utf-8"))) * math.log(2))
 
-    s_yes = (prefix_ids + tool_call_ids + res_ids + cont_ids)[:160]
-    p1 = len(prefix_ids) + len(tool_call_ids) + len(res_ids)
+    # Plain-text hint prepended before prefix (M0 already understands prose!)
+    s_yes = (hint_ids + prefix_ids + cont_ids)[:160]
+    p1 = len(hint_ids) + len(prefix_ids)
     if p1 >= len(s_yes):
         return 0.0
     x1 = torch.tensor([s_yes[:-1]], dtype=torch.long, device=device)
     with torch.amp.autocast("cuda", dtype=torch.float16):
         lg1 = model(x1)[0].float()
     nll1 = F.cross_entropy(lg1[p1 - 1 : len(s_yes) - 1], torch.tensor(s_yes[p1:], device=device), reduction="sum").item()
-    c_bytes1 = max(1, len(tok.decode(s_yes[p1:]).encode("utf-8")))
-    bpb0 = nll0 / (cont_bytes * math.log(2))
-    bpb1 = nll1 / (c_bytes1 * math.log(2))
+    bpb1 = nll1 / (max(1, len(tok.decode(s_yes[p1:]).encode("utf-8"))) * math.log(2))
     return bpb0 - bpb1
 
 
 @torch.no_grad()
-def eval_model(model, tok, index, wiki_test, math_test, use_tools: bool, device):
+def eval_model(model, tok, index, wiki_test, math_test, use_tools: bool, device, call_thresh: float = 0.15):
+    """Autonomous test-time tool invocation: model decides whether to emit <|call|> (prob >= call_thresh)."""
     model.eval()
     w_nll, w_bytes, w_calls = 0.0, 0, 0
     for txt in wiki_test:
@@ -275,7 +280,11 @@ def eval_model(model, tok, index, wiki_test, math_test, use_tools: bool, device)
             continue
         tgt_bytes = len(tok.decode(ids).encode("utf-8"))
         if use_tools:
-            snip = index.lookup(tok.decode(ids[:24]), exclude_doc_id=-1, max_chars=110)
+            # Check whether trained model actually wants to call a tool after prefix[:24]
+            xp = torch.tensor([ids[:24]], dtype=torch.long, device=device)
+            with torch.amp.autocast("cuda", dtype=torch.float16):
+                p_call = F.softmax(model(xp)[0, -1].float(), dim=-1)[SP["<|call|>"]].item()
+            snip = index.lookup(tok.decode(ids[:24]), exclude_doc_id=-1, max_chars=110) if p_call >= call_thresh else ""
             if snip:
                 w_calls += 1
                 c_ids = [SP["<|call|>"], SP["<|lookup|>"], SP["<|end_call|>"]]
@@ -297,13 +306,20 @@ def eval_model(model, tok, index, wiki_test, math_test, use_tools: bool, device)
         w_bytes += tgt_bytes
     wiki_bpb = w_nll / (w_bytes * math.log(2))
 
-    m_nll, m_bytes, m_ok = 0.0, 0, 0
+    m_nll, m_bytes, m_ok, m_calls = 0.0, 0, 0, 0
     for pre, expr, ans, suf in math_test:
         p_ids = tok.encode(pre).ids
         a_ids = tok.encode(ans + suf).ids
         ans_only = tok.encode(ans).ids
         tgt_bytes = len((pre + ans + suf).encode("utf-8"))
+        do_calc = False
         if use_tools:
+            xp = torch.tensor([p_ids], dtype=torch.long, device=device)
+            with torch.amp.autocast("cuda", dtype=torch.float16):
+                p_call = F.softmax(model(xp)[0, -1].float(), dim=-1)[SP["<|call|>"]].item()
+            do_calc = p_call >= call_thresh
+        if do_calc:
+            m_calls += 1
             c_ids = [SP["<|call|>"], SP["<|calc|>"]] + tok.encode(expr).ids + [SP["<|end_call|>"]]
             val = str(eval(expr, {"__builtins__": {}}))
             r_ids = [SP["<|result|>"]] + tok.encode(val).ids + [SP["<|end_result|>"]]
@@ -333,6 +349,7 @@ def eval_model(model, tok, index, wiki_test, math_test, use_tools: bool, device)
         "mean_bpb": round(0.5 * (wiki_bpb + math_bpb), 4),
         "math_acc": round(100.0 * m_ok / len(math_test), 1),
         "wiki_lookup_pct": round(100.0 * w_calls / max(1, len(wiki_test)), 1),
+        "math_calc_pct": round(100.0 * m_calls / max(1, len(math_test)), 1),
     }
 
 
@@ -361,22 +378,25 @@ def main():
     results = [{"name": "M0_no_tools", "sec": round(dt0, 1), **ev0}]
     print(f"[M0_no_tools    ] Wiki={ev0['wiki_bpb']:.4f} Math={ev0['math_bpb']:.4f} MEAN={ev0['mean_bpb']:.4f} | MathAcc={ev0['math_acc']:5.1f}% ({dt0:.1f}s)", flush=True)
 
-    # Step 2: Offline Δ bpb > α·cost_ms filtering using M0 (zero training slowdown!)
-    wiki_filtered = list(wiki_plain[:400])  # keep 25% plain wiki so model works without tools too
+    # Step 2: Cold-start-free offline Δ bpb > α·cost_ms filtering using M0 in plain-text context!
+    wiki_filtered = []
     kept_lookup, total_lookup = 0, 0
-    for doc_id in range(1000):
+    for doc_id in range(1500):
         ids = tok.encode(passages[doc_id]).ids[:120]
         if len(ids) < 50:
+            wiki_filtered.append((ids[:161], [1] * len(ids[:161])))
             continue
         snip = index.lookup(tok.decode(ids[:24]), exclude_doc_id=doc_id, max_chars=110)
         if not snip:
+            wiki_filtered.append((ids[:161], [1] * len(ids[:161])))
             continue
         total_lookup += 1
-        c_ids = [SP["<|call|>"], SP["<|lookup|>"], SP["<|end_call|>"]]
-        r_ids = [SP["<|result|>"]] + tok.encode(snip).ids[:30] + [SP["<|end_result|>"]]
-        dbpb = score_delta_bpb(m0, tok, ids[:24], ids[24:], c_ids, r_ids, device)
+        snip_ids = tok.encode(snip + "\n").ids[:30]
+        dbpb = score_delta_bpb_plain(m0, tok, ids[:24], ids[24:], snip_ids, device)
         if dbpb > ALPHA_BPB_PER_MS * COST_LOOKUP_MS:
             kept_lookup += 1
+            c_ids = [SP["<|call|>"], SP["<|lookup|>"], SP["<|end_call|>"]]
+            r_ids = [SP["<|result|>"]] + tok.encode(snip).ids[:30] + [SP["<|end_result|>"]]
             seq = (ids[:24] + c_ids + r_ids + ids[24:])[:161]
             lm = ([1] * 24 + [1] * len(c_ids) + [0] * len(r_ids) + [1] * len(ids[24:]))[:161]
             wiki_filtered.append((seq, lm))
@@ -388,13 +408,18 @@ def main():
     for pre, expr, ans, suf in math_raw_tr:
         p_ids = tok.encode(pre).ids
         a_ids = tok.encode(ans + suf).ids
-        c_ids = [SP["<|call|>"], SP["<|calc|>"]] + tok.encode(expr).ids + [SP["<|end_call|>"]]
-        r_ids = [SP["<|result|>"]] + tok.encode(ans).ids + [SP["<|end_result|>"]]
-        # calc has 1ms cost -> exact answer reduces NLL massively (> 0.001 bpb)
-        kept_calc += 1
-        seq = p_ids + c_ids + r_ids + a_ids
-        lm = [1] * len(p_ids) + [1] * len(c_ids) + [0] * len(r_ids) + [1] * len(a_ids)
-        math_filtered.append((seq, lm))
+        hint_ids = tok.encode(f"Result: {ans}. ").ids
+        dbpb = score_delta_bpb_plain(m0, tok, p_ids, a_ids, hint_ids, device)
+        if dbpb > ALPHA_BPB_PER_MS * COST_CALC_MS:
+            kept_calc += 1
+            c_ids = [SP["<|call|>"], SP["<|calc|>"]] + tok.encode(expr).ids + [SP["<|end_call|>"]]
+            r_ids = [SP["<|result|>"]] + tok.encode(ans).ids + [SP["<|end_result|>"]]
+            seq = p_ids + c_ids + r_ids + a_ids
+            lm = [1] * len(p_ids) + [1] * len(c_ids) + [0] * len(r_ids) + [1] * len(a_ids)
+            math_filtered.append((seq, lm))
+        else:
+            seq = p_ids + a_ids
+            math_filtered.append((seq, [1] * len(seq)))
 
     print(f"Offline Δbpb > α·cost_ms filter: kept {kept_lookup}/{total_lookup} lookup calls (cost=50ms, τ={ALPHA_BPB_PER_MS*COST_LOOKUP_MS:.3f} bpb) & {kept_calc}/{len(math_raw_tr)} calc calls (cost=1ms)", flush=True)
 
