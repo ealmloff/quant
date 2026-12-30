@@ -1,0 +1,1 @@
+pieces=experiments/pieces/u2048.uni d=128 hx=1 bsz=48 steps=3500 threads=1 ev=200 r0=0.002 rb=0.1 ls=0.75 dec=6 wmul=1.5 attfallback=1 pinit=1 name=lag2k bos=1 negatives=64 vk=lookup piece_temp=0.8 lags=0,1 attchannels=16 previous=1

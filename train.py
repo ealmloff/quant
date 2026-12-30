@@ -3,21 +3,57 @@ import sys, json, math, time, os, torch, torch.nn as nn, torch.nn.functional as 
 rep, rule, seed = sys.argv[1], sys.argv[2], int(sys.argv[3])
 steps = int(sys.argv[4]) if len(sys.argv) > 4 else 3000
 d = int(sys.argv[5]) if len(sys.argv) > 5 else 256
-L, H, T, B = int(os.environ.get('NL', 4)), 4, 32, int(os.environ.get('BS', 32))
-BINW, BINA = rep != 'float', rep == 'binwa'
+L, H, T, B = int(os.environ.get('NL', 4)), int(os.environ.get('NH', 4)), 32, int(os.environ.get('BS', 32))
+BINW, BINA = rep not in ('float','fp4'), rep == 'binwa'
+if rep == 'fp4':
+    from eval.fp4 import ste as fp4_weight
 torch.manual_seed(seed); torch.set_num_threads(1)
 E = os.environ.get
 HB, GI, LRB, STE, WS = int(E('HB', 1)), float(E('GI', -3)), float(E('LRB', 1e-3)), E('STE', 'clip'), float(E('WS', 0.05))
 METHOD, P0, SIG, MB, LW = E('METHOD', 'ste'), float(E('P0', 1e-3)), float(E('SIG', 0.02)), int(E('MB', 128)), int(E('LW', 0))
 BETA = 1.0
 
-text = open('input.txt').read()
-chars = sorted(set(text)); V = len(chars)
-data = torch.tensor([chars.index(c) for c in text])
-n = int(0.9 * len(data)); tr, va = data[:n], data[n:]
+pieces = None
+contexts = None
+segment_ends = None
+if E("PIECES"):
+    from eval.piece_control import Vocabulary
+    pieces = Vocabulary(E("PIECES"))
+    raw = open("input.txt","rb").read()
+    cut = len(raw)*9//10
+    tr, va = pieces.encode(raw[:cut]), pieces.encode(raw[cut:])
+    if E("SEGMENTS"):
+        tr, segment_ends = pieces.load_segments(E("SEGMENTS"))
+    V = len(pieces.words)
+    chars = [w.decode("latin1") for w in pieces.words]
+else:
+    text = open('input.txt').read()
+    chars = sorted(set(text)); V = len(chars)
+    data = torch.tensor([chars.index(c) for c in text])
+    n = int(0.9 * len(data)); tr, va = data[:n], data[n:]
+if E("CONTEXTS"):
+    from eval.context_vocab import ContextVocab
+    assert rep == "fp4" and pieces is None
+    contexts = ContextVocab(E("CONTEXTS"), "".join(chars).encode("ascii"))
+    train_ids = contexts.lookup(tr)
+    valid_ids = contexts.lookup(va)
+
+def inputs(src, offsets, length=T):
+    if contexts:
+        return contexts.windows(train_ids if src is tr else valid_ids, offsets, length)
+    return src[offsets[:, None] + torch.arange(length)]
+
 def batch(src, g, B=B):
     i = torch.randint(len(src) - T - 1, (B,), generator=g)
-    return torch.stack([src[j:j+T] for j in i]), torch.stack([src[j+1:j+T+1] for j in i])
+    if segment_ends is not None and src is tr:
+        while True:
+            bad = torch.zeros_like(i, dtype=torch.bool)
+            for end in segment_ends[:-1]:
+                bad |= (i < end) & (i + T >= end)
+            if not bad.any():
+                break
+            i[bad] = torch.randint(len(src)-T-1, (int(bad.sum()),), generator=g)
+    return inputs(src, i), src[i[:,None]+torch.arange(1,T+1)]
 
 def bsign(x):  # forward: +-1, backward: clipped identity
     h = torch.where(x >= 0, 1.0, -1.0)
@@ -36,7 +72,8 @@ class Lin(nn.Module):
     def forward(s, x):
         if BINW:  # +-1 weights; gain and bias fold into an integer threshold when the output is binarized
             return (x @ bsign(s.w).t()) * (s.i ** -0.5) * s.g + s.b
-        return x @ s.w.t() + s.b
+        weight = fp4_weight(s.w) if rep == 'fp4' else s.w
+        return x @ weight.t() + s.b
 
 
 K = 2 if rule in ('gate', 'maj', 'tog', 'latch') else 1          # outputs per sublayer
@@ -103,11 +140,11 @@ class Block(nn.Module):
 class Model(nn.Module):
     def __init__(s):
         super().__init__()
-        s.emb = nn.Parameter(torch.randn(V, d) * (WS if BINW else 1.0))
+        s.emb = nn.Parameter(torch.randn(contexts.size if contexts else V + int(pieces is not None), d) * (WS if BINW else 1.0))
         s.blocks = nn.ModuleList([Block() for _ in range(L)])
         s.head = nn.Parameter(torch.randn(V, d) * (WS if BINW else d ** -0.5)); s.scale = nn.Parameter(torch.tensor(1.0)); s.hb = nn.Parameter(torch.zeros(V))
     def forward(s, x, stats=None, noise=0.0, gen=None):
-        e = s.emb[x]
+        e = (fp4_weight(s.emb) if rep == 'fp4' else s.emb)[x]
         if BINW: st = bsign(e)
         else: st = e if rule in ('sum', 'clip') else torch.tanh(e)
         flips = [] if stats is not None else None
@@ -117,14 +154,44 @@ class Model(nn.Module):
         if stats is not None: stats['flips'] = flips
         if stats is not None: stats['levels'] = int(st.unique().numel()); stats['maxabs'] = float(st.abs().max())
         r = s.blocks[0].read(st)
-        w = bsign(s.head) if BINW else s.head
+        w = bsign(s.head) if BINW else fp4_weight(s.head) if rep == 'fp4' else s.head
         return (r @ w.t()) * (d ** -0.5 if BINW else 1.0) * s.scale + s.hb * HB
 
 TRAIN = True
 m = Model()
+if (pieces or contexts) and E("PIECE_BIAS_PRIOR") == "1":
+    with torch.no_grad():
+        counts = tr.bincount(minlength=V).float() + 1
+        m.hb.copy_((counts / counts.mean()).log())
+if E("CONTEXT_TARGETS") and not E("LOAD_E2M1"):
+    from eval.context_prior import initialize
+    initialize(m,contexts,train_ids,tr,E("CONTEXT_TARGETS"))
 isw = lambda n_: n_.endswith('.w') or n_ in ('emb', 'head')
-opt = torch.optim.AdamW([dict(params=[p for n_, p in m.named_parameters() if isw(n_)], lr=1e-3), dict(params=[p for n_, p in m.named_parameters() if not isw(n_)], lr=LRB)], weight_decay=0.0)
-sched = torch.optim.lr_scheduler.OneCycleLR(opt, [1e-3, LRB], total_steps=steps, pct_start=0.05)
+def packed_header():
+    from eval.fp4 import piece_header
+    if contexts:
+        import struct
+        return struct.pack("<4sQ5I", b"E2C1", contexts.signature, V, d, L, H, contexts.size)
+    return piece_header(pieces.signature,V,d,L,H) if pieces else b"E2M1"
+
+if E('LOAD_E2M1'):
+    from eval.fp4 import load_packed, piece_header
+    header = packed_header()
+    load_packed(m, E('LOAD_E2M1'), isw, header)
+    fp4_weight = lambda w: w
+    TRAIN = False
+    m.eval()
+    ref=torch.jit.load(E('TRACE')).eval()
+    with torch.inference_mode():
+        for start in range(0,256,32):
+            for length in [1,7,32]:
+                ctx=inputs(va,torch.tensor([start]),length)
+                torch.testing.assert_close(m(ctx),ref(ctx))
+    print("Packed E2M1 reload matches traced logits at 24 prefixes")
+    sys.exit(0)
+weight_lr = float(E('WEIGHT_LR', 1e-3))
+opt = torch.optim.AdamW([dict(params=[p for n_, p in m.named_parameters() if isw(n_)], lr=weight_lr), dict(params=[p for n_, p in m.named_parameters() if not isw(n_)], lr=LRB)], weight_decay=0.0)
+sched = torch.optim.lr_scheduler.OneCycleLR(opt, [weight_lr, LRB], total_steps=steps, pct_start=0.05)
 gt = torch.Generator().manual_seed(seed); gv = torch.Generator().manual_seed(1234)
 vb = [batch(va, gv) for _ in range(10)]
 out = dict(rep=rep, rule=rule, seed=seed, d=d, method=METHOD, steps=[], train=[], val=[], secs_at=[], done=False)
@@ -132,7 +199,7 @@ EV = 200 if METHOD == 'ste' else 1000
 RD = os.environ.get('RUNS', 'runs'); os.makedirs(RD, exist_ok=True); path = f'{RD}/{rep}_{rule}_{d}_{seed}_{METHOD}.json'
 run, t0 = None, time.time()
 for it in range(steps + 1):
-    if it % EV == 0:
+    if it % EV == 0 or it == steps:
         TRAIN = False; m.eval(); stats = {}
         with torch.no_grad(): v = sum(F.cross_entropy(m(x, stats).view(-1, V), y.view(-1)).item() for x, y in vb) / len(vb)
         m.train(); TRAIN = True; BETA = 1 + 9 * it / steps
@@ -162,6 +229,8 @@ for it in range(steps + 1):
             if it % EV == EV - 1: out['accept'] = acc / EV; acc = 0
         continue
     x, y = batch(tr, gt)
+    if pieces is not None:
+        x[::2, 0] = V
     loss = F.cross_entropy(m(x).view(-1, V), y.view(-1))
     opt.zero_grad(); loss.backward(); nn.utils.clip_grad_norm_(m.parameters(), 1.0); opt.step(); sched.step()
     if BINW:
@@ -171,6 +240,57 @@ for it in range(steps + 1):
     run = loss.item() if run is None else 0.98 * run + 0.02 * loss.item()
 
 TRAIN = False; m.eval(); ctx = va[:T][None].clone(); g = torch.Generator().manual_seed(0); gen = []
+if pieces or contexts:
+    assert rep == 'fp4'
+    out["fit_seconds"] = time.time() - t0
+    out.update(batch=B, heads=H, layers=L, updates=steps)
+    from eval.fp4 import encode, decode, piece_header
+    with torch.no_grad():
+        # Freeze the same decoded values that the training forward pass used.
+        from pathlib import Path
+        packed = bytearray(packed_header())
+        for name, param in m.named_parameters():
+            if isw(name):
+                codes, scales = encode(param)
+                packed.extend(codes.numpy().tobytes())
+                packed.extend(scales.numpy().tobytes())
+                param.copy_(decode(codes, scales, param.shape))
+            else:
+                packed.extend(param.detach().numpy().tobytes())
+        Path(path+".e2m1").write_bytes(packed)
+        out['checkpoint_bytes'] = len(packed)
+        out['weight_bytes_with_scales'] = sum(((p.numel()+31)//32)*18 for n,p in m.named_parameters() if isw(n))
+        fp4_weight = lambda x: x
+        # Trace once to avoid Python dispatch overhead during byte decoding.
+        frozen = torch.jit.freeze(torch.jit.trace(m, (torch.zeros((1,T),dtype=torch.long),),check_trace=False).eval())
+        for length in [1,7,T]:
+            sample=va[:length].view(1,-1)
+            torch.testing.assert_close(frozen(sample),m(sample))
+        torch.jit.save(frozen, path+'.forward')
+        starts = [int(i) for i in open('eval/float-b128-windows.txt').read().split()]
+        if pieces:
+            out['byte_window_losses'] = pieces.score(frozen, raw[cut:], starts)
+            print('byte_loss', sum(out['byte_window_losses'])/len(starts), flush=True)
+if E('FINAL_WINDOWS'):
+    # Independent scoring, after all parameter updates. Keep one loss per
+    # window to allow paired uncertainty estimates on the same target text.
+    with torch.no_grad():
+        offsets = [int(i) for i in open(E('FINAL_WINDOWS')).read().split()]
+        def score_windows(starts):
+            losses = []
+            for offset in range(0, len(starts), B):
+                pos = torch.tensor(starts[offset:offset+B])[:, None] + torch.arange(T)
+                scores = m(inputs(va,pos[:,0])).reshape(-1, V)
+                ce = F.cross_entropy(scores, va[pos+1].flatten(), reduction='none')
+                losses.extend(ce.reshape(-1, T).mean(1).tolist())
+            return losses
+        out['window_losses'] = score_windows(offsets)
+        out['full_window_losses'] = score_windows(list(range(0, len(va)-T, T)))
+if contexts:
+    assert E('FINAL_WINDOWS')
+    out.update(done=True,secs=time.time()-t0)
+    json.dump(out, open(path, 'w'))
+    sys.exit(0)
 with torch.no_grad():
     for _ in range(300):
         p = F.softmax(m(ctx[:, -T:])[0, -1], -1); nx = torch.multinomial(p, 1, generator=g)

@@ -1,0 +1,5 @@
+calibration gain -6433.3 -6433.3
+calibration gain -75.9 -41.0
+query bank 0 features 64 threshold 16
+MLP copy calibration -6433.3 -5157.7 enabled leaves 5
+16.78 20.93 812620

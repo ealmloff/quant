@@ -1,0 +1,188 @@
+{
+  "pairs": [
+    {
+      "prompt": "Mia put her key in the {x} box. Later she needed her key. She opened the",
+      "alternatives": [
+        " red",
+        " blue"
+      ],
+      "losses": [
+        8.245984777488,
+        8.137746239139,
+        8.260175653196,
+        8.141227567351
+      ],
+      "correct": 1,
+      "interaction": 0.010709547495999061
+    },
+    {
+      "prompt": "Ben named his new puppy {x}. The puppy ran away. Ben called out for",
+      "alternatives": [
+        " Max",
+        " Spot"
+      ],
+      "losses": [
+        6.811970190822,
+        7.214574347624,
+        6.765441652598,
+        7.167337462604
+      ],
+      "correct": 1,
+      "interaction": 0.0007083467959994039
+    },
+    {
+      "prompt": "Lily baked a {x} cake. Her father took a bite and tasted the",
+      "alternatives": [
+        " lemon",
+        " chocolate"
+      ],
+      "losses": [
+        9.039823319858,
+        8.243107604091,
+        7.983428236492,
+        9.322599989103
+      ],
+      "correct": 0,
+      "interaction": -2.135887468378
+    },
+    {
+      "prompt": "Sam hid his coin under the {x}. When he came back, he looked under the",
+      "alternatives": [
+        " bed",
+        " table"
+      ],
+      "losses": [
+        2.083739360941,
+        3.184451446437,
+        2.083478846925,
+        3.177253692083
+      ],
+      "correct": 1,
+      "interaction": 0.006937240337999029
+    },
+    {
+      "prompt": "Ava chose a {x} balloon at the fair. She walked home holding the",
+      "alternatives": [
+        " green",
+        " yellow"
+      ],
+      "losses": [
+        7.319347560582,
+        7.586341550754,
+        7.27159955132,
+        7.533939620546
+      ],
+      "correct": 1,
+      "interaction": 0.004653920945999701
+    },
+    {
+      "prompt": "The children took a {x} to school. When they arrived, they got off the",
+      "alternatives": [
+        " train",
+        " bus"
+      ],
+      "losses": [
+        6.93830074479,
+        6.669926047857,
+        8.012168703793,
+        6.689405203129
+      ],
+      "correct": 1,
+      "interaction": 1.0543888037310003
+    },
+    {
+      "prompt": "Tom brought his pet {x} to the vet. The vet asked to see the",
+      "alternatives": [
+        " cat",
+        " dog"
+      ],
+      "losses": [
+        4.69534887653,
+        4.16501879064,
+        4.695414723123,
+        4.165084637233
+      ],
+      "correct": 1,
+      "interaction": -8.881784197001252e-16
+    },
+    {
+      "prompt": "Noah filled the jug with {x}. He poured a glass of",
+      "alternatives": [
+        " juice",
+        " milk"
+      ],
+      "losses": [
+        8.385646643324,
+        9.124865445701,
+        7.538629544781,
+        8.290819936456
+      ],
+      "correct": 1,
+      "interaction": -0.012971589297999131
+    },
+    {
+      "prompt": "The garden was full of {x}. For a bouquet, Jo picked some",
+      "alternatives": [
+        " roses",
+        " tulips"
+      ],
+      "losses": [
+        12.87665607633,
+        20.730916290201,
+        12.870573818458,
+        20.762976950244
+      ],
+      "correct": 1,
+      "interaction": -0.038142917914999686
+    },
+    {
+      "prompt": "Zoe wore her {x} coat to school. It rained on the way home, soaking her",
+      "alternatives": [
+        " black",
+        " white"
+      ],
+      "losses": [
+        9.435374821332,
+        7.857195142811,
+        8.358780289081,
+        7.839632425265
+      ],
+      "correct": 1,
+      "interaction": -1.0590318147049977
+    },
+    {
+      "prompt": "The girl packed a {x} for her lunch. At noon she took out her",
+      "alternatives": [
+        " peach",
+        " sandwich"
+      ],
+      "losses": [
+        9.765539537317,
+        9.204507397877,
+        9.781467703345,
+        9.23810933657
+      ],
+      "correct": 1,
+      "interaction": -0.017673772665000698
+    },
+    {
+      "prompt": "Dad gave Ali a {x} for his birthday. Ali learned to play the",
+      "alternatives": [
+        " drum",
+        " flute"
+      ],
+      "losses": [
+        6.870214631149,
+        7.952275322688,
+        6.872679433251,
+        7.950381057621
+      ],
+      "correct": 1,
+      "interaction": 0.0043590671690001415
+    }
+  ],
+  "continuations": [
+    "Mia put her key in the red box. Later she needed her key. She opened the people. She was only a few days.\nThey start. Mia loved to play with her ball all day long. One day, he saw a big tree with a small bird. The bird feel happy.\n\n\n",
+    "Mia put her key in the blue box. Later she needed her key. She opened the people. She was still teasp \u2013rimicsion was called it a large introduced love you.\" The kind. He said, \"Let's ok, jump, but he was too small. Suddenly, she saw\n"
+  ]
+}

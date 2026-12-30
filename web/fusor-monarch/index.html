@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<link rel="icon" href="data:," />
+<title>BinLM-v7-Monarch · kalosm/fusor WebGPU Runner</title>
+<style>
+  :root {
+    --bg: #0b0e13; --panel: #131923; --border: #243043;
+    --text: #e6edf5; --muted: #8a9ab0; --accent: #38bdf8; --ok: #4ade80; --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.5;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px; margin-bottom: 16px;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button {
+    background: var(--accent); color: #07121b; border: none; border-radius: 7px;
+    padding: 8px 14px; font-weight: 600; font-size: 13px; cursor: pointer;
+  }
+  button.secondary { background: #1e293b; color: var(--text); border: 1px solid var(--border); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  label.file {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #1e293b; border: 1px dashed #3b4f6e; border-radius: 7px;
+    padding: 7px 12px; font-size: 13px; cursor: pointer;
+  }
+  label.file input { display: none; }
+  .stats { display: flex; flex-wrap: wrap; gap: 18px; font-family: ui-monospace, monospace; font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .stats strong { color: var(--text); }
+  textarea {
+    width: 100%; min-height: 82px; background: #0d121a; color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+    font-family: ui-monospace, monospace; font-size: 14px; resize: vertical;
+  }
+  .out {
+    background: #0d121a; border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px; min-height: 140px; white-space: pre-wrap;
+    font-family: ui-monospace, monospace; font-size: 14px; margin-top: 12px;
+  }
+  .status { font-family: ui-monospace, monospace; font-size: 12px; color: var(--ok); }
+  .status.warn { color: var(--warn); }
+  input[type=range] { width: 96px; vertical-align: middle; }
+  .ctrl { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>BinLM-v7-Monarch · WebGPU Runner (kalosm/fusor)</h1>
+  <div class="sub">2-bit-plane Monarch weights (<code>W = 2·W₁ + W₀ ∈ {-3,-1,+1,+3}</code>) × 4-bit RMS activations running directly in the browser on WebGPU via Rust + <code>kalosm/fusor</code>.</div>
+
+  <div class="card">
+    <div class="row">
+      <button id="btnFull">Load BinLM-v7-Monarch (21.05 MB)</button>
+      <button id="btnDemo" class="secondary">Load 3.7 MB Tiny Demo</button>
+      <label class="file">
+        Drop / Choose .b7m Checkpoint
+        <input id="fileB7m" type="file" accept=".b7m" />
+      </label>
+      <span id="status" class="status">Initializing WASM…</span>
+    </div>
+    <div class="stats" id="stats">
+      <span>Backend: <strong>WebGPU (hand-written 2-bit WGSL + KV-cache)</strong></span>
+      <span>Model: <strong id="stModel">not loaded</strong></span>
+      <span>Packed size: <strong id="stSize">—</strong></span>
+      <span>Speed: <strong id="stSpeed">—</strong></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <textarea id="prompt">Once upon a time, a little dog named Max </textarea>
+    <div class="row" style="margin-top:10px; justify-content:space-between;">
+      <div class="row">
+        <button id="btnGen" disabled>Generate</button>
+        <button id="btnStop" class="secondary" disabled>Stop</button>
+      </div>
+      <div class="row">
+        <span class="ctrl">Tokens <input id="maxTok" type="range" min="16" max="128" value="48" /><b id="maxTokVal">48</b></span>
+        <span class="ctrl">Temp <input id="temp" type="range" min="0" max="1.2" step="0.05" value="0.7" /><b id="tempVal">0.70</b></span>
+        <span class="ctrl">Top-K <input id="topK" type="range" min="1" max="80" value="40" /><b id="topKVal">40</b></span>
+      </div>
+    </div>
+    <div id="output" class="out">Load a .b7m model above to generate text on WebGPU…</div>
+  </div>
+</main>
+
+<script type="module">
+import init, { MonarchRunner } from './pkg/fusor_monarch.js';
+
+// ---- Minimal HuggingFace ByteLevel BPE Tokenizer (for our 8k tokenizer.json) ----
+function bytesToUnicode() {
+  const bs = [];
+  for (let i = 33; i <= 126; i++) bs.push(i);
+  for (let i = 161; i <= 172; i++) bs.push(i);
+  for (let i = 174; i <= 255; i++) bs.push(i);
+  const cs = [...bs];
+  let n = 0;
+  for (let b = 0; b < 256; b++) {
+    if (!bs.includes(b)) { bs.push(b); cs.push(256 + n); n++; }
+  }
+  const enc = new Map(), dec = new Map();
+  for (let i = 0; i < bs.length; i++) {
+    const ch = String.fromCharCode(cs[i]);
+    enc.set(bs[i], ch);
+    dec.set(ch, bs[i]);
+  }
+  return { enc, dec };
+}
+
+class BPETokenizer {
+  constructor(json) {
+    this.vocab = json.model.vocab;
+    this.idToTok = new Array(Object.keys(this.vocab).length);
+    for (const [tok, id] of Object.entries(this.vocab)) this.idToTok[id] = tok;
+    this.ranks = new Map();
+    json.model.merges.forEach((m, i) => {
+      const pair = Array.isArray(m) ? m.join(' ') : m;
+      this.ranks.set(pair, i);
+    });
+    const { enc, dec } = bytesToUnicode();
+    this.b2u = enc; this.u2b = dec;
+    this.utf8Enc = new TextEncoder();
+    this.utf8Dec = new TextDecoder('utf-8', { fatal: false });
+  }
+  bpe(word) {
+    let syms = [...word];
+    while (syms.length > 1) {
+      let bestRank = Infinity, bestIdx = -1;
+      for (let i = 0; i < syms.length - 1; i++) {
+        const r = this.ranks.get(syms[i] + ' ' + syms[i + 1]);
+        if (r !== undefined && r < bestRank) { bestRank = r; bestIdx = i; }
+      }
+      if (bestIdx === -1) break;
+      syms.splice(bestIdx, 2, syms[bestIdx] + syms[bestIdx + 1]);
+    }
+    return syms;
+  }
+  encode(text) {
+    const chunks = text.match(/'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+/gu) || [text];
+    const ids = [];
+    for (const chunk of chunks) {
+      const bytes = this.utf8Enc.encode(chunk);
+      let mapped = '';
+      for (const b of bytes) mapped += this.b2u.get(b);
+      for (const piece of this.bpe(mapped)) {
+        const id = this.vocab[piece];
+        if (id !== undefined) ids.push(id);
+      }
+    }
+    return ids;
+  }
+  decode(ids) {
+    let s = '';
+    for (const id of ids) s += (this.idToTok[id] ?? '');
+    const bytes = [];
+    for (const ch of s) {
+      const b = this.u2b.get(ch);
+      if (b !== undefined) bytes.push(b);
+    }
+    return this.utf8Dec.decode(new Uint8Array(bytes));
+  }
+}
+
+const $ = (id) => document.getElementById(id);
+let runner = null, tokenizer = null, tok21m = null, tokDemo = null, stopFlag = false;
+
+function setStatus(msg, warn = false) {
+  $('status').textContent = msg;
+  $('status').className = warn ? 'status warn' : 'status';
+}
+
+['maxTok', 'temp', 'topK'].forEach((id) => {
+  $(id).addEventListener('input', () => {
+    $(id + 'Val').textContent = id === 'temp' ? Number($(id).value).toFixed(2) : $(id).value;
+  });
+});
+
+async function loadModelBytes(bytes, label) {
+  try {
+    setStatus(`Uploading ${(bytes.length / 1e6).toFixed(2)} MB to WebGPU via fusor…`, true);
+    const t0 = performance.now();
+    runner = await MonarchRunner.load(bytes);
+    const dt = performance.now() - t0;
+    const cfg = JSON.parse(runner.config_json());
+    tokenizer = cfg.layers >= 16 ? tok21m : tokDemo;
+    $('stModel').textContent = `${label} (L=${cfg.layers}, D=${cfg.d}, H=${cfg.heads}, G=${cfg.groups})`;
+    $('stSize').textContent = `${(cfg.packed_bytes / 1e6).toFixed(2)} MB`;
+    $('btnGen').disabled = false;
+    setStatus(`Ready on WebGPU in ${dt.toFixed(0)} ms`);
+  } catch (err) {
+    setStatus(`Error: ${err}`, true);
+    console.error(err);
+  }
+}
+
+$('btnFull').addEventListener('click', async () => {
+  setStatus('Fetching binlm_v7_21m.b7m (21.05 MB)…', true);
+  const resp = await fetch('./binlm_v7_21m.b7m');
+  if (!resp.ok) { setStatus('binlm_v7_21m.b7m not found', true); return; }
+  const buf = new Uint8Array(await resp.arrayBuffer());
+  await loadModelBytes(buf, 'BinLM-v7-Monarch-21M');
+});
+
+$('btnDemo').addEventListener('click', async () => {
+  setStatus('Fetching demo_3.7m.b7m…', true);
+  const resp = await fetch('./demo_3.7m.b7m');
+  if (!resp.ok) { setStatus('demo_3.7m.b7m not found', true); return; }
+  const buf = new Uint8Array(await resp.arrayBuffer());
+  await loadModelBytes(buf, 'BinLM-v7-Demo-3.7M');
+});
+
+$('fileB7m').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const buf = new Uint8Array(await f.arrayBuffer());
+  await loadModelBytes(buf, f.name);
+});
+
+$('btnStop').addEventListener('click', () => { stopFlag = true; });
+
+$('btnGen').addEventListener('click', async () => {
+  if (!runner || !tokenizer) return;
+  stopFlag = false;
+  $('btnGen').disabled = true;
+  $('btnStop').disabled = false;
+
+  const prompt = $('prompt').value;
+  const ids = tokenizer.encode(prompt);
+  const maxNew = Number($('maxTok').value);
+  const temp = Number($('temp').value);
+  const topK = Number($('topK').value);
+
+  $('output').textContent = prompt;
+  setStatus('Generating on WebGPU…', true);
+
+  let genCount = 0;
+  try {
+    const tPre = performance.now();
+    let nextId = await runner.prefill_and_sample(new Uint32Array(ids), temp, topK);
+    const preMs = performance.now() - tPre;
+    ids.push(nextId);
+    genCount++;
+    $('output').textContent = tokenizer.decode(ids);
+
+    const tDec = performance.now();
+    for (let i = 1; i < maxNew && !stopFlag; i++) {
+      nextId = await runner.decode_and_sample(nextId, temp, topK);
+      ids.push(nextId);
+      genCount++;
+      $('output').textContent = tokenizer.decode(ids);
+      const elapsed = (performance.now() - tDec) / 1000;
+      const tps = (genCount - 1) / Math.max(elapsed, 1e-4);
+      $('stSpeed').textContent = `${tps.toFixed(1)} tok/s (${(1000 / tps).toFixed(1)} ms/tok · prefill ${preMs.toFixed(0)} ms)`;
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    setStatus(`Done (${genCount} tokens)`);
+  } catch (err) {
+    setStatus(`Generation error: ${err}`, true);
+    console.error(err);
+  } finally {
+    $('btnGen').disabled = false;
+    $('btnStop').disabled = true;
+  }
+});
+
+(async () => {
+  if (!navigator.gpu) {
+    setStatus('WebGPU not available in this browser (use Chrome/Edge/Safari with WebGPU).', true);
+    return;
+  }
+  await init();
+  const [r21, rDemo] = await Promise.all([fetch('./tokenizer_21m.json'), fetch('./tokenizer.json')]);
+  tok21m = new BPETokenizer(await r21.json());
+  tokDemo = new BPETokenizer(await rDemo.json());
+  tokenizer = tok21m;
+  setStatus('WASM + WebGPU + 8k BPE tokenizers ready — click Load BinLM-v7-Monarch (21.05 MB)');
+})();
+</script>
+</body>
+</html>

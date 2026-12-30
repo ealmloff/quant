@@ -1,0 +1,1 @@
+rule=gate wmul=1.5 r0=3e-3 dec=6 pinit=1 rb=0.1 ls=0.6 hx=4 mh=1 d=256 layers=0 heads=8 vk=lookup threads=2 bsz=128 steps=3200 ev=100 ngram=4 buckets=8191 seed=0

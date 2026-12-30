@@ -1,0 +1,2 @@
+519 spellings fitted from training text, 461 distinct output names
+9.54 9.14 565892

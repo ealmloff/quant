@@ -21,13 +21,100 @@ pre{font:12px/1.4 var(--mono);white-space:pre-wrap;margin:0;background:var(--bg)
 .bit{width:22px;height:20px;border:1px solid var(--border);border-radius:3px;display:inline-flex;align-items:center;justify-content:center;font:10px var(--mono);flex:none}
 .bit.in{cursor:pointer}.bit.p{background:var(--text);color:var(--surface)}.bit.chg{outline:2px solid var(--accent);outline-offset:-1px}.bit.i{background:var(--bg)}a{color:var(--accent)}
 </style></head><body>
-<header><h1>Fully binary transformer</h1><span class="muted">Binary weights, activations and residual stream, trained with Boolean backprop; character-level Tiny Shakespeare</span><span id="status" class="muted" style="margin-left:auto"></span></header>
+<header><h1>Binary language models</h1><span class="muted">Tiny Shakespeare and held-out English prose</span><span id="status" class="muted" style="margin-left:auto"></span></header>
 <main>
-<section class="card full"><div class="controls"><h2 style="margin:0">Scaling: fully binary against float</h2><span class="muted" id="scnote"></span><span class="muted" style="margin-left:auto">float bits per weight</span><span id="fbsel"></span></div>
+<section class="card full" id="prosePanel">
+<h2>What does the trained transformer body contribute?</h2>
+<p>Each end-to-end comparison starts at identical weights and uses the same batches. The frozen arm holds the attention and MLP matrices, thresholds and attention offsets fixed. The name-initialization rows compare the same embedding and head before and after fitting two blocks to names in training text. Each test domain contains 128 held-out passages. Loss is the canonical token loss per UTF-8 byte of continuation. Lower is better.</p>
+<h3>Induction and fact recall</h3>
+<p>A causal head retrieves what followed an earlier occurrence of the current symbol. A fitted binary MLP decides when to raise that symbol’s probability. The single-fact test swaps one value. The ownership test puts both values in both prompts, varies their order and asks about each person. Each ranked pair requires both assignments to favor the correct value. The probability column gives the median probability of the correct answer’s token sequence across the 24 single-fact assignments. Sampled pairs require both generations to start with the correct answer.</p>
+<div style="overflow-x:auto"><table id="proseInduction"></table></div>
+<p class="muted" id="inductionAblation"></p>
+<h3>Does earlier context help predict the continuation?</h3>
+<p>Each of 128 stories and 128 Wikipedia passages supplies a 20-symbol prompt and an eight-symbol continuation. We swap the first 12 prompt symbols with another passage from the same domain, keeping the final eight identical. The table shows the extra loss from swapping, in nats per target byte. Positive values favor the original context. Intervals resample the 64 passage pairs per domain. Bypassing the binary blocks gives zero on every passage.</p>
+<div style="overflow-x:auto"><table id="prosePrefix"></table></div>
+<h3>Name-retrieval MLP on the audit passages</h3>
+<p>The audit uses another 128 stories and 128 Wikipedia passages, drawn after the final MLP fit. The sampled-name columns count pairs where generation starts with the matching name under both assignments, using the full vocabulary.</p>
+<div style="overflow-x:auto"><table id="proseAudit"></table></div>
+<p id="copyAblation" class="muted"></p>
+<details><summary>All body-training comparisons</summary>
+<div style="overflow-x:auto"><table id="proseRows"></table></div></details>
+<details open><summary>Matched prompt continuations</summary>
+<div class="controls"><label>Model <select id="proseModel"></select></label><label>Prompt <select id="prosePrompt"></select></label></div>
+<pre id="proseSample"></pre>
+</details>
+<p class="muted">The fresh split contains 128 additional passages per domain, disjoint from development and test. The name-swapping task uses the same roster on both passage sets. Facts and names count pairs where both prompt assignments favor their matching continuation. The binary decoder retains 16–32 input symbols and uses the same seed, temperature 0.8 and top-p 0.92 in both arms. GPT-2 uses its native tokenizer and context window.</p>
+</section>
+<section class="card full" id="scalePanel">
+<h2>300 million binary weights</h2>
+<p>The width-2,048 transformer has seven 32-head causal attention blocks and binary MLPs. The blocks contain 234,881,024 signs, the byte-context embeddings 64,987,136 and the output head 133,120. The signs occupy 37,500,160 bytes when unpacked from the checkpoint into bit matrices.</p>
+<p id="scaleSummary"></p>
+<div style="overflow-x:auto"><table id="scaleRows"></table></div>
+<details><summary>Training, storage and block contributions</summary>
+<p>Full loss covers 111,520 held-out byte targets. Each fit uses the same 31,732-row input vocabulary. The controls receive the same discounted next-byte target table as the binary runs. Stored bytes include the dictionary and packed checkpoint. Archive bytes include a further zstd pass over each file. Timings cover all 65 output probabilities per byte on one core. E2M1 decodes its weights to FP32 before timing. A seed reconstructs unchanged body weights. The changed-sign count compares the final block matrices with that seed.</p>
+<p>Fit times include vocabulary and target preparation, plus training through checkpoint export. The core count applies to the fitting process. The matched five-gate and width-16 E2M1 fits ran back-to-back on one pinned core. Sampled windows count draws. Stagewise fitting reuses its sample across layers. The local fits split their windows equally among the 14 sublayers and estimate each correction against the initial embedding. Every layer consumes the preceding residual during inference. E2M1 uses weight-only quantization with FP32 activations. Validation data was reused during tuning.</p>
+<div style="overflow-x:auto"><table id="scaleAblations"></table></div>
+</details></section>
+<section class="card full" id="contextPanel">
+<h2>Standalone transformers with byte-context embeddings</h2>
+<p>Each model predicts the next byte from up to 32 characters. At each vocabulary size, binary and E2M1 receive identical context IDs. The binary transformer uses one eight-head causal attention block, a binary MLP and a binary vocabulary projection. Its embedding, hidden activations and residual stream are packed signs. Integer thresholds and biases turn binary dot products into decisions.</p>
+<div class="controls"><label>Compare full-validation loss by <select id="contextAxis"><option value="bytes">Stored bytes</option><option value="seconds">Single-core fit time</option></select></label></div>
+<div class="chart" style="height:260px"><canvas id="contextChart"></canvas></div>
+<h2>Best measured full-validation loss under each storage cap</h2>
+<div style="overflow-x:auto"><table id="contextFrontier"></table></div>
+<h2 style="margin-top:12px">Same-vocabulary fits</h2>
+<div style="overflow-x:auto"><table id="contextRows"></table></div>
+<details><summary>Fit, storage and attention checks</summary>
+<p>All fits include the same training-only vocabulary preparation and run serially on one pinned CPU. The sampled-window column includes both phases of direct gate fitting and all gradient updates after initialization. Vocabulary selection, initialization and gate fitting use floating-point statistics. Every fitted forward matrix and hidden stream is binary in the packed transformer. Stored bytes include the checkpoint and dictionary. Archive bytes give both files a further lossless zstd pass for both families. For example, the 25,993-row model expands into 1,700,480 bytes of packed signs plus auxiliary integers and headers.</p>
+<p>Full loss covers 111,520 targets. Self-only and bypass losses use the same checkpoint and full windows, with attention restricted to the current byte or with the whole block skipped. The validation text was reused during architecture selection. Timing covers all 65 normalized next-byte probabilities at every position. The packed path skips residual gate dot products when their thresholds make the outcome constant. The Rust E2M1 implementation caches keys and values and computes with weights decoded to FP32.</p>
+<div style="overflow-x:auto"><table id="contextAblations"></table></div>
+</details></section>
+<section class="card full" id="piecePanel">
+<h2>Standalone transformers with subword pieces</h2>
+<p>Each binary transformer has a packed binary residual stream, one causal attention block with eight heads, a binary feed-forward layer and a learned vocabulary head. Training flips packed weights using integer votes. E2M1 controls use four-bit forward weights and floating-point activations. Every distribution in this table comes from the corresponding transformer.</p>
+<div class="controls"><label>Vocabulary <select id="pieceVocab"><option value="0">All sizes</option></select></label><label>Horizontal axis <select id="pieceAxis"><option value="bytes">Stored bytes</option><option value="seconds">Single-core fit time</option></select></label></div>
+<div class="chart" style="height:260px"><canvas id="pieceChart"></canvas></div>
+<div style="overflow-x:auto"><table id="pieceRows"></table></div>
+<details><summary>Scoring, timing and storage</summary>
+<p>Both implementations predict the same next 32 bytes given a held-out starting byte. Shared loss averages 1,280 fixed windows. Full loss averages 3,485 adjacent windows. The byte decoder retains every partial spelling. At a piece boundary it assigns the completed mass to the most likely completed history before querying the transformer again. This defines a normalized, causal beam-one predictor. Self-only loss uses the same checkpoint with attention restricted to the current piece.</p>
+<p>Bytes include the complete checkpoint, auxiliary parameters and front-coded vocabulary. Fit time includes one tokenizer fit. The binary timer includes process startup, text segmentation and final diagnostics. E2M1 times include exported sampled segmentations. For the matched runs they estimate time through the packed checkpoint write using process time and the timestamps of the checkpoint and completed score file. Older runs report training-loop time. Runs used one pinned CPU each, and some shared a core with other jobs. Timing excludes the architecture search. Inference reports the median of three warmed full-distribution trials on one core using the same Rust byte decoder. E2M1 decodes the weights to float32 before timing. The validation set was reused during architecture selection.</p></details></section>
+<section class="card full" id="suffixPanel"><h2>Binary suffix gates and four-bit transformers</h2>
+<p>Each point uses the same 40,960 held-out character predictions. The binary sizes include complete checkpoints. The E2M1 sizes include packed forward weights and a half-precision scale per 32 weights. The float32 reference uses measured loss and an assumed four bits per weight. Both transformer sizes exclude auxiliary parameters.</p>
+<label>Compare loss by <select id="suffixAxis"><option value="bytes">Stored bytes</option><option value="seconds">Single-core fit time</option></select></label>
+<div class="chart" style="height:255px"><canvas id="suffixChart"></canvas></div>
+<h2>Single-core fits</h2>
+<div style="overflow-x:auto"><table id="suffixRows"></table></div>
+<p id="hybridResult"></p>
+<details style="margin-bottom:12px"><summary>Generated text from the 1.17 MB combined model</summary><pre id="jointSample"></pre></details>
+<h2>Weight-only E2M1 training</h2><div style="overflow-x:auto"><table id="fp4Rows"></table></div>
+<p class="muted">E2M1 uses CPU PyTorch with FP32 activations, master weights and AdamW. Inference times cover a full vocabulary distribution using shape-matched weights decoded to FP32 before timing. Each value is the median of three batch-one trials on the same core and windows. Intervals resample contiguous blocks of 2,048 validation characters. Each transformer configuration uses one training seed. A dash marks a suspended training timer.</p>
+<details><summary>How the suffix gates learn</summary><p>A suffix and a character-tree branch address two sets of Boolean gates. A gate earns an excitatory or inhibitory vote when that vote saves enough training cross-entropy. Each XOR filter implements those decisions with learned binary synapses. The character tree groups targets with similar preceding text. The terminal readout sums votes and normalizes each branch.</p>
+<p>Training and validation use disjoint text. Both models see at most 32 preceding characters. The suffix fit scans the training text for each stage, while the transformer samples 13.1M character targets over 3,200 AdamW updates. Timings cover one fit and exclude hyperparameter search.</p></details></section>
+<section class="card full"><div class="controls"><h2 style="margin:0">Transformer scaling</h2><label>Training steps <select id="budget"><option value="0">All</option><option>600</option><option>1600</option><option>3200</option><option>6400</option></select></label><span class="muted" id="scnote"></span><span class="muted" style="margin-left:auto">float bits per weight</span><span id="fbsel"></span></div>
 <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px"><div><div class="muted">Final validation loss against stored model size. Each dot is one run; each line joins the runs that beat every smaller model of their kind.</div><div class="chart" style="height:320px"><canvas id="cs"></canvas></div></div>
 <div><div class="controls" style="margin:0"><span class="muted">Validation loss during training, against</span><button id="st_c" class="on">core-seconds</button><button id="st_s">steps</button></div><div class="chart" style="height:320px"><canvas id="ct"></canvas></div></div></div>
-<p class="muted" style="margin:8px 0 0">Binary size counts 1 bit per weight; float counts the selected bits per weight and assumes quantizing float weights to that width costs no loss (float models here were trained and evaluated at 32 bits, and their activations stay float). Binary dots are every finished 1600-step Boolean backprop run in Rust, all settings and gates (losses above 2.4 are cut off). Float runs are the same architecture in PyTorch with AdamW, at 1, 2 and 4 layers. Core-seconds is wall-clock time multiplied by threads; binary runs shared the CPU with other runs, so their times are overestimates.</p></section>
-<section class="card full"><div class="controls"><h2 style="margin:0">All experiments</h2><span class="muted">every run, best first, updated as runs progress</span><label class="muted" style="margin-left:auto"><input type="checkbox" id="showall"> show all</label></div><div style="max-height:420px;overflow:auto"><table id="exps"></table></div></section>
+<p class="muted" style="margin:8px 0 0">Size counts binary weights and excludes integer thresholds and biases. Float loss is measured in float32. The selector changes assumed storage per float weight. Each size point is a completed run at the chosen step budget. The time chart shows the lowest final validation loss at each width and kind. Core-seconds multiply elapsed wall time by training threads, including time spent sharing the machine. The width-256, four-layer float run at batch 128 includes a suspended session and is omitted from the time chart.</p></section>
+<section class="card full"><h2>Lowest loss under a weight budget</h2>
+<p class="muted">Each cell shows the best measured run that fits, scored on the same 1,280 validation windows after 3,200 updates at batch 128. Loss is in nats per character. Sizes cover weights only. The float column uses the selected storage precision and measured float32 loss. An empty cell means no qualifying checkpoint was scored.</p>
+<table id="byteFrontier"></table></section>
+<section class="card full" id="optimizerPanel" hidden>
+<div class="controls"><h2 style="margin:0">Binary optimizer experiments</h2><label>Width <select id="optWidth"></select></label><label>Training budget <select id="optBudget"></select></label></div>
+<p class="muted">One block, eight heads, 32 characters per sequence. Entries give loss in nats per character on identical validation targets, training seed and step time. At width 256, the factored rule adds 34 KiB of row and column moments and a 3 MiB buffer for the previous votes during training. The checkpoint size stays the same.</p>
+<div style="overflow-x:auto"><table id="optRows"></table></div>
+<details style="margin-top:8px"><summary>How a floating-point step becomes a binary update</summary>
+<p>Flipping mask F changes the weight matrix by ΔW = −2W ⊙ F. With a cap of k flips, the exact linear update takes the k largest positive signed momentum scores W ⊙ M.</p>
+<p>For a diagonal proximal metric h, a flip earns 2WᵢMᵢ and costs 2hᵢ/η. Rank the positive differences. For a dense metric the quadratic cost couples pairs of flips. The factored experiments estimate the diagonal from row and column gradient moments. <a href="https://arxiv.org/abs/2409.11321">SOAP</a></p>
+<p>An update with at most r flips per row and c per column has spectral norm at most 2√(rc). The degree-capped experiments enforce these bounds greedily. The polar experiment uses five fixed-point polynomial iterations per tile. <a href="https://kellerjordan.github.io/posts/muon/">Muon</a></p>
+<p>Each flip contributes four to the squared Frobenius norm. Scaling step length by a noise estimate α therefore scales the allowed flip count by α². <a href="https://arxiv.org/abs/2602.17080">NAMO</a></p>
+</details></section>
+<section class="card"><h2>Training step time</h2><p class="muted">Width 512, one block, batch 128. Each measurement covers 32 steps on the same batch sequence with CPU affinity pinned. The vote kernels produced byte-identical checkpoints and validation loss 2.52287.</p><table id="kernelTimes"></table></section>
+<section class="card"><h2>Inference through logits</h2><p class="muted">Single-core prefill of one 32-character context, including the readout and vocabulary head. Float timings use CPU PyTorch at float32 precision.</p><table id="prefillTimes"></table></section>
+<section class="card full" id="prefixProbePanel" hidden>
+<div class="controls"><h2 style="margin:0">Does earlier context improve prediction?</h2><label>Keep the last <select id="probeSuffix"><option value="4">4 characters</option><option value="1">1 character</option></select></label></div>
+<p class="muted">Each held-out target is scored with its original 32-character context and with four non-overlapping donor contexts ending in the same suffix. A positive loss increase means the original prefix helped. Intervals cluster neighboring targets in groups of 1,024 characters.</p>
+<div style="max-height:340px;overflow:auto"><table id="probeRows"></table></div></section>
+<section class="card full"><div class="controls"><h2 style="margin:0">All experiments</h2><span class="muted">Select runs to compare their loss curves.</span><label class="muted" style="margin-left:auto"><input type="checkbox" id="showall"> show all</label></div><div style="max-height:420px;overflow:auto"><table id="exps"></table></div></section>
+<section class="card full" id="selectedRuns" hidden><div class="controls"><h2 style="margin:0">Selected experiment curves</h2><label><input type="checkbox" id="includeTrain"> Include training loss</label><button id="clearRuns">Clear selection</button></div><div class="chart" style="height:280px"><canvas id="selectedCurve"></canvas></div></section>
 <section class="card"><h2>Gate comparison: validation loss (nats per character, lower is better)</h2>
 <div class="controls"><span class="muted">Click cells to plot them.</span><button id="all">All</button><button id="none">None</button></div>
 <table id="grid"></table>
@@ -62,7 +149,7 @@ function draw(){
     for(const [rp] of REPS){const rs=m[rp+'_'+k];if(!rs){h+='<td class="muted">queued</td>';continue}
       const v=last(mean(rs,'val')),t=hi>lo?(v-lo)/(hi-lo):0,done=rs.every(r=>r.done),st=Math.min(...rs.map(r=>last(r.steps)));
       const lv=Math.max(...rs.map(r=>r.levels??0));
-      h+=`<td class="cell ${sel.has(rp+'_'+k)?'on':''}" data-k="${rp}_${k}" style="background:hsl(${130-130*t} 70% 92%)">${v.toFixed(3)}<small>${done?'':'step '+st+' · '}${done?'final':''}${rs.length>1?' · '+rs.length+' seeds':''}${rs[0].secs_at?' · '+Math.round(last(rs[0].secs_at))+' s':''}${rs[0].us_tok?' · '+rs[0].us_tok.toFixed(1)+' µs/token inference':''}</small></td>`}
+      h+=`<td class="cell ${sel.has(rp+'_'+k)?'on':''}" data-k="${rp}_${k}" style="background:hsl(${130-130*t} 70% 92%)">${v.toFixed(3)}<small>${done?'':'step '+st+' · '}${done?'final':''}${rs.length>1?' · '+rs.length+' seeds':''}${rs[0].secs_at?' · '+Math.round(last(rs[0].secs_at))+' s':''}${rs[0].us_tok?' · '+rs[0].us_tok.toFixed(1)+' µs/token before readout':''}</small></td>`}
     h+='</tr>'}
   grid.innerHTML=h;
   grid.querySelectorAll('td.cell').forEach(td=>td.onclick=()=>{const k=td.dataset.k;sel.has(k)?sel.delete(k):sel.add(k);draw()});
@@ -85,27 +172,137 @@ function draw(){
 }
 let ex=[],raw=[],chS,chT,tmode='secs',fbits=4;const BC='#E5484D',FC='#317CFF';
 const fb=b=>b>=8e6?(b/8e6).toFixed(1)+' MB':(b/8e3).toFixed(0)+' kB';
+const selectedExperiments = new Set();
+const experimentId = r => JSON.stringify([r.kind, r.name, r.d, r.seed]);
+let comparisonChart;
+function drawComparison() {
+  const selected = ex.filter(r => selectedExperiments.has(experimentId(r)));
+  selectedRuns.hidden = selected.length === 0;
+  if (!selected.length) return;
+  const colors = Object.values(COL);
+  const datasets = selected.flatMap((r, i) => (includeTrain.checked ? ['val', 'train'] : ['val']).map(metric => ({
+    label: r.name+' · seed '+r.seed+' · '+metric,
+    data: r.steps.flatMap((x,j) => r[metric][j] == null ? [] : [{x,y:r[metric][j]}]),
+    borderColor: colors[i % colors.length], borderDash: metric === 'train' ? [4,3] : [],
+    borderWidth: 2, pointRadius: 1
+  })));
+  if (comparisonChart) {
+    comparisonChart.data.datasets = datasets;
+    comparisonChart.update();
+  } else {
+    comparisonChart = new Chart(selectedCurve, {type:'line', data:{datasets}, options:{
+      animation:false, responsive:true, maintainAspectRatio:false, interaction:{mode:'nearest',intersect:false},
+      scales:{x:{type:'linear',title:{display:true,text:'Training steps'}},y:{title:{display:true,text:'Loss (nats per character)'}}}
+    }});
+  }
+}
+includeTrain.onchange = drawComparison;
+clearRuns.onclick = () => { selectedExperiments.clear(); drawExp(); };
+function drawContext() {
+  const field = probeSuffix.value === '4' ? 'context_probe' : 'context_probe_one';
+  const rows = raw.filter(r => r[field]?.changed_logits != null)
+    .sort((a, b) => a.d - b.d || last(a.steps) - last(b.steps) || a.name.localeCompare(b.name));
+  prefixProbePanel.hidden = !rows.length;
+  probeRows.innerHTML = '<tr><th>Run</th><th>Blocks</th><th>Full validation</th><th>Targets used</th><th>Original loss</th><th>Swapped loss</th><th>Increase ± 95% interval</th><th>Changed logits (% swaps)</th><th>Empty heads (% original)</th></tr>' +
+    rows.map(r => {
+      const p = r[field];
+      const changed = 100 * p.changed_logits / (p.eligible * p.donors);
+      const empty = p.total_heads ? (100 * p.empty_heads / p.total_heads).toFixed(1) : '—';
+      return `<tr><td><code>${r.name}</code></td><td>${r.layers}</td><td>${r.full_val.toFixed(3)}</td><td>${p.eligible} / ${p.total}</td><td>${p.intact.toFixed(3)}</td><td>${p.swapped.toFixed(3)}</td><td>${p.delta.toFixed(3)} ± ${p.ci95_half_width.toFixed(3)}</td><td>${changed.toFixed(1)}</td><td>${empty}</td></tr>`;
+    }).join('');
+}
+probeSuffix.onchange = drawContext;
+function drawByteFrontier(runs) {
+  const eligible = runs.filter(r => r.done && r.batch === 128 && last(r.steps) === 3200 &&
+    Number.isFinite(r.paired_float_val)).sort((a,b) => a.paired_float_val - b.paired_float_val || a.bits - b.bits);
+  const groups = [r => r.kind === 'binary' && r.layers === 0, r => r.kind === 'binary' && r.layers > 0, r => r.kind === 'float'];
+  const size = bytes => bytes.toLocaleString('en-US');
+  byteFrontier.innerHTML = '<tr><th>Weight budget (bytes)</th><th>Binary, zero blocks</th><th>Binary, with blocks</th><th>Float at '+fbits+' bits/weight</th></tr>' +
+    [108704,238208,401536,1589504,2004608].map(cap =>
+      '<tr><td>'+size(cap)+'</td>'+groups.map(matches => {
+        const r = eligible.find(r => r.bits / 8 <= cap && matches(r));
+        return r ? '<td><b>'+r.paired_float_val.toFixed(3)+'</b> · '+size(r.bits/8)+' bytes<br><code>'+r.name+'</code></td>' : '<td>—</td>';
+      }).join('')+'</tr>').join('');
+}
+function drawOptimizers() {
+  const labels = {
+    rank:'Sampled rank (baseline)', quota:'Exact flip quota', keep:'Exact quota, retain votes',
+    balanced:'Row and column caps', balanced2:'Double row and column caps',
+    kron:'Factored normalization', kron_balanced:'Factored normalization + degree caps',
+    polar16:'Tile polar direction', prox4:'Proximal penalty ×4', prox16:'Proximal penalty ×16',
+    prox64:'Proximal penalty ×64', radius1:'Adaptive radius ×1', radius16:'Adaptive radius ×16',
+    frequency:'Normalize by past flip frequency', eggroll:'Binary EGGROLL · 8 pairs', eggroll32:'Binary EGGROLL · 32 pairs'
+  };
+  const experiments = [];
+  for (const r of raw) {
+    if (!r.done || !Number.isFinite(r.paired_float_val)) continue;
+    const match = /^(?:geometry|proximal|repeat|long|adaptive|q15)_(.+)_hist([14])_s\d+$/.exec(r.name);
+    const baseline = r.name === 'fourgram_long_d256';
+    if (!r.optimizer_variant && !match && !baseline) continue;
+    const variant = r.optimizer_variant || (baseline ? 'rank' : match[1]);
+    const history = r.history_order || (baseline ? '4' : match[2]);
+    experiments.push({r, variant, history:Number(history)});
+  }
+  optimizerPanel.hidden = !experiments.length;
+  if (!experiments.length) return;
+  const options = (select, values, label) => {
+    const previous = select.value;
+    select.innerHTML = values.map(v => `<option value="${v}">${label(v)}</option>`).join('');
+    if (values.includes(previous)) select.value = previous;
+  };
+  const widths = [...new Set(experiments.map(e=>e.r.d))].sort((a,b)=>a-b).map(String);
+  options(optWidth, widths, v=>v);
+  const byWidth = experiments.filter(e=>e.r.d === Number(optWidth.value));
+  const budgetKey = r => `${last(r.steps)}×${r.batch}`;
+  const budgets = [...new Set(byWidth.sort((a,b)=>last(a.r.steps)-last(b.r.steps)||a.r.batch-b.r.batch).map(e=>budgetKey(e.r)))];
+  options(optBudget, budgets, v=>{
+    const [steps,batch] = v.split('×').map(Number);
+    return `${steps.toLocaleString('en-US')} steps × ${batch} sequences`;
+  });
+  const runs = byWidth.filter(e=>budgetKey(e.r) === optBudget.value);
+  const histories = [...new Set(runs.map(e=>e.history))].sort((a,b)=>a-b);
+  const cell = runs => runs.length ? runs.sort((a,b) => a.seed-b.seed).map(r =>
+    `${r.paired_float_val.toFixed(3)} (s${r.seed}, ${r.ms_step.toFixed(0)} ms/step)`).join('<br>') : '—';
+  const header = histories.map(h=>`<th>${h === 1 ? 'Current character embedding' : h+'-character embeddings'}</th>`).join('');
+  optRows.innerHTML = '<tr><th>Update rule</th>'+header+'</tr>' +
+    Object.entries(labels).filter(([v])=>runs.some(e=>e.variant===v)).map(([v,label])=>
+      '<tr><td>'+label+'</td>'+histories.map(h=>'<td>'+cell(runs.filter(e=>e.variant===v && e.history===h).map(e=>e.r))+'</td>').join('')+'</tr>').join('');
+}
+optBudget.onchange = drawOptimizers;
+optWidth.onchange = drawOptimizers;
 function drawExp(){
-  ex=raw.map(r=>r.kind=='float'?{...r,bits:r.bits/32*fbits,args:`float${fbits} weights, float activations, AdamW`}:r);
-  const fam=ex.filter(r=>r.tuned&&r.rule!='maj'&&r.rule!='latch'&&last(r.steps)>0),done=ex.filter(r=>(r.kind=='binary'?!/tern=/.test(r.args):r.tuned)&&r.done&&last(r.steps)==1600);
-  const ser=(kind,col)=>{const rs=done.filter(r=>r.kind==kind),by={};for(const r of rs)(by[r.bits]??=[]).push(r);
-    let mean=Object.values(by).map(g=>({x:g[0].bits,y:g.reduce((a,r)=>a+last(r.val),0)/g.length,d:g[0].d})).sort((a,b)=>a.x-b.x);
-    {let best=9;mean=rs.map(r=>({x:r.bits,y:last(r.val),d:r.d})).sort((a,b)=>a.x-b.x||a.y-b.y).filter(p=>p.y<best&&(best=p.y,1))}
+  drawContext();
+  drawOptimizers();
+  ex=raw.map(r=>r.kind=='float'?{...r,bits:r.bits/32*fbits,args:`float32 AdamW, batch ${r.batch}, weights displayed at ${fbits} bits`}:r);
+  drawByteFrontier(ex);
+  const done = ex.filter(r => r.done && !/tern=/.test(r.args) && (!+budget.value || last(r.steps) === +budget.value));
+  const ser=(kind,col)=>{const rs=done.filter(r=>r.kind==kind);
+    let best=Infinity;
+    const mean=rs.map(r=>({x:r.bits,y:last(r.val),d:r.d,name:r.name})).sort((a,b)=>a.x-b.x||a.y-b.y).filter(p=>p.y<best&&(best=p.y,true));
     return[{label:kind=='binary'?'Fully binary (best run at each size)':'Float at '+fbits+' bits per weight (best run at each size)',data:mean,borderColor:col,backgroundColor:col,showLine:true,borderWidth:2,pointRadius:0},
       {label:kind+' runs',data:rs.map(r=>({x:r.bits,y:last(r.val),d:r.d,seed:r.seed,name:r.name})),borderColor:col,backgroundColor:col+'55',pointRadius:4,showLine:false}]};
   const ds=[...ser('binary',BC),...ser('float',FC)];
-  const so={animation:false,responsive:true,maintainAspectRatio:false,scales:{x:{type:'logarithmic',title:{display:true,text:'Model size (weight bits, log scale)'},ticks:{maxTicksLimit:8,callback:v=>fb(v)}},y:{max:2.4,title:{display:true,text:'Validation loss at step 1600'}}},
+  const so={animation:false,responsive:true,maintainAspectRatio:false,scales:{x:{type:'logarithmic',title:{display:true,text:'Model size (weight bits, log scale)'},ticks:{maxTicksLimit:8,callback:v=>fb(v)}},y:{max:2.4,title:{display:true,text:'Final validation loss'}}},
     plugins:{legend:{position:'bottom',labels:{boxWidth:24,font:{size:11},filter:i=>!i.text.endsWith(' runs')}},tooltip:{callbacks:{label:c=>`${c.dataset.label.split(' ')[0]} width ${c.raw.d}${c.raw.name?' '+c.raw.name:''}: ${c.raw.y.toFixed(3)} at ${fb(c.raw.x)}`}}}};
   if(chS){chS.data.datasets=ds;chS.update()}else chS=new Chart(cs,{type:'scatter',data:{datasets:ds},options:so});
-  const seen={},ts=[];for(const r of fam.filter(r=>r.seed==0&&r.steps.length>1)){const k=r.kind+r.d;if(seen[k])continue;seen[k]=1;const W=[16,24,32,48,64,96,128,256,512],a=(.35+.65*W.indexOf(r.d)/8);
+  const seen={},ts=[];for(const r of [...done].sort((a,b)=>last(a.val)-last(b.val))){const k=r.kind+r.d;if(seen[k])continue;if(tmode==='secs' && r.timing_note)continue;seen[k]=1;const a=Math.min(1,.4+.08*Math.log2(r.d/16));
     ts.push({label:(r.kind=='binary'?'Binary ':'Float ')+r.d+' ('+fb(r.bits)+')'+(r.done?'':' running'),data:r.steps.map((st,i)=>({x:tmode=='secs'?Math.max(r.secs_at[i]*r.threads,1):Math.max(st,50),y:r.val[i]})).filter(p=>p.y!=null&&p.y<3.2),borderColor:(r.kind=='binary'?BC:FC)+Math.round(a*255).toString(16).padStart(2,'0'),backgroundColor:'transparent',borderDash:r.kind=='binary'?[]:[5,3],borderWidth:2,pointRadius:0,showLine:true,tension:.2})}
   ts.sort((a,b)=>a.label<b.label?-1:1);
-  const to={animation:false,responsive:true,maintainAspectRatio:false,interaction:{mode:'nearest',intersect:false},scales:{x:{type:'logarithmic',title:{display:true,text:tmode=='secs'?'Training time (core-seconds, log scale)':'Training steps (batch 32, log scale)'}},y:{title:{display:true,text:'Validation loss'}}},plugins:{legend:{position:'bottom',labels:{boxWidth:24,font:{size:11}}}}};
+  const to={animation:false,responsive:true,maintainAspectRatio:false,interaction:{mode:'nearest',intersect:false},scales:{x:{type:'logarithmic',title:{display:true,text:tmode=='secs'?'Training time (core-seconds, log scale)':'Training steps (log scale)'}},y:{title:{display:true,text:'Validation loss'}}},plugins:{legend:{position:'bottom',labels:{boxWidth:24,font:{size:11}}}}};
   if(chT){chT.data.datasets=ts;chT.options=to;chT.update()}else chT=new Chart(ct,{type:'scatter',data:{datasets:ts},options:to});
   const bb=done.filter(r=>r.kind=='binary').sort((a,b)=>last(a.val)-last(b.val))[0],run=ex.filter(r=>!r.done).length;
-  scnote.textContent=(bb?`best finished binary run: ${last(bb.val).toFixed(3)} at width ${bb.d} (${fb(bb.bits)})`:'')+(run?` · ${run} runs in progress`:'');
+  scnote.textContent=(bb?`best finished binary run: ${last(bb.val).toFixed(3)} at width ${bb.d} (${fb(bb.bits)})`:'')+(run?` · ${run} incomplete runs`:'');
   const rows=[...ex].sort((a,b)=>last(a.val)-last(b.val)),n=showall.checked?rows.length:25;
-  exps.innerHTML='<tr><th>Run</th><th>Kind</th><th>Width</th><th>Size</th><th>Validation</th><th>Training</th><th>Step</th><th>Seconds × threads</th><th>Settings (unlisted ones are defaults)</th></tr>'+rows.slice(0,n).map(r=>`<tr><td><code>${r.name}</code></td><td><span class="sw" style="background:${r.kind=='binary'?BC:FC}"></span>${r.kind}</td><td>${r.d}</td><td>${fb(r.bits)}</td><td><b>${last(r.val).toFixed(3)}</b></td><td>${last(r.train)==null?'':last(r.train).toFixed(3)}</td><td>${last(r.steps)}${r.done?'':' <span class="muted">running</span>'}</td><td>${Math.round(last(r.secs_at))} × ${r.threads}</td><td><code>${r.args}</code></td></tr>`).join('')+(rows.length>n?`<tr><td colspan="9" class="muted">${rows.length-n} more runs hidden</td></tr>`:'');
+  exps.innerHTML='<tr><th>Run</th><th>Kind</th><th>Width</th><th>Size</th><th>Validation sample</th><th>Full validation</th><th>Shared validation sample</th><th>Training</th><th>Step</th><th>Seconds × threads</th><th>ms/step</th><th>µs/token through logits</th><th>Settings (unlisted ones are defaults)</th></tr>'+rows.slice(0,n).map((r,i)=>`<tr><td><label><input type="checkbox" data-run="${i}" ${selectedExperiments.has(experimentId(r)) ? 'checked' : ''}> <code>${r.name}</code></label></td><td><span class="sw" style="background:${r.kind=='binary'?BC:FC}"></span>${r.kind}</td><td>${r.d}</td><td>${fb(r.bits)}</td><td><b>${last(r.val).toFixed(3)}</b></td><td>${r.full_val?.toFixed(3) ?? '—'}</td><td>${r.paired_float_val?.toFixed(3) ?? '—'}</td><td>${last(r.train)==null?'':last(r.train).toFixed(3)}</td><td>${last(r.steps)}${r.done?'':' <span class="muted">incomplete</span>'}</td><td>${r.timing_note ? 'interrupted' : Math.round(last(r.secs_at))+' × '+r.threads}</td><td>${r.ms_step?.toFixed(1) ?? '—'}</td><td>${r.logits_us_tok?.toFixed(2) ?? '—'}</td><td><code>${r.args}</code></td></tr>`).join('')+(rows.length>n?`<tr><td colspan="13" class="muted">${rows.length-n} more runs hidden</td></tr>`:'');
+  exps.onchange = event => {
+    const input = event.target;
+    if (!input.matches('input[data-run]')) return;
+    const id = experimentId(rows[Number(input.dataset.run)]);
+    if (input.checked) selectedExperiments.add(id);
+    else selectedExperiments.delete(id);
+    drawComparison();
+  };
+  drawComparison();
 }
 function showSample(){const r=runs.find(r=>key(r)+'_'+r.seed==pick.value);sample.textContent=r?r.sample:'Samples appear as runs finish.'}
 rules.innerHTML='<tr><th>Rule</th><th>Formula</th></tr>'+RULES.map(r=>`<tr><td><span class="sw" style="background:${COL[r[0]]}"></span>${r[1]}</td><td><code>${r[2]}</code></td></tr>`).join('');
@@ -123,7 +320,193 @@ function pg(){const k=gsel.value,G=GATE[k],pm=k=='sum'||k=='clip',two=G.in.lengt
   for(const s of[-1,1])for(const a of[-1,1])for(const b of two?[-1,1]:[1]){const o=G.f(s,a,b);h+=`<tr><td>${f(s)}</td><td>${f(a)}</td>${two?`<td>${f(b)}</td>`:''}<td style="${(o>0)!=(s>0)||Math.abs(o)!=1?'font-weight:600;color:var(--accent)':''}">${f(o)}</td></tr>`}
   tt.innerHTML=h}
 gsel.innerHTML=RULES.map(r=>`<option value="${r[0]}">${r[1]}</option>`).join('');gsel.value='gate';gsel.onchange=pg;rnd.onclick=()=>{S=rb();A=rb();Bv=rb();pg()};rnd.onclick();
+async function loadBenchmarks() {
+  const {training, prefill} = await (await fetch('benchmarks.json')).json();
+  const kernels = [...new Set(training.map(r => r.kernel))];
+  kernelTimes.innerHTML = '<tr><th>Vote kernel</th><th>1 thread (ms)</th><th>8 threads (ms)</th></tr>' +
+    kernels.map(kernel => '<tr><td>'+kernel+'</td>'+[1,8].map(t => '<td>'+training.filter(r => r.kernel===kernel && r.threads===t).map(r => r.ms_step.toFixed(1)).join(', ')+'</td>').join('')+'</tr>').join('');
+  prefillTimes.innerHTML = '<tr><th>Model</th><th>Width</th><th>Layers</th><th>µs/token</th></tr>' +
+    prefill.map(r => '<tr><td>'+r.kind+'</td><td>'+r.width+'</td><td>'+r.layers+'</td><td>'+r.us_tok.map(t => t.toFixed(2)).join(', ')+'</td></tr>').join('');
+}
+loadBenchmarks().catch(console.error);
+async function loadContextResults() {
+  const all = await (await fetch('context-results.json')).json();
+  const scale = all.filter(r => r.study === '300M');
+  const rows = all.filter(r => r.study !== '300M' && r.study !== 'prose');
+  const table = (element, headings, cells) => {
+    const header = element.createTHead().insertRow();
+    for (const heading of headings) {
+      const th = document.createElement('th');
+      th.textContent = heading;
+      header.append(th);
+    }
+    const body = element.createTBody();
+    for (const values of cells) {
+      const row = body.insertRow();
+      for (const value of values) row.insertCell().textContent = value;
+    }
+  };
+  const name = r => (r.kind === 'binary' ? 'Binary' : r.kind)+' '+r.width+' × '+r.layers;
+  const fmt = (x, digits) => Number.isFinite(x) ? x.toFixed(digits) : '—';
+  const prose = all.filter(r => r.study === 'prose');
+  const inductionNames = {Body:'Fitted induction', Frozen:'Before induction', Tuned:'End-to-end updates', Stationary:'Matched frozen body', Quota:'Exact flip budgets', Upper:'Train last three blocks', Conditional:'Last three blocks + fitted queries', Routedfrozen:'Frozen last three + fitted queries', Recent:'Recent-symbol attention', Predecessor:'Induction with preceding symbol', Reference:'GPT-2 small'};
+  const induction = prose.filter((r,i) => r.facts && prose.findIndex(x => x.facts && x.arm === r.arm) === i);
+  table(document.querySelector('#proseInduction'),
+    ['Body','Stories (test)','Wikipedia (test)','Inference package, bytes','Original facts','New facts','Median answer probability','Sampled new facts','Ownership, recent / earlier','Names, test / fresh'],
+    induction.map(r => [inductionNames[r.arm],fmt(r.test.stories.loss,4),fmt(r.test.wiki.loss,4),r.arm === 'Reference' ? '—' : r.bytes.toLocaleString(),r.recall+'/12',
+      r.facts.single+'/12',fmt(100*r.facts.median_answer_probability,3)+'%',r.facts.sampled+'/12',r.facts.recent+'/24 · '+(r.facts.binding-r.facts.recent)+'/24',r.names+'/30 · '+r.fresh_names+'/25']));
+  const tuned = induction.find(r => r.arm === 'Tuned');
+  if (tuned) {
+    const restored = tuned.restored_signs, disabled = tuned.retrieval_ablation.off;
+    document.querySelector('#inductionAblation').textContent = 'Restoring the '+tuned.changed_projections.reduce((a,b) => a+b).toLocaleString()+
+      ' changed projection signs and keeping the trained thresholds and attention offsets gives '+fmt(restored.stories.loss,5)+
+      ' on stories and '+fmt(restored.wiki.loss,5)+' on Wikipedia. Closing the frozen name-retrieval block gives '+
+      fmt(disabled.test.stories.loss,5)+' and '+fmt(disabled.test.wiki.loss,5)+', with '+disabled.names+
+      '/30 names. The trained model loses the key and changes Mia to “he” in the blue-box continuation.';
+  }
+  const interval = p => fmt(p.gain,4)+' ['+fmt(p.interval[0],4)+', '+fmt(p.interval[1],4)+']';
+  table(document.querySelector('#prosePrefix'),
+    ['Body','Stories [95% interval]','Wikipedia [95% interval]'],
+    induction.map(r => [inductionNames[r.arm],interval(r.prefix_probe.stories),interval(r.prefix_probe.wiki)]));
+  table(document.querySelector('#proseAudit'),
+    ['Body','Stories (audit)','Wikipedia (audit)','Ranked names (test / fresh)','Sampled names (test / fresh)'],
+    prose.filter(r => r.audit).map(r => [r.arm === 'Mlp' ? 'Fitted query and MLP' : r.arm === 'Reference' ? r.label : r.arm,
+      fmt(r.audit.stories.loss,4),fmt(r.audit.wiki.loss,4),r.names+'/30 · '+r.fresh_names+'/25',
+      r.sampled_names.test+'/30 · '+r.sampled_names.confirm+'/25']));
+  const copy = prose.find(r => r.ablate_copy)?.ablate_copy;
+  if (copy) {
+    document.querySelector('#copyAblation').textContent = 'Disabling the strong name-retrieval heads lowered audit loss to '+
+      fmt(copy.off.audit.stories.loss,4)+' on stories and '+fmt(copy.off.audit.wiki.loss,4)+' on Wikipedia. Ranked name recall fell to '+
+      copy.off.names+'/30 and '+copy.off.fresh_names+'/25. Always querying for a name gave '+fmt(copy.on.audit.stories.loss,4)+' and '+
+      fmt(copy.on.audit.wiki.loss,4)+' with '+copy.on.names+'/30 and '+copy.on.fresh_names+'/25 names.';
+  }
+  table(document.querySelector('#proseRows'),
+    ['Fit','Body','Weight signs','Stored bytes','Stories (test)','Wikipedia (test)','Stories (fresh)','Wikipedia (fresh)','Facts','Names (test)','Names (fresh)'],
+    prose.map(r => [r.label, r.arm, r.bits?.toLocaleString() || '—', r.bytes?.toLocaleString() || '—',
+      fmt(r.test.stories.loss,4), fmt(r.test.wiki.loss,4), fmt(r.confirm?.stories.loss,4), fmt(r.confirm?.wiki.loss,4), r.recall+'/12', Number.isInteger(r.names) ? r.names+'/30' : '—', Number.isInteger(r.fresh_names) ? r.fresh_names+'/25' : '—']));
+  if (prose.length) {
+    const model = document.querySelector('#proseModel'), prompt = document.querySelector('#prosePrompt');
+    prose.forEach((r,i) => model.add(new Option(r.label+' · '+r.arm, i)));
+    const fitted = prose.findIndex(r => r.arm === 'Tuned');
+    if (fitted >= 0) model.selectedIndex = fitted;
+    prose[0].prompts.forEach((p,i) => prompt.add(new Option(p,i)));
+    const sample = () => document.querySelector('#proseSample').textContent = prose[model.value].samples[prompt.value];
+    model.onchange = prompt.onchange = sample;
+    sample();
+  }
+  const matchedBinary = scale.find(r => r.run === 'budget');
+  const matchedE2M1 = scale.find(r => r.run === 'discount-f4-1792-d16');
+  if (matchedBinary && matchedE2M1) {
+    document.querySelector('#scaleSummary').textContent = 'With 57,344 training windows on one core, binary reached '+
+      fmt(matchedBinary.full,5)+' nats/byte in '+fmt(matchedBinary.fit_seconds,1)+' s. E2M1 reached '+
+      fmt(matchedE2M1.full,5)+' in '+fmt(matchedE2M1.fit_seconds,1)+' s. Both include dictionary and target preparation. The 300M binary model is slower at inference.';
+  }
+  table(document.querySelector('#scaleRows'), ['Fit','Width × layers','Cores','Sampled windows','Stored bytes','Archive bytes','Fit (s)','Full loss','µs/byte'],
+    scale.map(r => [r.label, r.width+' × '+r.layers, r.threads, r.sampled_windows.toLocaleString(), r.stored_bytes.toLocaleString(),
+      r.archived_bytes.toLocaleString(), fmt(r.fit_seconds,1), fmt(r.full,5), fmt(r.us_per_byte,2)]));
+  table(document.querySelector('#scaleAblations'), ['Fit','Changed block signs','Shared loss','Full loss','Self-only','Bypass'],
+    scale.filter(r => r.kind === 'binary').map(r => [r.label, r.changed_body_bits.toLocaleString(),fmt(r.shared,5),fmt(r.full,5),fmt(r.self,5),fmt(r.bypass,5)]));
+  const pieces = await (await fetch('piece-results.json')).json();
+  const models = [...rows.map(r => ({family:r.kind, source:"byte contexts", label:name(r)+' · '+r.context_rows.toLocaleString()+' contexts',
+    bytes:r.stored_bytes, loss:r.full, seconds:r.fit_seconds})), ...pieces.map(p => ({
+    family:p.kind === 'E2M1' ? 'E2M1' : 'binary', source:'pieces', label:p.kind+' · '+p.vocabulary.toLocaleString()+' pieces',
+    bytes:p.bytes, loss:p.full, seconds:p.seconds}))].filter(m => Number.isFinite(m.loss));
+  for (const r of scale) {
+    models.push({family:r.kind, source:'31,732 contexts', label:r.label+' · '+r.width+' × '+r.layers,
+      bytes:r.stored_bytes, loss:r.full, seconds:r.threads===1 ? r.fit_seconds : null});
+  }
+  const best = (family, cap) => {
+    const m = models.filter(m => m.family===family && m.bytes<=cap).sort((a,b) => a.loss-b.loss)[0];
+    return m ? m.loss.toFixed(4)+' · '+m.label+' · '+m.bytes.toLocaleString()+' B'+(m.seconds===null ? '' : ' · '+m.seconds.toFixed(1)+' s') : '—';
+  };
+  table(document.querySelector('#contextFrontier'), ['Checkpoint + vocabulary cap','Best binary','Best E2M1'],
+    [116315,185257,224148,250000,350119,375000,750000,1500000,7500000].map(cap => [cap.toLocaleString()+' B', best('binary',cap), best('E2M1',cap)]));
+  table(document.querySelector('#contextRows'),
+    ['Transformer','Contexts','Seed','Sampled windows','Stored bytes','Archive bytes','Single-core fit (s)','Shared loss','Full loss','µs/byte'],
+    rows.map(r => [name(r), r.context_rows.toLocaleString(), r.seed, r.sampled_windows.toLocaleString(), r.stored_bytes.toLocaleString(), r.archived_bytes.toLocaleString(),
+      r.fit_seconds.toFixed(1), r.shared.toFixed(4), r.full.toFixed(4), r.us_per_byte.toFixed(2)]));
+  table(document.querySelector('#contextAblations'),
+    ['Contexts','Binary seed','Intact loss','Self-only loss','Block bypass loss','Eight-byte suffix swap Δ ± 95% interval'],
+    rows.filter(r => r.kind === 'binary').map(r => [r.context_rows.toLocaleString(), r.seed, r.full.toFixed(5), r.self.toFixed(5), r.bypass.toFixed(5),
+      r.swap.delta.toFixed(4)+' ± '+r.swap.ci95_half_width.toFixed(4)]));
+  const chart = new Chart(contextChart, {type:'scatter', data:{datasets:[]}, options:{
+    responsive:true, maintainAspectRatio:false, animation:false,
+    scales:{x:{type:'logarithmic', title:{display:true}}, y:{title:{display:true,text:'Full-validation loss (nats/byte)'}}},
+    plugins:{tooltip:{callbacks:{label:item => item.raw.label+' · '+item.parsed.y.toFixed(4)}}}
+  }});
+  function updateChart() {
+    const axis = contextAxis.value;
+    chart.data.datasets = ['binary','E2M1'].flatMap((family, i) =>
+      ['byte contexts','pieces','31,732 contexts'].map((source, j) => ({
+        label:(i ? 'E2M1' : 'Binary')+' · '+source, backgroundColor:[BC,FC][i],
+        pointStyle:['circle','triangle','rectRot'][j], pointRadius:4,
+        data:models.filter(m => m.family===family && m.source===source && m[axis]>0)
+          .map(m => ({x:m[axis], y:m.loss, label:m.label}))
+      })));
+    chart.options.scales.x.title.text = axis==='bytes' ? 'Checkpoint + vocabulary (bytes)' : 'Fit time (seconds)';
+    chart.update();
+  }
+  contextAxis.onchange = updateChart;
+  updateChart();
+}
+loadContextResults().catch(console.error);
+async function loadPieceResults() {
+  const rows = await (await fetch('piece-results.json')).json();
+  for (const v of [...new Set(rows.map(r => r.vocabulary))].sort((a,b)=>a-b)) {
+    pieceVocab.add(new Option(v.toLocaleString(),v));
+  }
+  const chart = new Chart(pieceChart,{type:'scatter',data:{datasets:[]},options:{
+    responsive:true,maintainAspectRatio:false,animation:false,
+    scales:{x:{title:{display:true}},y:{title:{display:true,text:'Shared loss (nats/byte)'}}}
+  }});
+  function render() {
+    const data=rows.filter(r=>+pieceVocab.value===0 || r.vocabulary===+pieceVocab.value);
+    const key=pieceAxis.value;
+    chart.data.datasets=['Binary','E2M1'].map((kind,i)=>({
+      label:kind,backgroundColor:[BC,FC][i],pointRadius:4,
+      data:data.filter(r=>r.kind===kind).map(r=>({x:r[key],y:r.paired}))
+    }));
+    chart.options.scales.x.title.text=key==='bytes'?'Stored bytes':'Fit seconds';
+    chart.update();
+    const labels=['Transformer','Pieces','Training variant','Seed','Updates × batch','Checkpoint + vocab (B)','Fit (s)','Shared loss','Full loss','Self-only loss','µs/byte'];
+    const cell=x=>'<td>'+x+'</td>';
+    pieceRows.innerHTML='<tr>'+labels.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+data.map(r=>{
+      const trials=[...r.distribution_trials_us].sort((a,b)=>a-b);
+      return '<tr>'+[r.kind+' '+r.width+' × '+r.layers,r.vocabulary,r.model,r.seed,r.updates+(r.batch?' × '+r.batch:''),r.bytes.toLocaleString(),r.seconds.toFixed(1),r.paired.toFixed(4),r.full.toFixed(4),r.self?.toFixed(4)??'—',trials.length===3?trials[1].toFixed(1):'—'].map(cell).join('')+'</tr>';
+    }).join('');
+  }
+  pieceVocab.onchange=pieceAxis.onchange=render;
+  render();
+}
+loadPieceResults().catch(console.error);
+async function loadSuffix() {
+  const {rows,controls=[],best_joint} = await (await fetch('suffix-results.json')).json();
+  const num = x=>x.toLocaleString('en-US');
+  const dataset=(label,color,points,line=true)=>({label,data:points,borderColor:color,backgroundColor:color,pointRadius:4,showLine:line});
+  const fp4=controls.filter(c=>c.rep==='fp4');
+  const chart=new Chart(suffixChart,{type:'scatter',data:{datasets:[]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{type:'logarithmic',title:{display:true}},y:{title:{display:true,text:'Nats per character'}}},plugins:{legend:{position:'bottom'}}}});
+  function drawSuffixChart() {
+    const key=suffixAxis.value;
+    const points=(records,x,y)=>records.filter(r=>r[x]>0).map(r=>({x:r[x],y:r[y]})).sort((a,b)=>a.x-b.x);
+    chart.data.datasets=[
+      dataset('Binary suffix gates',BC,points(rows,key,'paired')),
+      dataset('Binary gates + transformer','#597cb3',points([...rows,best_joint],'hybrid_'+key,'hybrid_loss')),
+      dataset('Float32 loss at four bits',FC,points(rows,'float_'+key,'float_loss')),
+      dataset('E2M1 forward weights','#8444a0',points(fp4,key==='bytes'?'bytes_with_scales':key,'loss'))];
+    chart.options.scales.x.title.text=key==='bytes'?'Stored bytes (log scale)':'Single-core fit seconds (log scale)';
+    chart.update();
+  }
+  suffixAxis.onchange=drawSuffixChart;
+  drawSuffixChart();
+  suffixRows.innerHTML='<tr><th>Binary model</th><th>Bytes</th><th>Shared loss</th><th>Full loss</th><th>Fit (s)</th><th>Full distribution (µs/char)</th><th>Sampling (µs/char)</th><th>Float width × layers</th><th>4-bit bytes</th><th>Float loss</th><th>Float fit (s)</th></tr>'+
+    rows.map(r=>`<tr><td>${r.name}</td><td>${num(r.bytes)}</td><td><b>${r.paired.toFixed(4)}</b></td><td>${r.full.toFixed(4)}</td><td>${r.seconds.toFixed(1)}</td><td>${r.inference_us.toFixed(1)}</td><td>${r.sample_us.toFixed(1)}</td><td>${r.float_width} × ${r.float_layers}</td><td>${num(r.float_bytes)}</td><td>${r.float_loss.toFixed(4)}</td><td>${r.float_seconds==null?'—':num(Math.round(r.float_seconds))}</td></tr>`).join('');
+  const best=best_joint || rows[rows.length-1];
+  hybridResult.textContent=`Adding a separately trained binary transformer at the output gives ${best.hybrid_loss.toFixed(4)} at ${num(best.hybrid_bytes)} bytes. The two fits took ${best.hybrid_seconds.toFixed(1)} seconds in total. The output mixture was chosen on a development split inside the training corpus.`;
+  jointSample.textContent=best.sample || '';
+  fp4Rows.innerHTML='<tr><th>Width × layers</th><th>Bytes incl. scales</th><th>Shared loss</th><th>Full loss</th><th>Fit (s)</th><th>Full distribution (µs/char)</th><th>Smaller binary model</th><th>Full loss reduction (95% interval)</th></tr>'+fp4.map(c=>`<tr><td>${c.width} × ${c.layers}</td><td>${num(c.bytes_with_scales)}</td><td>${c.loss.toFixed(4)}</td><td>${c.full_loss.toFixed(4)}</td><td>${c.seconds.toFixed(0)}</td><td>${[...c.predecoded_distribution_trials_us].sort((a,b)=>a-b)[1].toFixed(2)}</td><td>${c.binary}</td><td>${c.full_advantage.toFixed(4)} (${c.full_advantage_ci95.map(x=>x.toFixed(4)).join(' to ')})</td></tr>`).join('');
+}
+loadSuffix().catch(console.error);
 async function load(){try{raw=await (await fetch('api/exp')).json();drawExp()}catch(e){console.error(e)}try{runs=await (await fetch('api/runs')).json();draw()}catch(e){}if(!runs.length||runs.some(r=>!r.done)||true)setTimeout(load,5000)}
-showall.onchange=drawExp;fbsel.innerHTML=[4,8,16,32].map(b=>`<button data-b="${b}" class="${b==fbits?'on':''}">${b}</button>`).join(' ');fbsel.querySelectorAll('button').forEach(b=>b.onclick=()=>{fbits=+b.dataset.b;fbsel.querySelectorAll('button').forEach(x=>x.className=x==b?'on':'');drawExp()});st_c.onclick=()=>{tmode='secs';st_c.className='on';st_s.className='';drawExp()};st_s.onclick=()=>{tmode='steps';st_s.className='on';st_c.className='';drawExp()};
+budget.onchange=showall.onchange=drawExp;fbsel.innerHTML=[4,8,16,32].map(b=>`<button data-b="${b}" class="${b==fbits?'on':''}">${b}</button>`).join(' ');fbsel.querySelectorAll('button').forEach(b=>b.onclick=()=>{fbits=+b.dataset.b;fbsel.querySelectorAll('button').forEach(x=>x.className=x==b?'on':'');drawExp()});st_c.onclick=()=>{tmode='secs';st_c.className='on';st_s.className='';drawExp()};st_s.onclick=()=>{tmode='steps';st_s.className='on';st_c.className='';drawExp()};
 load();
 </script></body></html>

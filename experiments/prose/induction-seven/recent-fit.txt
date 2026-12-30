@@ -1,0 +1,2 @@
+16 calibrated symbol writes in 32 native attention heads
+10.76 10.33 639780

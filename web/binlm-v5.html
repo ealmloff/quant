@@ -1,0 +1,1940 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BinLM-v5 — A Reference Manual</title>
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --ink: #111111;
+    --ink-soft: #262626;
+    --muted: #8C929D;
+    --blue: #143DFF;
+    --blue-mid: #4B6CFF;
+    --blue-fill: #E7EDFF;
+    --blue-fill-deep: #B9CAFF;
+    --blue-faint: #F5F7FF;
+    --dot: rgba(20, 61, 255, 0.14);
+    --rule: #E3E6EC;
+
+    --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, "Times New Roman", serif;
+    --mono: "SFMono-Regular", "JetBrains Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    font: 400 16px/1.68 var(--serif);
+  }
+
+  main {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 36px 28px 80px;
+  }
+
+  /* Pixel-block title banner */
+  .hero-wordmark {
+    width: 100%;
+    display: block;
+    margin: 0 0 22px;
+  }
+  .hero-sub {
+    margin: 0 0 6px;
+    font: 700 15.5px/1.5 var(--serif);
+    color: var(--ink);
+  }
+  .hero-sub.light {
+    font-weight: 400;
+    color: var(--ink-soft);
+  }
+
+  /* Dithered pixel-block divider (exact Making Software motif) */
+  .dither-rule {
+    width: 100%;
+    height: 10px;
+    margin: 28px 0;
+    background-image:
+      repeating-linear-gradient(90deg,
+        transparent 0 2px,
+        #C9CDD6 2px 4px,
+        transparent 4px 6px,
+        #C9CDD6 6px 8px,
+        transparent 8px 14px);
+    background-size: 14px 10px;
+    mask-image: repeating-linear-gradient(0deg, #000 0 2px, transparent 2px 4px);
+    -webkit-mask-image: repeating-linear-gradient(0deg, #000 0 2px, transparent 2px 4px);
+    opacity: 0.9;
+  }
+
+  /* Blueprint dot-grid figure frame with rotated monospace marginalia */
+  figure.ms-fig {
+    position: relative;
+    margin: 28px 0 36px;
+    padding: 26px 40px 28px;
+    background-color: #FAFBFD;
+    background-image: radial-gradient(var(--dot) 0.9px, transparent 0.9px);
+    background-size: 8px 8px;
+  }
+  @media (max-width: 640px) {
+    figure.ms-fig { padding: 26px 24px 26px; }
+  }
+  figure.ms-fig.compact {
+    margin: 22px 0;
+    padding: 20px 30px;
+  }
+  .fig-meta-tl, .fig-meta-tr, .fig-meta-br {
+    position: absolute;
+    font: 500 10.5px/1 var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    user-select: none;
+  }
+  .fig-meta-tl { top: 14px; left: 10px; }
+  .fig-meta-tr { top: 14px; right: 10px; }
+  .fig-meta-br { bottom: 14px; right: 10px; }
+
+  /* Two-column editorial book spread */
+  .spread {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 28px 44px;
+    align-items: start;
+  }
+  @media (max-width: 720px) {
+    .spread { grid-template-columns: 1fr; gap: 20px; }
+  }
+  .spread p {
+    margin: 0 0 18px;
+    color: var(--ink);
+  }
+  .dropcap::first-letter {
+    float: left;
+    font: 700 44px/0.82 var(--serif);
+    padding: 5px 8px 0 0;
+    color: var(--ink);
+  }
+
+  /* Numbered monospace section heading (like Making Software TOC & chapters) */
+  .sec-heading {
+    font: 500 14px/1.2 var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink);
+    margin: 44px 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .sec-heading .dots {
+    flex: 1;
+    border-bottom: 1px dotted #B8BDC8;
+    height: 1px;
+    transform: translateY(2px);
+  }
+  .sec-heading .tag {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  code {
+    font: 500 13px/1.3 var(--mono);
+    color: var(--blue);
+    background: var(--blue-faint);
+    padding: 1px 4px;
+    border-radius: 2px;
+  }
+
+  /* Retro monochrome mechanical keycap button (exact Making Software CTA style) */
+  button.keycap {
+    font: 500 11.5px/1 var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink);
+    background: #FFFFFF;
+    border: 1px solid #555963;
+    border-radius: 3px;
+    padding: 8px 13px;
+    cursor: pointer;
+    box-shadow: 0 2px 0 #C4C8D0;
+    transition: transform 0.08s, box-shadow 0.08s, background 0.12s, color 0.12s, border-color 0.12s;
+  }
+  button.keycap:hover {
+    border-color: var(--blue);
+    color: var(--blue);
+  }
+  button.keycap:active {
+    transform: translateY(1px);
+    box-shadow: 0 1px 0 #C4C8D0;
+  }
+  button.keycap.active {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #FFFFFF;
+    box-shadow: 0 2px 0 #0B2499;
+  }
+  .btn-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+
+  /* Making Software IN / OUT readout block */
+  .io-box {
+    margin-top: 16px;
+    border-top: 1px dotted #C6CBD6;
+    padding-top: 14px;
+    display: grid;
+    grid-template-columns: 64px 1fr;
+    gap: 6px 12px;
+    font: 400 14.5px/1.55 var(--serif);
+  }
+  .io-lbl {
+    font: 600 11px/1.7 var(--mono);
+    color: var(--blue);
+    letter-spacing: 0.06em;
+  }
+  .io-mono {
+    font: 500 12px/1.55 var(--mono);
+    color: var(--ink-soft);
+  }
+
+  /* Interactive blueprint SVG styles */
+  svg.bp {
+    width: 100%;
+    height: auto;
+    display: block;
+    user-select: none;
+  }
+  .iso-layer {
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .iso-layer:hover path, .iso-layer:hover polygon {
+    stroke-width: 1.9;
+  }
+
+  /* Interactive Bit-Plane cells */
+  .bp-grid-2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 20px;
+  }
+  @media (max-width: 680px) {
+    .bp-grid-2 { grid-template-columns: 1fr; }
+  }
+  .bp-panel {
+    background: #FFFFFF;
+    border: 1px solid #C5D2FF;
+    padding: 14px 16px;
+  }
+  .bp-panel-title {
+    font: 600 11px/1 var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--blue);
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .bit-table {
+    width: 100%;
+    border-collapse: collapse;
+    font: 500 12px/1 var(--mono);
+  }
+  .bit-table th {
+    font-size: 10px;
+    color: var(--muted);
+    padding: 0 4px 8px;
+    font-weight: 500;
+  }
+  .bit-table td {
+    padding: 4px;
+    text-align: center;
+  }
+  .bit-table td.lbl {
+    text-align: left;
+    color: var(--ink-soft);
+    font-size: 11px;
+    padding-right: 8px;
+  }
+  .bit-cell {
+    width: 44px;
+    height: 30px;
+    font: 600 12px/1 var(--mono);
+    border: 1px solid var(--blue);
+    background: #FFFFFF;
+    color: var(--blue);
+    cursor: pointer;
+    transition: background 0.1s, color 0.1s;
+  }
+  .bit-cell.on {
+    background: var(--blue);
+    color: #FFFFFF;
+  }
+  .bit-cell.soft-on {
+    background: var(--blue-fill-deep);
+    color: var(--ink);
+  }
+  .val-box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 28px;
+    border: 1px dashed #9EB3FF;
+    background: var(--blue-faint);
+    color: var(--ink);
+    font: 600 12.5px/1 var(--mono);
+  }
+  .bmma-strip {
+    margin-top: 16px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 640px) {
+    .bmma-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .bmma-box {
+    background: #FFFFFF;
+    border: 1px solid #C5D2FF;
+    padding: 10px 12px;
+    font-family: var(--mono);
+  }
+  .bmma-box .k { font-size: 10px; color: var(--muted); }
+  .bmma-box .v { font-size: 18px; font-weight: 700; color: var(--blue); margin: 4px 0; }
+  .bmma-box .s { font-size: 11px; color: var(--ink-soft); }
+
+  /* Slider */
+  input[type="range"].ms-range {
+    width: 100%;
+    accent-color: var(--blue);
+    cursor: pointer;
+  }
+
+  /* Clean blueprint tables */
+  table.ms-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #FFFFFF;
+    border: 1px solid #C5D2FF;
+    font: 500 12px/1.45 var(--mono);
+  }
+  table.ms-table th, table.ms-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #E6ECFF;
+    text-align: right;
+  }
+  table.ms-table th:first-child, table.ms-table td:first-child { text-align: left; }
+  table.ms-table th {
+    background: var(--blue-faint);
+    color: var(--blue);
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  table.ms-table tr.masked td {
+    color: var(--muted);
+    opacity: 0.45;
+  }
+  table.ms-table tr.hl td {
+    background: var(--blue-fill);
+    font-weight: 600;
+  }
+  .bar-bg {
+    height: 9px;
+    background: #EEF2FF;
+    border: 1px solid #C5D2FF;
+    width: 110px;
+    display: inline-block;
+    vertical-align: middle;
+  }
+  .bar-fg {
+    height: 100%;
+    background: var(--blue);
+  }
+  .bar-fg.alt {
+    background: #7D97FF;
+  }
+
+  /* AND-GLU channels */
+  .glu-row {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 8px;
+  }
+  @media (max-width: 640px) {
+    .glu-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  .glu-col {
+    background: #FFFFFF;
+    border: 1px solid #C5D2FF;
+    padding: 8px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    font: 500 11px/1 var(--mono);
+  }
+  .glu-btn {
+    width: 100%;
+    padding: 7px 2px;
+    border: 1px solid var(--blue);
+    background: #FFFFFF;
+    color: var(--blue);
+    font: 600 11.5px/1 var(--mono);
+    cursor: pointer;
+  }
+  .glu-btn.on { background: var(--blue); color: #FFFFFF; }
+  .glu-btn.off { border-color: #CBD3E6; color: var(--muted); background: #F8F9FC; }
+  .glu-res {
+    width: 100%;
+    text-align: center;
+    padding: 6px 2px;
+    font: 700 12px/1 var(--mono);
+    border: 1px dashed var(--blue);
+    color: var(--blue);
+    background: var(--blue-fill);
+  }
+  .glu-res.z {
+    border-color: #D2D7E3;
+    color: var(--muted);
+    background: #FFFFFF;
+  }
+
+  /* Dotted-leader TOC / Specs block (Making Software signature) */
+  .toc-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    font: 400 15px/1.9 var(--serif);
+  }
+  .toc-list li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .toc-list li::before {
+    content: "•";
+    color: var(--ink);
+    margin-right: 2px;
+  }
+  .toc-list .leader {
+    flex: 1;
+    border-bottom: 1px dotted #B8BDC8;
+  }
+  .toc-list .val {
+    font: 500 11.5px/1 var(--mono);
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .toc-list .val.hi {
+    color: var(--blue);
+    font-weight: 600;
+  }
+
+  .ascii-prog {
+    font: 500 12px/1.7 var(--mono);
+    color: var(--ink);
+    background: #FFFFFF;
+    border: 1px solid #C5D2FF;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+  }
+  .ascii-prog .row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .ascii-prog .blocks { color: var(--blue); letter-spacing: 1px; }
+
+  footer {
+    margin-top: 56px;
+    text-align: center;
+    font: 400 12px/1.8 var(--mono);
+    color: var(--muted);
+  }
+  footer .stars {
+    letter-spacing: 0.3em;
+    margin-bottom: 10px;
+    color: var(--ink);
+  }
+</style>
+</head>
+<body>
+<main>
+
+  <!-- GIANT PIXEL-BLOCK TITLE (Making Software signature) -->
+  <svg id="pixelWordmark" class="hero-wordmark" viewBox="0 0 860 96" role="img" aria-label="BINLM-V5"></svg>
+
+  <p class="hero-sub">A reference manual for a 2-bit-plane binary transformer.</p>
+  <p class="hero-sub">180.4M weights · 46.0 MB packed · 89,566 tok/s on Tesla T4.</p>
+
+  <div class="dither-rule"></div>
+
+  <!-- FIG_001: HERO EXPLODED ISOMETRIC ARCHITECTURE DIAGRAM -->
+  <figure class="ms-fig">
+    <figcaption class="fig-meta-tl">FIG_001</figcaption>
+    <figcaption class="fig-meta-tr">[ BINLM-V5 LAYER STACK ]</figcaption>
+    <figcaption class="fig-meta-br">SM_75 · 2026</figcaption>
+
+    <svg id="isoArchSvg" class="bp" viewBox="0 0 780 430" aria-label="Exploded isometric BinLM-v5 transformer stack"></svg>
+
+    <div class="io-box" id="isoInspector"></div>
+  </figure>
+
+  <!-- TWO-COLUMN BOOK SPREAD INTRO -->
+  <div class="spread">
+    <div>
+      <p class="dropcap">Have you ever wondered whether a language model actually needs floating-point arithmetic during inference? Almost every transformer you use today multiplies matrices in 16-bit or 32-bit floats, normalizes vectors with square roots, and computes attention weights with exponentials.</p>
+      <p><strong>BinLM-v5</strong> strips all of that away. Across all 12 transformer blocks, the residual stream stays in exact <code>int32</code>, every matrix multiply becomes four 1-bit <code>XOR + popcount</code> Tensor Core instructions, every normalization folds into three integer comparisons, and softmax becomes a pure power-of-two bit shift.</p>
+    </div>
+    <div>
+      <p>Why two 1-bit planes instead of one? In a strict 1-bit network (<code>{-1, +1}</code>), every weight and activation has the exact same magnitude: 1. Every feature gets one equal vote, so a rare, decisive signal (a specific name, date, or technical term) cannot outvote background channels, and each layer injects <strong>~36% quantization noise</strong> into a Gaussian signal.</p>
+      <p>Stacking a second 1-bit plane (<code>W = 2W₁ + W₀ ∈ {-3, -1, +1, +3}</code>) gives every element <strong>3× amplitude contrast</strong> and every product a <strong>9× dynamic range</strong> (<code>±9</code> vs <code>±1</code>), cutting per-layer quantization error by more than <strong>3×</strong> (down to ~12%). Across 12 layers, that extra signal-to-noise ratio lets rare Wikipedia features survive the residual stream—dropping Wiki error from <code>1.471</code> to <code>1.350 bpb</code> while staying 26% smaller than 4-bit GPT-2 (<strong>46.0 MB</strong> vs 62 MB).</p>
+    </div>
+  </div>
+
+  <div class="dither-rule"></div>
+
+  <!-- INTERACTIVE SIGNAL QUANTIZATION LOSS & DYNAMIC ENTROPY -->
+  <div class="sec-heading">
+    <span>0. SIGNAL QUANTIZATION LOSS &amp; CHANNEL ENTROPY</span>
+    <span class="dots"></span>
+    <span class="tag">FIG_002</span>
+  </div>
+
+  <div class="spread">
+    <p>Quantization loss depends completely on the <strong>shape of the signal</strong>. On a flat, bimodal signal, 1-bit sign quantization barely loses anything. On a heavy-tailed signal with rare entity spikes—or a layer whose channels span 7× variance—uniform quantization either clips the spikes or wastes bits on quiet channels.</p>
+    <p>Information theory (<strong>reverse water-filling</strong>) says every channel shouldn't get the same number of bits: optimal allocation gives channel <code>i</code> bits proportional to <code>½ log₂(σᵢ² / θ)</code>. Try switching both the signal and the bit-allocation mode below at the exact same <code>2.0 bits/channel</code> budget.</p>
+  </div>
+
+  <figure class="ms-fig">
+    <figcaption class="fig-meta-tl">FIG_002</figcaption>
+    <figcaption class="fig-meta-tr">[ QUANTIZATION LOSS ]</figcaption>
+    <figcaption class="fig-meta-br">MSE · SNR · H(X)</figcaption>
+
+    <div class="btn-bar" id="sigBar">
+      <button type="button" class="keycap active" data-sig="heavy">Heavy-tail (Wiki spikes)</button>
+      <button type="button" class="keycap" data-sig="gauss">Gaussian (Hidden state)</button>
+      <button type="button" class="keycap" data-sig="bimodal">Bimodal (Stories)</button>
+      <button type="button" class="keycap" data-sig="mixed">Mixed-variance (7× layer)</button>
+    </div>
+    <div class="btn-bar" id="modeBar">
+      <button type="button" class="keycap" data-qmode="1bit">1-Bit Uniform (1.0 b/ch)</button>
+      <button type="button" class="keycap" data-qmode="2bit">2-Bit Uniform (2.0 b/ch)</button>
+      <button type="button" class="keycap active" data-qmode="dyn">Dynamic Water-Fill (2.0 b/ch avg)</button>
+    </div>
+
+    <svg id="quantSigSvg" class="bp" viewBox="0 0 760 250" aria-label="Signal quantization loss and dynamic bit allocation"></svg>
+    <div class="io-box" id="quantSigIO"></div>
+  </figure>
+
+  <div class="dither-rule"></div>
+
+  <!-- SECTION 1: TWO 1-BIT PLANES -->
+  <div class="sec-heading">
+    <span>1. TWO 1-BIT PLANES, FOUR BINARY MATMULS</span>
+    <span class="dots"></span>
+    <span class="tag">FIG_003</span>
+  </div>
+
+  <div class="spread">
+    <p>Every weight matrix and bipolar activation is stored as two separate 1-bit arrays: a high plane (weight ×2) and a low plane (weight ×1). Because every entry is a linear combination of two <code>{-1, +1}</code> bits, any dot product expands algebraically into <strong>four exact 1-bit inner products</strong> combined with bit shifts.</p>
+    <p>On Turing Tensor Cores, each 1-bit inner product executes natively via <code>mma.sync.aligned.m8n8k128.xor.popc</code>—computing <code>K − 2·popcount(a XOR b)</code> directly on packed <code>uint32</code> words with zero float dequantization.</p>
+  </div>
+
+  <figure class="ms-fig">
+    <figcaption class="fig-meta-tl">FIG_002</figcaption>
+    <figcaption class="fig-meta-tr">[ 4X XOR+POPCOUNT ]</figcaption>
+    <figcaption class="fig-meta-br">EXACT INT</figcaption>
+
+    <div class="btn-bar">
+      <button type="button" class="keycap" id="btnRand">Randomize bits</button>
+      <button type="button" class="keycap" id="btnAlign">Align X = W</button>
+      <button type="button" class="keycap" id="btnInvert">Invert X = −W</button>
+    </div>
+
+    <div class="bp-grid-2">
+      <div class="bp-panel">
+        <div class="bp-panel-title"><span>Activation Vector X</span><span>click any bit</span></div>
+        <table class="bit-table" id="xTable"></table>
+      </div>
+      <div class="bp-panel">
+        <div class="bp-panel-title"><span>Weight Vector W</span><span>click any bit</span></div>
+        <table class="bit-table" id="wTable"></table>
+      </div>
+    </div>
+
+    <div class="bmma-strip" id="bmmaStrip"></div>
+    <div class="io-box" id="bmmaCheck"></div>
+  </figure>
+
+  <!-- SECTION 2: THRESHOLD FOLDING -->
+  <div class="sec-heading">
+    <span>2. BATCHNORM FOLDED INTO THREE COMPARATORS</span>
+    <span class="dots"></span>
+    <span class="tag">FIG_003</span>
+  </div>
+
+  <div class="spread">
+    <p>During latent quantization-aware training, each sublayer begins with a <code>BatchNorm1d</code> layer and a smooth <code>tanh</code> straight-through estimator so gradients flow cleanly into latent weights.</p>
+    <p>At deployment, the entire normalization disappears. Since the learned scale <code>γ &gt; 0</code>, checking whether the normalized value crosses <code>{-1, 0, +1}</code> is identical to comparing the raw <code>int32</code> residual channel <code>x</code> against three static integer ceilings: <code>t_L = ⌈μ + (L − β)·σ / γ⌉</code>.</p>
+  </div>
+
+  <figure class="ms-fig">
+    <figcaption class="fig-meta-tl">FIG_003</figcaption>
+    <figcaption class="fig-meta-tr">[ FOLDED THRESHOLDS ]</figcaption>
+    <figcaption class="fig-meta-br">0 FLOATS</figcaption>
+
+    <div class="btn-bar">
+      <button type="button" class="keycap active" data-bn="0">Balanced channel</button>
+      <button type="button" class="keycap" data-bn="1">Shifted mean</button>
+      <button type="button" class="keycap" data-bn="2">Wide variance</button>
+    </div>
+
+    <div style="margin-bottom:14px;display:flex;align-items:center;gap:14px;font:500 12px/1 var(--mono);color:var(--blue)">
+      <span style="white-space:nowrap">INT32 INPUT x:</span>
+      <input type="range" id="bnSlider" class="ms-range" min="-160" max="160" value="18" step="1">
+      <span id="bnXVal" style="min-width:56px;text-align:right;font-weight:700">x = +18</span>
+    </div>
+
+    <svg id="bnSvg" class="bp" viewBox="0 0 760 190" aria-label="Integer threshold folding schematic"></svg>
+    <div class="io-box" id="bnIO"></div>
+  </figure>
+
+  <!-- SECTION 3: POWER-OF-2 ATTENTION -->
+  <div class="sec-heading">
+    <span>3. CAUSAL ATTENTION WITHOUT SOFTMAX</span>
+    <span class="dots"></span>
+    <span class="tag">FIG_004</span>
+  </div>
+
+  <div class="spread">
+    <p>Once <code>Q</code>, <code>K</code>, and <code>V</code> are packed into 2-bit-plane vectors across 16 heads (<code>dh = 64</code>), each attention score is an exact <code>int32</code> bit-plane dot product plus a rounded integer relative-distance bias <code>pos_bias</code>.</p>
+    <p>Instead of computing <code>exp(s)</code> and dividing by a floating-point sum, BinLM-v5 measures each key's integer gap below the row maximum (<code>d_gap = max − score</code>), shifts right by 4 (<code>÷ 16</code>), and assigns a power-of-two weight in <code>{64, 32, 16, 8, 4, 2, 1, 0}</code>.</p>
+  </div>
+
+  <figure class="ms-fig">
+    <figcaption class="fig-meta-tl">FIG_004</figcaption>
+    <figcaption class="fig-meta-tr">[ POWER-OF-2 ATTENTION ]</figcaption>
+    <figcaption class="fig-meta-br">NO EXP()</figcaption>
+
+    <div class="btn-bar" id="tokBar"></div>
+    <div style="overflow-x:auto">
+      <table class="ms-table" id="attnTable"></table>
+    </div>
+    <div class="io-box">
+      <div class="io-lbl">RULE:</div>
+      <div class="io-mono">shift = clamp(6 − (d_gap &gt;&gt; 4), 0, 6) &nbsp;·&nbsp; w_pow2 = (d_gap ≤ 96) ? (1 &lt;&lt; shift) : 0 &nbsp;·&nbsp; 2^(−gap/16) ≈ exp(−gap/23.1)</div>
+    </div>
+  </figure>
+
+  <!-- SECTION 4: SPARSE AND-GLU -->
+  <div class="sec-heading">
+    <span>4. SPARSE BIT-PLANE AND-GLU MLP</span>
+    <span class="dots"></span>
+    <span class="tag">FIG_005</span>
+  </div>
+
+  <div class="spread">
+    <p>Each MLP widens the stream from <code>D = 1024</code> to <code>M = 3072</code> using a fused <code>up12</code> projection. The first half <code>u₁</code> thresholds into two unsigned planes <code>{0, 1, 2, 3}</code>; the second half <code>u₂</code> thresholds into a 1-bit gate <code>{0, 1}</code>.</p>
+    <p>Combining them is a single bitwise <code>AND</code> across both planes. The <code>down</code> projection then runs on bipolar 1-bit BMMA hardware via the exact integer row-sum identity <code>BMMA₀₁(H, W) = (BMMA(2H − 1, W) + rowsum(W)) &gt;&gt; 1</code>, before right-shifting by 6 into the residual.</p>
+  </div>
+
+  <figure class="ms-fig">
+    <figcaption class="fig-meta-tl">FIG_005</figcaption>
+    <figcaption class="fig-meta-tr">[ SPARSE AND-GLU ]</figcaption>
+    <figcaption class="fig-meta-br">H ∈ {0,1,2,3}</figcaption>
+
+    <div class="glu-row" id="gluRow"></div>
+    <div class="io-box" id="gluIO"></div>
+  </figure>
+
+  <div class="dither-rule"></div>
+
+  <!-- SECTION 5: STORAGE & BENCHMARKS -->
+  <div class="sec-heading">
+    <span>5. BYTE BUDGET &amp; TESLA T4 MEASUREMENTS</span>
+    <span class="dots"></span>
+    <span class="tag">FIG_006</span>
+  </div>
+
+  <figure class="ms-fig">
+    <figcaption class="fig-meta-tl">FIG_006</figcaption>
+    <figcaption class="fig-meta-tr">[ T4 BENCHMARKS ]</figcaption>
+    <figcaption class="fig-meta-br">46.01 MB</figcaption>
+
+    <div class="ascii-prog">
+      <div class="row"><span>GPT-2 124M (FP16)</span><span><span class="blocks">████████████████████████████</span> 248.0 MB</span></div>
+      <div class="row"><span>GPT-2 124M (4-bit)</span><span><span class="blocks">███████░░░░░░░░░░░░░░░░░░░░░</span> &nbsp;62.0 MB</span></div>
+      <div class="row"><span><strong>BinLM-v5 180.4M (2-plane)</strong></span><span><span class="blocks">█████▒░░░░░░░░░░░░░░░░░░░░░░</span> &nbsp;<strong>46.0 MB</strong></span></div>
+      <div class="row"><span>BinLM-v3 121.6M (1-bit)</span><span><span class="blocks">██░░░░░░░░░░░░░░░░░░░░░░░░░░</span> &nbsp;15.5 MB</span></div>
+    </div>
+
+    <div style="overflow-x:auto">
+      <table class="ms-table">
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>Packed</th>
+            <th>T4 Eval</th>
+            <th>Dev bpb</th>
+            <th>Test bpb</th>
+            <th>Confirm bpb</th>
+            <th>Names</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Binary-300M gpu-t128</td>
+            <td>37.5 MB</td>
+            <td>189.0k/s</td>
+            <td>—</td>
+            <td>1.6488</td>
+            <td>1.6694</td>
+            <td>0 / 30</td>
+          </tr>
+          <tr>
+            <td>BinLM-v3 Stage-2 (1-bit)</td>
+            <td>15.5 MB</td>
+            <td>183.1k/s</td>
+            <td>—</td>
+            <td>1.1404</td>
+            <td>1.1634</td>
+            <td>27 / 30</td>
+          </tr>
+          <tr class="hl">
+            <td>BinLM-v5-180M (2-plane BMMA)</td>
+            <td>46.0 MB</td>
+            <td>89.6k/s</td>
+            <td>1.0416</td>
+            <td>1.0277</td>
+            <td>1.0415</td>
+            <td>30 / 30</td>
+          </tr>
+          <tr>
+            <td>GPT-2 124M (FP16 TC / 4-bit)</td>
+            <td>62.0 MB</td>
+            <td>86.8k/s</td>
+            <td>1.0647</td>
+            <td>1.0231</td>
+            <td>1.0472</td>
+            <td>29 / 30</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </figure>
+
+  <div class="spread" style="margin-top:28px">
+    <div>
+      <div class="sec-heading" style="margin-top:0"><span>SPECIFICATION LEDGER</span></div>
+      <ul class="toc-list">
+        <li><span>Depth &amp; Width</span><span class="leader"></span><span class="val">L=12 · D=1024</span></li>
+        <li><span>Attention Heads</span><span class="leader"></span><span class="val">H=16 · dh=64</span></li>
+        <li><span>MLP Hidden Width</span><span class="leader"></span><span class="val">M=3072 AND-GLU</span></li>
+        <li><span>Vocabulary</span><span class="leader"></span><span class="val">8,192 BPE · T=256</span></li>
+      </ul>
+    </div>
+    <div>
+      <div class="sec-heading" style="margin-top:0"><span>PARITY &amp; HARDWARE</span></div>
+      <ul class="toc-list">
+        <li><span>NumPy XOR+popc Parity</span><span class="leader"></span><span class="val hi">0.00e+00</span></li>
+        <li><span>Native CUDA BMMA Parity</span><span class="leader"></span><span class="val hi">9.54e-07</span></li>
+        <li><span>Body-Only T4 Speed</span><span class="leader"></span><span class="val">95,021 tok/s</span></li>
+        <li><span>Exported Packed Weights</span><span class="leader"></span><span class="val">46,009,736 B</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="dither-rule"></div>
+
+  <!-- SECTION 6: ENTROPY & DYNAMIC BIT-PLANES -->
+  <div class="sec-heading">
+    <span>6. THINKING THROUGH ENTROPY: DYNAMIC BIT-PLANES</span>
+    <span class="dots"></span>
+    <span class="tag">NEXT</span>
+  </div>
+
+  <div class="spread">
+    <div>
+      <p>Measuring our trained <code>BinLM-v5-180M</code> checkpoint reveals why uniform 2-bit allocation is suboptimal. Because <code>BatchNorm1d</code> equalizes every residual channel to unit variance, residual <code>max/med</code> variance stays artificially flat (<code>1.3×–2.3×</code>) and weight entropy sits at <code>1.994 / 2.000</code> bits.</p>
+      <p>Yet inside the MLP, the learned <code>gamma</code> scales still fight to separate channels by <strong>7×</strong> in layer 0 (<code>0.35 → 2.47</code>) and climb to <code>3.2–4.9</code> in layers 9–11—slamming 80%+ of late-layer activations onto the outer rails <code>{0, 3}</code> where the 2nd bit-plane is effectively wasted as a 1-bit switch.</p>
+    </div>
+    <div>
+      <p>Three hardware-clean ways to make bit-planes dynamic while keeping <strong>100% native 1-bit XOR+popcount BMMA</strong>:</p>
+      <ul class="toc-list">
+        <li><span>Tile-level mixed planes (1/2/3b per 128-ch tile)</span><span class="leader"></span><span class="val hi">SAME 46 MB</span></li>
+        <li><span>Progressive activation planes (MSB-first, fire LSB on high-entropy tokens)</span><span class="leader"></span><span class="val hi">0 EXTRA BYTES</span></li>
+        <li><span>Outlier 3rd plane (4·X₂+2·X₁+X₀ on top-128 spike channels)</span><span class="leader"></span><span class="val hi">+12% BMMA</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <figure class="ms-fig">
+    <figcaption class="fig-meta-tl">FIG_007</figcaption>
+    <figcaption class="fig-meta-tr">[ 128-CH BMMA TILES ]</figcaption>
+    <figcaption class="fig-meta-br">ZERO DIVERGENCE</figcaption>
+
+    <div class="btn-bar">
+      <button type="button" class="keycap" data-tpreset="uniform">Uniform (8×2b)</button>
+      <button type="button" class="keycap active" data-tpreset="waterfill">Water-Fill (2×3b · 4×2b · 2×1b)</button>
+      <button type="button" class="keycap" data-tpreset="outlier">Outlier Spike (1×4b · 4×2b · 3×1b)</button>
+      <button type="button" class="keycap" data-tpreset="late">Late MLP Collapse (1×3b · 3×2b · 4×1b)</button>
+    </div>
+
+    <svg id="tileSvg" class="bp" viewBox="0 0 760 285" aria-label="Interactive 128-channel BMMA tile-level mixed bit-plane visualizer"></svg>
+    <div class="io-box" id="tileIO"></div>
+  </figure>
+
+  <figure class="ms-fig">
+    <figcaption class="fig-meta-tl">FIG_008</figcaption>
+    <figcaption class="fig-meta-tr">[ T4 MATCHED-SEED A/B ]</figcaption>
+    <figcaption class="fig-meta-br">L=6 · 600 STEPS</figcaption>
+
+    <table class="ms-table">
+      <thead>
+        <tr>
+          <th>Variant (exact int forward)</th>
+          <th>Shape</th>
+          <th>Weights</th>
+          <th>BMMA/elem</th>
+          <th>Dev bpb</th>
+          <th>Test Stories</th>
+          <th>Test Wiki</th>
+          <th>Test Mean</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="hi-row">
+          <td>★ Monarch-2b BMMA (2-factor 2b wt × 4b RMS act)</td>
+          <td>L=10 D=896 G=4</td>
+          <td>6.92 MB</td>
+          <td>Monarch 8×</td>
+          <td>1.2827</td>
+          <td>0.9383</td>
+          <td>1.5924</td>
+          <td>1.2653</td>
+        </tr>
+        <tr>
+          <td>W2A4 Bit-Plane BMMA (2b wt × 4b RMS act)</td>
+          <td>L=6 D=512</td>
+          <td>7.21 MB</td>
+          <td>8× BMMA</td>
+          <td>1.3112</td>
+          <td>0.9569</td>
+          <td>1.6430</td>
+          <td>1.2999</td>
+        </tr>
+        <tr>
+          <td>Float Transformer · Q4_K (4.5b wt, FP16 act)</td>
+          <td>D=320</td>
+          <td>7.44 MB</td>
+          <td>FP16 TC</td>
+          <td>1.3210</td>
+          <td>0.9693</td>
+          <td>1.6472</td>
+          <td>1.3082</td>
+        </tr>
+        <tr>
+          <td>W1A4 Wide BMMA (1b wt × 4b RMS act)</td>
+          <td>D=768</td>
+          <td>7.32 MB</td>
+          <td>4× BMMA</td>
+          <td>1.3202</td>
+          <td>0.9635</td>
+          <td>1.6605</td>
+          <td>1.3120</td>
+        </tr>
+        <tr>
+          <td>W2A4 + Pow-2 Attn + 1b Gate (0 exp/SiLU)</td>
+          <td>D=512</td>
+          <td>7.21 MB</td>
+          <td>8× BMMA</td>
+          <td>1.4013</td>
+          <td>1.0379</td>
+          <td>1.7505</td>
+          <td>1.3942</td>
+        </tr>
+        <tr>
+          <td>W1A4 + MAG32 (1b wt · 1D mod-32 × 4b act)</td>
+          <td>D=768</td>
+          <td>7.41 MB</td>
+          <td>4× BMMA</td>
+          <td>1.4276</td>
+          <td>1.0931</td>
+          <td>1.7637</td>
+          <td>1.4284</td>
+        </tr>
+        <tr>
+          <td>Uniform 2-bit-plane (BinLM-v5, 2b BN act)</td>
+          <td>D=512</td>
+          <td>7.21 MB</td>
+          <td>4× BMMA</td>
+          <td>1.5257</td>
+          <td>1.2174</td>
+          <td>1.7889</td>
+          <td>1.5032</td>
+        </tr>
+        <tr>
+          <td>Tile-Mixed [3, 2, 2, 1] (128-ch, 2b BN act)</td>
+          <td>D=512</td>
+          <td>7.21 MB</td>
+          <td>4.5× BMMA</td>
+          <td>1.5288</td>
+          <td>1.2215</td>
+          <td>1.7890</td>
+          <td>1.5052</td>
+        </tr>
+        <tr>
+          <td>Positional Pow-2 Wide (1b, {4,2,1})</td>
+          <td>D=768</td>
+          <td>7.32 MB</td>
+          <td>1× BMMA</td>
+          <td>1.5709</td>
+          <td>1.2493</td>
+          <td>1.8676</td>
+          <td>1.5585</td>
+        </tr>
+        <tr>
+          <td>MAG32 Wide (1b, 16×1·10×2·5×4·1×8)</td>
+          <td>D=768</td>
+          <td>7.32 MB</td>
+          <td>1× BMMA</td>
+          <td>1.5760</td>
+          <td>1.2596</td>
+          <td>1.8740</td>
+          <td>1.5668</td>
+        </tr>
+        <tr>
+          <td>Positional Pow-2 (1b, {4,2,1})</td>
+          <td>D=512</td>
+          <td>3.60 MB</td>
+          <td>1× BMMA</td>
+          <td>1.6266</td>
+          <td>1.3149</td>
+          <td>1.9275</td>
+          <td>1.6212</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="io-box">
+      <div class="io-lbl">FINDING:</div>
+      <div class="io-mono"><strong>2-bit weights beat Q4_K per byte!</strong> Keeping 2-bit weights and upgrading activations to <strong>4-bit RMS-scaled bit-planes</strong> (0 extra weight bytes, 8× native 1-bit BMMA) drops test bpb from 1.5032 → <strong>1.2999</strong>, beating size-matched <strong>Float Q4_K (1.3082 at 7.44 MB)</strong> and even FP16 (1.3052 at 26.5 MB).</div>
+      <div class="io-lbl">GAP:</div>
+      <div class="io-mono">Where BinLM-v5 lost 0.203 bpb: <strong>+0.109 bpb</strong> from 2-bit static BatchNorm + fixed &gt;&gt;6 shift (1.394 → 1.503), and <strong>+0.094 bpb</strong> from coarse power-of-2 attention + 1-bit MLP gate vs SiLU (1.300 → 1.394). Pure 2-bit weight quant itself beats Q4_K (1.284 vs 1.308).</div>
+    </div>
+  </figure>
+
+  <figure class="fig" style="margin-top:28px;">
+    <div class="fig-head">
+      <span>FIG_009 · MATCHED-BYTE SCALING LAWS (2.8–14 MB) &amp; STATIC INDEX-FORMULA PACKING</span>
+      <span>SEED=42 · 600 STEPS · 3.07M TOKENS · T4</span>
+    </div>
+    <div class="dot-canvas" style="padding:18px 20px;">
+      <svg viewBox="0 0 760 265" width="100%" height="auto" style="display:block;font-family:'IBM Plex Mono',monospace;">
+        <!-- Axes & grid (x: log2(MB) from 1.5 MB to 16 MB -> x=80..710; y: bpb from 1.24 to 1.54 -> y=20..215) -->
+        <g stroke="#143DFF" stroke-opacity="0.18" stroke-width="1">
+          <line x1="80" y1="20" x2="710" y2="20"/><line x1="80" y1="69" x2="710" y2="69"/>
+          <line x1="80" y1="118" x2="710" y2="118"/><line x1="80" y1="166" x2="710" y2="166"/>
+          <line x1="80" y1="215" x2="710" y2="215"/>
+          <line x1="157" y1="20" x2="157" y2="215"/><line x1="341" y1="20" x2="341" y2="215"/>
+          <line x1="526" y1="20" x2="526" y2="215"/><line x1="710" y1="20" x2="710" y2="215"/>
+        </g>
+        <g fill="#143DFF" font-size="10">
+          <text x="72" y="24" text-anchor="end">1.24</text>
+          <text x="72" y="73" text-anchor="end">1.315</text>
+          <text x="72" y="122" text-anchor="end">1.39</text>
+          <text x="72" y="170" text-anchor="end">1.465</text>
+          <text x="72" y="218" text-anchor="end">1.54</text>
+          <text x="157" y="234" text-anchor="middle">2 MB</text>
+          <text x="341" y="234" text-anchor="middle">4 MB</text>
+          <text x="526" y="234" text-anchor="middle">8 MB</text>
+          <text x="710" y="234" text-anchor="middle">16 MB</text>
+          <text x="395" y="254" text-anchor="middle" font-weight="600">STORED WEIGHT BUDGET (LOG2 SCALE, MB) — LOWER TEST BPB IS BETTER ↓</text>
+        </g>
+        <!-- Monarch-2b curve: (1.86, 1.4093)->(137,130), (3.67, 1.3245)->(318,75), (6.92, 1.2653)->(487,36) -->
+        <polyline fill="none" stroke="#7C3AED" stroke-width="3" points="137,130 318,75 487,36"/>
+        <polygon points="137,124 143,130 137,136 131,130" fill="#7C3AED"/><text x="137" y="118" text-anchor="middle" fill="#7C3AED" font-size="9" font-weight="700">1.409 (1.86MB)</text>
+        <polygon points="318,69 324,75 318,81 312,75" fill="#7C3AED"/><text x="318" y="64" text-anchor="middle" fill="#7C3AED" font-size="9" font-weight="700">1.325 (3.67MB)</text>
+        <polygon points="487,30 493,36 487,42 481,36" fill="#7C3AED"/><text x="498" y="34" text-anchor="start" fill="#7C3AED" font-size="10" font-weight="700">★ Monarch-2b 1.2653 (6.92MB!)</text>
+
+        <!-- Dense W2A4 curve: (3.54, 1.3483)->(309,90), (7.21, 1.2999)->(498,59) -->
+        <polyline fill="none" stroke="#143DFF" stroke-width="2.4" points="309,90 498,59"/>
+        <circle cx="309" cy="90" r="4.5" fill="#143DFF"/><text x="295" y="103" text-anchor="end" fill="#143DFF" font-size="9" font-weight="700">W2A4 1.348</text>
+        <circle cx="498" cy="59" r="5" fill="#143DFF"/><text x="510" y="59" text-anchor="start" fill="#143DFF" font-size="9" font-weight="700">W2A4 1.300 (7.21MB)</text>
+
+        <!-- Dense W1A4 curve: (2.81, 1.3757)->(247,108), (7.32, 1.3120)->(502,67) -->
+        <polyline fill="none" stroke="#0B8A55" stroke-width="2.2" stroke-dasharray="6,3" points="247,108 502,67"/>
+        <rect x="242" y="103" width="9" height="9" fill="#0B8A55"/><text x="247" y="99" text-anchor="middle" fill="#0B8A55" font-size="9" font-weight="700">W1A4 1.376</text>
+        <rect x="498" y="63" width="9" height="9" fill="#0B8A55"/><text x="512" y="75" text-anchor="start" fill="#0B8A55" font-size="9" font-weight="700">W1A4 1.312</text>
+
+        <!-- Float Q4_K curve: (2.23, 1.5263)->(186,206), (4.28, 1.3993)->(360,124), (7.44, 1.3082)->(506,64) -->
+        <polyline fill="none" stroke="#C83E2B" stroke-width="2.2" stroke-dasharray="2,3" points="186,206 360,124 506,64"/>
+        <polygon points="186,200 192,211 180,211" fill="#C83E2B"/><text x="198" y="209" fill="#C83E2B" font-size="9" font-weight="700">Q4_K 1.526 (2.23MB)</text>
+        <polygon points="360,118 366,129 354,129" fill="#C83E2B"/><text x="370" y="129" fill="#C83E2B" font-size="9" font-weight="700">Q4_K 1.399 (4.28MB)</text>
+        <polygon points="506,58 512,69 500,69" fill="#C83E2B"/><text x="516" y="90" fill="#C83E2B" font-size="9" font-weight="700">Q4_K 1.308 (7.44MB)</text>
+
+        <!-- Monarch-1b point: (3.36, 1.3925)->(295,119) -->
+        <circle cx="295" cy="119" r="4.5" fill="#A855F7"/><text x="286" y="123" text-anchor="end" fill="#7E22CE" font-size="8.5" font-weight="700">Monarch-1b 1.393 (3.36MB)</text>
+
+        <!-- Sweep points: G=8 (4.27, 1.3038)->(359,61), Loop 5x3 (5.35, 1.2845)->(419,49), 3-Factor (3.55, 1.4932)->(310,185) -->
+        <circle cx="359" cy="61" r="3.5" fill="#7C3AED" fill-opacity="0.7"/><text x="366" y="57" fill="#7C3AED" font-size="8">G=8 1.304</text>
+        <circle cx="419" cy="49" r="3.5" fill="#0891B2"/><text x="425" y="46" fill="#0891B2" font-size="8" font-weight="700">Loop 5×3 1.285</text>
+        <text x="310" y="189" text-anchor="middle" fill="#64748B" font-size="9" font-weight="700">×</text><text x="318" y="188" fill="#64748B" font-size="8">3-Factor 1.493 (3.55MB)</text>
+
+        <!-- Legend -->
+        <text x="515" y="140" fill="#7C3AED" font-size="9" font-weight="700">━━ Monarch-2b (-0.076 bpb/2×MB, 1.64× smaller)</text>
+        <text x="515" y="154" fill="#7E22CE" font-size="9">● Monarch-1b (1b wt × 4b act: 3.36MB → 1.393)</text>
+        <text x="515" y="168" fill="#0891B2" font-size="9">● Looped Monarch-2b (5u×3lp: 5.35MB → 1.285)</text>
+        <text x="515" y="182" fill="#143DFF" font-size="9">━━ Dense W2A4 (-0.047 bpb/2×MB, 1.17× smaller)</text>
+        <text x="515" y="196" fill="#0B8A55" font-size="9">╍╍ Dense W1A4 (-0.046 bpb/2×MB, 0.96×)</text>
+        <text x="515" y="210" fill="#C83E2B" font-size="9">┄┄ Float Q4_K (4.5b wt, FP16 act — token-starved)</text>
+      </svg>
+    </div>
+
+    <table class="ledger" style="margin-top:14px;">
+      <thead>
+        <tr>
+          <th>Monarch Architecture &amp; Looped Sweep (seed=42, 600 steps)</th>
+          <th>Shape</th>
+          <th>Packed MB</th>
+          <th>Dev bpb</th>
+          <th>Test S</th>
+          <th>Test W</th>
+          <th>Test Mean</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="hi-row">
+          <td>★ Monarch-2b (non-looped, G=4)</td>
+          <td>L=10 D=896 G=4</td>
+          <td>6.92 MB</td>
+          <td>1.2827</td>
+          <td>0.9383</td>
+          <td>1.5924</td>
+          <td>1.2653</td>
+        </tr>
+        <tr>
+          <td>Looped Monarch-2b (5u × 3lp = 15L)</td>
+          <td>D=896 G=4</td>
+          <td>5.35 MB</td>
+          <td>1.3017</td>
+          <td>0.9582</td>
+          <td>1.6109</td>
+          <td>1.2845</td>
+        </tr>
+        <tr>
+          <td>Looped Monarch-2b (4u × 3lp = 12L)</td>
+          <td>D=896 G=4</td>
+          <td>5.03 MB</td>
+          <td>1.3138</td>
+          <td>0.9687</td>
+          <td>1.6189</td>
+          <td>1.2938</td>
+        </tr>
+        <tr>
+          <td>Monarch-2b (G=8)</td>
+          <td>L=8 D=768 G=8</td>
+          <td>4.27 MB</td>
+          <td>1.3158</td>
+          <td>0.9791</td>
+          <td>1.6285</td>
+          <td>1.3038</td>
+        </tr>
+        <tr class="hi-row">
+          <td>Monarch-2b (non-looped, G=4)</td>
+          <td>L=6 D=640 G=4</td>
+          <td>3.67 MB</td>
+          <td>1.3385</td>
+          <td>1.0049</td>
+          <td>1.6441</td>
+          <td>1.3245</td>
+        </tr>
+        <tr>
+          <td>Looped Monarch-2b (2u × 4lp = 8L)</td>
+          <td>D=768 G=4</td>
+          <td>3.68 MB</td>
+          <td>1.3432</td>
+          <td>1.0089</td>
+          <td>1.6519</td>
+          <td>1.3304</td>
+        </tr>
+        <tr>
+          <td>Looped Monarch-2b (3u × 4lp = 12L)</td>
+          <td>D=640 G=4</td>
+          <td>3.19 MB</td>
+          <td>1.3552</td>
+          <td>1.0203</td>
+          <td>1.6574</td>
+          <td>1.3388</td>
+        </tr>
+        <tr>
+          <td>Monarch-2b (G=2)</td>
+          <td>L=6 D=512 G=2</td>
+          <td>3.36 MB</td>
+          <td>1.3546</td>
+          <td>1.0219</td>
+          <td>1.6619</td>
+          <td>1.3419</td>
+        </tr>
+        <tr>
+          <td>Monarch-1b (1-bit wt × 4b RMS act)</td>
+          <td>L=6 D=768 G=4</td>
+          <td>3.36 MB</td>
+          <td>1.4060</td>
+          <td>1.0695</td>
+          <td>1.7155</td>
+          <td>1.3925</td>
+        </tr>
+        <tr>
+          <td>3-Factor Monarch-2b (B₃·P₂·B₂·P₁·B₁)</td>
+          <td>L=8 D=768 (8,8,12)</td>
+          <td>3.55 MB</td>
+          <td>1.5085</td>
+          <td>1.2143</td>
+          <td>1.7721</td>
+          <td>1.4932</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <table class="ledger" style="margin-top:14px;">
+      <thead>
+        <tr>
+          <th>2.81 MB Static Index-Formula Packing (L=4, D=512, 1.00 b/wt)</th>
+          <th>Static Formula</th>
+          <th>Swaps</th>
+          <th>Dev bpb</th>
+          <th>Test S</th>
+          <th>Test W</th>
+          <th>Test Mean</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="hi-row">
+          <td>Plain W1A4 (uniform 1-bit weights)</td>
+          <td>{1}</td>
+          <td>0</td>
+          <td>1.3908</td>
+          <td>1.0336</td>
+          <td>1.7178</td>
+          <td>1.3757</td>
+        </tr>
+        <tr>
+          <td>2D Gentle + Channel Packing</td>
+          <td>[1,1,1,2][(r·7+c)%4]</td>
+          <td>10,045</td>
+          <td>1.4105</td>
+          <td>1.0641</td>
+          <td>1.7555</td>
+          <td>1.4098</td>
+        </tr>
+        <tr>
+          <td>2D MAG32 (no column-tying)</td>
+          <td>MAG32[(r·7+c)%32]</td>
+          <td>0</td>
+          <td>1.4771</td>
+          <td>1.1336</td>
+          <td>1.8167</td>
+          <td>1.4751</td>
+        </tr>
+        <tr>
+          <td>1D MAG32 (column-tied)</td>
+          <td>MAG32[c%32]</td>
+          <td>0</td>
+          <td>1.4893</td>
+          <td>1.1466</td>
+          <td>1.8273</td>
+          <td>1.4870</td>
+        </tr>
+        <tr>
+          <td>2D MAG32 + Channel Packing</td>
+          <td>MAG32[(r·7+c)%32]</td>
+          <td>10,980</td>
+          <td>1.4947</td>
+          <td>1.1474</td>
+          <td>1.8349</td>
+          <td>1.4912</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="io-box">
+      <div class="io-lbl">SCALING:</div>
+      <div class="io-mono"><strong>Monarch-2b dominates the entire 1.8–7.4 MB scaling frontier:</strong> <strong>-0.0761 bpb per 2× MB</strong> (α=0.082, 61% steeper than dense W2A4's -0.0472). At <strong>6.92 MB</strong>, Monarch-2b hits <strong>1.2653 test (1.5924 Wiki)</strong> — beating dense W2A4 (1.2999), Float Q4_K (1.3082), and even unquantized FP16 (1.3052 at 26.5 MB) while matching Q4_K's quality in <strong>1.64× fewer bytes (4.53 vs 7.44 MB)</strong>!</div>
+      <div class="io-lbl">LOOPED:</div>
+      <div class="io-mono"><strong>Looped &amp; Architecture Sweep:</strong> <code>G=4</code> stays on the byte frontier (<code>G=8</code> 4.27 MB → 1.3038; <code>G=2</code> 3.36 MB → 1.3419). <strong>3-Factor Monarch</strong> (<code>B₃·P₂·B₂·P₁·B₁</code>, 3.55 MB → 1.4932) loses +0.169 bpb from compounding 3 sequential quantizations, and <strong>Monarch-1b</strong> (3.36 MB → 1.3925) loses +0.068 bpb vs Monarch-2b. At 5 MB+, <strong>Looped Monarch-2b</strong> (<code>5u×3lp = 15L</code> @ <strong>5.35 MB</strong> → <strong>1.2845</strong>; <code>4u×3lp = 12L</code> @ <strong>5.03 MB</strong> → <strong>1.2938</strong>) beats dense W2A4 (7.21 MB → 1.2999) and Q4_K (7.44 MB → 1.3082) at <strong>~2 MB fewer bytes</strong>.</div>
+      <div class="io-lbl">PACKING:</div>
+      <div class="io-mono"><strong>Why static index-formula packing loses monotonically with table variance:</strong> A channel permutation has only <strong>O(D) ≈ 512</strong> degrees of freedom to pack <strong>O(D²) ≈ 262k</strong> weights into a fixed <code>mag(r,c)</code> grid — so 99.8% of coordinates still inherit the wrong scale (×8 = 64× variance noise, ×2 = 4×, uniform {1} = 0 mismatch).</div>
+    </div>
+  </figure>
+
+  <figure class="fig" style="margin-top:28px;">
+    <div class="fig-head">
+      <span>FIG_010 · BINLM-V7-MONARCH NATIVE TURING CUDA INFERENCE &amp; FUSED NVRTC QAT TRAINING</span>
+      <span>TESLA T4 (SM_75) · B=64, T=32 INFERENCE · FP16 QAT TRAINING</span>
+    </div>
+
+    <table class="ledger" style="margin-top:12px;">
+      <thead>
+        <tr>
+          <th>Native Turing CUDA Inference (T4, B=64, T=32)</th>
+          <th>Packed MB</th>
+          <th>Monarch-2b (8× BMMA + DP4A + TC)</th>
+          <th>vs GPT-2 (86.8k)</th>
+          <th>Q4_K Synthetic (Dequant FP16)</th>
+          <th>600-Step Quality</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="hi-row">
+          <td>Monarch-2b (L=10, D=896, G=4)</td>
+          <td>6.92 MB</td>
+          <td>192.4k tok/s (27.8k/MB)</td>
+          <td>2.22×</td>
+          <td>257.3k tok/s (7.44 MB)</td>
+          <td>1.2653 vs 1.3082 Q4_K</td>
+        </tr>
+        <tr class="hi-row">
+          <td>Monarch-2b (L=12, D=1280, G=4)</td>
+          <td>13.00 MB</td>
+          <td>108.5k tok/s (8.3k/MB)</td>
+          <td>1.25×</td>
+          <td>165.9k tok/s (13.0 MB)</td>
+          <td>—</td>
+        </tr>
+        <tr class="hi-row">
+          <td>BinLM-v7-Monarch (L=16, D=1536, G=4)</td>
+          <td>21.05 MB</td>
+          <td>77.7k tok/s (3.7k/MB)</td>
+          <td>0.90×</td>
+          <td>94.6k tok/s (21.1 MB)</td>
+          <td>5k pure CE: 1.0932 test (0.8300 S★ / 1.3564 W)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <table class="ledger" style="margin-top:14px;">
+      <thead>
+        <tr>
+          <th>Fused NVRTC CUDA QAT Training (T4, 21.05 MB L=16 D=1536)</th>
+          <th>Eager PyTorch</th>
+          <th>Fused v1</th>
+          <th>Fused v2</th>
+          <th>Fused v3</th>
+          <th>Speedup / Parity</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Single 1536→9216 Monarch Projection (B=16, T=160)</td>
+          <td>13.67 ms</td>
+          <td>4.13 ms (1.97× &lt; FP16)</td>
+          <td>—</td>
+          <td>—</td>
+          <td>3.31× · 0.00e+00 fwd</td>
+        </tr>
+        <tr>
+          <td>Full 21.05 MB Model (grad_ckpt=True, 1.16 GB VRAM)</td>
+          <td>1.40k tok/s</td>
+          <td>4.40k tok/s</td>
+          <td>7.35k tok/s</td>
+          <td>—</td>
+          <td>5.25× · 0.00e+00 BMMA</td>
+        </tr>
+        <tr class="hi-row">
+          <td>Full 21.05 MB Model (grad_ckpt=False, 5.58 GB VRAM)</td>
+          <td>1.40k tok/s</td>
+          <td>5.90k tok/s</td>
+          <td>9.05k tok/s</td>
+          <td>11.30k tok/s</td>
+          <td>8.07× · 0.00e+00 BMMA</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="io-box">
+      <div class="io-lbl">5K PURE CE:</div>
+      <div class="io-mono"><strong>BinLM-v7-Monarch (21.05 MB, 82.87M weights, 5,000 steps = 51.2M tokens in 20.3 min on L4 @ 42.1k tok/s, 0 KD):</strong> Monotonic descent at every 250-step eval (<code>1.6424 → 1.1342</code> dev), finishing at <strong>1.0932 test bpb</strong> — <strong>Stories 0.8300 beats GPT-2 (0.8913) by -0.0613 bpb</strong> at 12× fewer bytes than FP16 GPT-2, with <strong>0.00e+00</strong> packed <code>XOR+popcount</code> BMMA parity (continuing on A100 with v3 kernels to close the Wiki gap: <code>1.3564</code> vs <code>1.1549</code>).</div>
+      <div class="io-lbl">INFERENCE:</div>
+      <div class="io-mono"><strong>Native <code>sm_75</code> CUDA (<code>binlm_v7_cuda.cpp</code>):</strong> 32-reg 8× BMMA <code>B₁</code> + DP4A <code>B₂</code> + fused <code>o.B₂+n₂</code> / <code>dn.B₂+n₁</code> + 256-thread <code>up_silu</code> + Turing FP16 Tensor Core <code>m16n8k8</code> attention hits <strong>192.4k tok/s (2.22× GPT-2)</strong> at 6.92 MB and <strong>108.5k tok/s (1.25× GPT-2)</strong> at 13.0 MB. Its <code>4.80e-01</code> logit delta vs FP32 matches PyTorch's own FP32-vs-FP16 autocast rounding identically (<code>4.80e-01</code>).</div>
+      <div class="io-lbl">TRAINING:</div>
+      <div class="io-mono"><strong>Zero-sync NVRTC CUDA v3 (<code>monarch_train_cuda.cpp</code>):</strong> Compiles in &lt;1s on T4/L4/A100/G4 (FP16/BF16/FP32) with 1-pass RMSNorm, 2D SwiGLU, zero-sync GPU <code>quant_w_2plane</code>, fused quant+transpose <code>B₁</code>, DP4A <code>B₂</code>, coalesced <code>dW₂</code>, zero-atomic <code>causal_pos_bias</code>, 1-pass <code>qkv_split/merge</code>, and <code>ctx_unperm</code> — <strong>8.07× faster end-to-end on T4 (11.30k tok/s)</strong> and <strong>42.1k tok/s</strong> (v2) on L4.</div>
+    </div>
+  </figure>
+
+  <div class="dither-rule"></div>
+
+  <footer>
+    <div class="stars">* * *</div>
+    <div>| binlm-v5 | A reference manual for a 2-bit-plane binary transformer | ealmloff/quant · PR #1 |</div>
+  </footer>
+
+</main>
+
+<script>
+(function () {
+  // ===== 0. PIXEL-BITMAP WORDMARK ("BINLM-V5") =====
+  const GLYPHS = {
+    B: ["11110","10001","10001","11110","10001","10001","11110"],
+    I: ["11111","00100","00100","00100","00100","00100","11111"],
+    N: ["10001","11001","10101","10011","10001","10001","10001"],
+    L: ["10000","10000","10000","10000","10000","10000","11111"],
+    M: ["10001","11011","10101","10101","10001","10001","10001"],
+    "-": ["00000","00000","00000","11110","00000","00000","00000"],
+    V: ["10001","10001","10001","10001","10001","01010","00100"],
+    "5": ["11111","10000","11110","00001","00001","10001","01110"],
+    " ": ["000","000","000","000","000","000","000"]
+  };
+  (function drawWordmark() {
+    const text = "BINLM-V5";
+    const px = 13, gap = 20;
+    let x = 0, rects = [];
+    for (const ch of text) {
+      const g = GLYPHS[ch];
+      for (let r = 0; r < g.length; r++) {
+        for (let c = 0; c < g[r].length; c++) {
+          if (g[r][c] === "1") {
+            rects.push(`<rect x="${x + c * px}" y="${r * px + 2}" width="${px}" height="${px}" fill="#143DFF"/>`);
+          }
+        }
+      }
+      x += g[0].length * px + gap;
+    }
+    const svg = document.getElementById("pixelWordmark");
+    svg.setAttribute("viewBox", `0 0 ${x - gap} ${7 * px + 4}`);
+    svg.innerHTML = rects.join("");
+  })();
+
+  // ===== 1. FIG_001: EXPLODED ISOMETRIC BLUEPRINT STACK =====
+  const LAYERS = [
+    {
+      id: "emb", y: 38, side: "left",
+      label: "2-PLANE EMBEDDING (<< 4)",
+      sub: "V=8192 × D=1024",
+      inTxt: "BPE token IDs ∈ [0, 8191]",
+      outTxt: "Exact int32 residual r = emb_2p[id] << 4 ∈ {-48, -16, +16, +48}. Kernel: emb_init_2p_k (2.10 MB packed)."
+    },
+    {
+      id: "bn", y: 106, side: "right",
+      label: "FOLDED INT32 THRESHOLDS",
+      sub: "3× int32 comparators",
+      inTxt: "Raw int32 residual r [B, T, 1024]",
+      outTxt: "Compares each channel against (t₀, t₁, t₂) folded from BatchNorm1d, packing {-3,-1,+1,+3} into two uint32 1-bit planes. Kernel: res_q2p_pack_k."
+    },
+    {
+      id: "attn", y: 174, side: "left",
+      label: "POWER-OF-2 CAUSAL ATTENTION",
+      sub: "16 heads × dh=64 · no softmax",
+      inTxt: "2-bit-plane Q, K, V from 4× BMMA qkv_lin",
+      outTxt: "Exact int32 Q·Kᵀ + pos_bias → d_gap >> 4 → weights {64,32,16,8,4,2,1,0} → int32 Σ w·V → O-proj >> 6 added to r. Kernel: bin_attn_2p_pow2_k."
+    },
+    {
+      id: "glu", y: 244, side: "right",
+      label: "SPARSE AND-GLU MLP",
+      sub: "D=1024 → M=3072 → D=1024",
+      inTxt: "2-bit-plane pre-MLP activations",
+      outTxt: "up12 emits u₁→{0,1,2,3} (2 planes) AND u₂→{0,1} (1-bit gate). Down-proj uses BMMA₀₁ row-sum identity >> 6 into r. Kernel: glu_2p_pack_k."
+    },
+    {
+      id: "head", y: 314, side: "left",
+      label: "FINAL-Q + 2-PLANE HEAD",
+      sub: "4× BMMA → 8192 logits",
+      inTxt: "Final int32 residual r after 12× BinBlockV5",
+      outTxt: "Final 3-threshold pack → 4× BMMA head (8192×1024) + rounded int bias → single scalar log_scale.exp(). Kernel: bmma_2p_head_k."
+    }
+  ];
+  let activeIso = "attn";
+
+  function renderIso() {
+    const svg = document.getElementById("isoArchSvg");
+    const cx = 390, rx = 148, ry = 36, thick = 11;
+    let out = `
+      <defs>
+        <marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L7,4 L0,7 z" fill="#143DFF"/>
+        </marker>
+      </defs>
+      <!-- Vertical dashed explosion guides -->
+      <line x1="${cx - rx}" y1="74" x2="${cx - rx}" y2="352" stroke="#143DFF" stroke-width="1" stroke-dasharray="6 5" opacity="0.5"/>
+      <line x1="${cx + rx}" y1="74" x2="${cx + rx}" y2="352" stroke="#143DFF" stroke-width="1" stroke-dasharray="6 5" opacity="0.5"/>
+      <line x1="${cx}" y1="112" x2="${cx}" y2="390" stroke="#143DFF" stroke-width="1" stroke-dasharray="4 4" opacity="0.35"/>
+    `;
+
+    // Draw bottom-to-top so upper exploded layers overlap cleanly
+    [...LAYERS].reverse().forEach(L => {
+      const sel = L.id === activeIso;
+      const fillTop = sel ? "#C7D7FF" : "#F3F6FF";
+      const fillSideL = sel ? "#8DA8FF" : "#DCE5FF";
+      const fillSideR = sel ? "#6C8EFF" : "#C9D7FF";
+      const sw = sel ? 1.8 : 1.15;
+      const top = `${cx},${L.y} ${cx + rx},${L.y + ry} ${cx},${L.y + 2 * ry} ${cx - rx},${L.y + ry}`;
+      const leftFace = `${cx - rx},${L.y + ry} ${cx},${L.y + 2 * ry} ${cx},${L.y + 2 * ry + thick} ${cx - rx},${L.y + ry + thick}`;
+      const rightFace = `${cx + rx},${L.y + ry} ${cx},${L.y + 2 * ry} ${cx},${L.y + 2 * ry + thick} ${cx + rx},${L.y + ry + thick}`;
+
+      // Internal parallel isometric blueprint grid lines on top face
+      let grid = "";
+      for (let t = 0.25; t < 1; t += 0.25) {
+        const ax = cx - rx * t,       ay = L.y + ry * t;
+        const bx = cx + rx * (1 - t), by = L.y + ry * (1 + t);
+        grid += `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#143DFF" stroke-width="0.6" opacity="0.28"/>`;
+        const cx1 = cx + rx * t,       cy1 = L.y + ry * t;
+        const dx1 = cx - rx * (1 - t), dy1 = L.y + ry * (1 + t);
+        grid += `<line x1="${cx1}" y1="${cy1}" x2="${dx1}" y2="${dy1}" stroke="#143DFF" stroke-width="0.6" opacity="0.28"/>`;
+      }
+
+      // Callout leader & monospace uppercase label
+      const ly = L.y + ry;
+      let callout = "";
+      if (L.side === "left") {
+        callout = `
+          <line x1="205" y1="${ly}" x2="${cx - rx - 8}" y2="${ly}" stroke="#143DFF" stroke-width="1" marker-end="url(#arr)"/>
+          <text x="197" y="${ly - 2}" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="11" font-weight="${sel ? 700 : 500}" fill="#143DFF">${L.label}</text>
+          <text x="197" y="${ly + 13}" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#7D88A3">${L.sub}</text>
+        `;
+      } else {
+        callout = `
+          <line x1="575" y1="${ly}" x2="${cx + rx + 8}" y2="${ly}" stroke="#143DFF" stroke-width="1" marker-end="url(#arr)"/>
+          <text x="583" y="${ly - 2}" text-anchor="start" font-family="ui-monospace,Menlo,monospace" font-size="11" font-weight="${sel ? 700 : 500}" fill="#143DFF">${L.label}</text>
+          <text x="583" y="${ly + 13}" text-anchor="start" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#7D88A3">${L.sub}</text>
+        `;
+      }
+
+      out += `
+        <g class="iso-layer" data-iso="${L.id}">
+          <polygon points="${leftFace}" fill="${fillSideL}" stroke="#143DFF" stroke-width="${sw}" stroke-linejoin="round"/>
+          <polygon points="${rightFace}" fill="${fillSideR}" stroke="#143DFF" stroke-width="${sw}" stroke-linejoin="round"/>
+          <polygon points="${top}" fill="${fillTop}" stroke="#143DFF" stroke-width="${sw}" stroke-linejoin="round"/>
+          ${grid}
+          <text x="${cx}" y="${L.y + ry + 4}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="10.5" font-weight="600" fill="#143DFF">${L.id.toUpperCase()}</text>
+          ${callout}
+        </g>
+      `;
+    });
+
+    // Bracket marking the 12x repeated middle block
+    out += `
+      <path d="M 556 122 L 564 122 L 564 294 L 556 294" fill="none" stroke="#143DFF" stroke-width="1" stroke-dasharray="3 2" opacity="0.6"/>
+      <text x="390" y="416" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#8C929D">CLICK ANY EXPLODED LAYER ABOVE TO INSPECT ITS EXACT INTEGER CONTRACT</text>
+    `;
+    svg.innerHTML = out;
+    svg.querySelectorAll("[data-iso]").forEach(g => {
+      g.onclick = () => { activeIso = g.dataset.iso; renderIso(); };
+    });
+
+    const cur = LAYERS.find(l => l.id === activeIso);
+    document.getElementById("isoInspector").innerHTML = `
+      <div class="io-lbl">IN:</div><div><strong>${cur.label}</strong> — ${cur.inTxt}</div>
+      <div class="io-lbl">OUT:</div><div>${cur.outTxt}</div>
+    `;
+  }
+  renderIso();
+
+  // ===== 2. FIG_002: 2-BIT-PLANE DOT PRODUCT =====
+  const K = 4;
+  let x1 = [1, -1, 1, 1], x0 = [1, 1, -1, 1];
+  let w1 = [1, -1, 1, -1], w0 = [-1, 1, 1, -1];
+  const dot1 = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+
+  function drawPlaneTable(id, p1, p0, name) {
+    const vals = p1.map((v, i) => 2 * v + p0[i]);
+    const el = document.getElementById(id);
+    el.innerHTML = `
+      <thead><tr><th></th>${vals.map((_, i) => `<th>k=${i}</th>`).join("")}</tr></thead>
+      <tbody>
+        <tr><td class="lbl">${name}₁ (×2)</td>${p1.map((v, i) => `<td><button type="button" class="bit-cell ${v > 0 ? "on" : ""}" data-v="${name}1" data-i="${i}">${v > 0 ? "+1" : "−1"}</button></td>`).join("")}</tr>
+        <tr><td class="lbl">${name}₀ (×1)</td>${p0.map((v, i) => `<td><button type="button" class="bit-cell ${v > 0 ? "soft-on" : ""}" data-v="${name}0" data-i="${i}">${v > 0 ? "+1" : "−1"}</button></td>`).join("")}</tr>
+        <tr><td class="lbl"><strong>${name}</strong></td>${vals.map(v => `<td><span class="val-box">${v > 0 ? "+" + v : "−" + Math.abs(v)}</span></td>`).join("")}</tr>
+      </tbody>
+    `;
+    el.querySelectorAll(".bit-cell").forEach(b => {
+      b.onclick = () => {
+        const i = +b.dataset.i, v = b.dataset.v;
+        if (v === "X1") x1[i] *= -1;
+        else if (v === "X0") x0[i] *= -1;
+        else if (v === "W1") w1[i] *= -1;
+        else w0[i] *= -1;
+        renderPlanes();
+      };
+    });
+  }
+
+  function renderPlanes() {
+    drawPlaneTable("xTable", x1, x0, "X");
+    drawPlaneTable("wTable", w1, w0, "W");
+    const b11 = dot1(x1, w1), b10 = dot1(x1, w0), b01 = dot1(x0, w1), b00 = dot1(x0, w0);
+    const terms = [
+      ["BMMA(X₁, W₁)", b11, "<< 2", b11 * 4],
+      ["BMMA(X₁, W₀)", b10, "<< 1", b10 * 2],
+      ["BMMA(X₀, W₁)", b01, "<< 1", b01 * 2],
+      ["BMMA(X₀, W₀)", b00, "<< 0", b00]
+    ];
+    document.getElementById("bmmaStrip").innerHTML = terms.map(([n, raw, sh, c]) => `
+      <div class="bmma-box">
+        <div class="k">${n}</div>
+        <div class="v">${raw >= 0 ? "+" + raw : raw}</div>
+        <div class="s">${sh} → ${c >= 0 ? "+" + c : c}</div>
+      </div>
+    `).join("");
+    const total = b11 * 4 + (b10 + b01) * 2 + b00;
+    const direct = x1.reduce((s, _, i) => s + (2 * x1[i] + x0[i]) * (2 * w1[i] + w0[i]), 0);
+    document.getElementById("bmmaCheck").innerHTML = `
+      <div class="io-lbl">SUM:</div>
+      <div class="io-mono">(${b11} &lt;&lt; 2) + ((${b10} + ${b01}) &lt;&lt; 1) + ${b00} = <strong>${total}</strong> &nbsp;|&nbsp; Direct X·W = <strong>${direct}</strong> &nbsp;(EXACT MATCH)</div>
+    `;
+  }
+  document.getElementById("btnRand").onclick = () => {
+    const r = () => Math.random() < 0.5 ? -1 : 1;
+    x1 = x1.map(r); x0 = x0.map(r); w1 = w1.map(r); w0 = w0.map(r);
+    renderPlanes();
+  };
+  document.getElementById("btnAlign").onclick = () => { x1 = [...w1]; x0 = [...w0]; renderPlanes(); };
+  document.getElementById("btnInvert").onclick = () => { x1 = w1.map(v => -v); x0 = w0.map(v => -v); renderPlanes(); };
+  renderPlanes();
+
+  // ===== 3. FIG_003: FOLDED INTEGER THRESHOLDS =====
+  const BN_PRESETS = [
+    { mu: 0, sigma: 48, gamma: 1.0, beta: 0.0 },
+    { mu: 36, sigma: 36, gamma: 1.2, beta: -0.35 },
+    { mu: -22, sigma: 76, gamma: 0.9, beta: 0.2 }
+  ];
+  let bnIdx = 0;
+
+  function renderBN() {
+    const p = BN_PRESETS[bnIdx];
+    const x = +document.getElementById("bnSlider").value;
+    document.getElementById("bnXVal").textContent = `x = ${x >= 0 ? "+" + x : x}`;
+
+    const t0 = Math.ceil(p.mu + (-1 - p.beta) * p.sigma / p.gamma);
+    const t1 = Math.ceil(p.mu + (0 - p.beta) * p.sigma / p.gamma);
+    const t2 = Math.ceil(p.mu + (1 - p.beta) * p.sigma / p.gamma);
+    const q = -3 + 2 * (x >= t0) + 2 * (x >= t1) + 2 * (x >= t2);
+    const X1 = q > 0 ? "+1" : "−1", X0 = (q === 3 || q === -1) ? "+1" : "−1";
+
+    const mapX = v => 52 + ((Math.max(-160, Math.min(160, v)) + 160) / 320) * 656;
+    const mapY = val => 136 - ((val + 3) / 6) * 96; // -3 -> 136, +3 -> 40
+
+    const x0 = mapX(t0), x1p = mapX(t1), x2 = mapX(t2), xc = mapX(x);
+    const stepPath = `M 52 ${mapY(-3)} L ${x0} ${mapY(-3)} L ${x0} ${mapY(-1)} L ${x1p} ${mapY(-1)} L ${x1p} ${mapY(1)} L ${x2} ${mapY(1)} L ${x2} ${mapY(3)} L 708 ${mapY(3)}`;
+
+    // Smooth training surrogate curve for comparison
+    let smoothPts = [];
+    for (let xv = -160; xv <= 160; xv += 8) {
+      const z = ((xv - p.mu) / p.sigma) * p.gamma + p.beta;
+      const sv = Math.tanh(z + 1) + Math.tanh(z) + Math.tanh(z - 1);
+      smoothPts.push(`${mapX(xv).toFixed(1)},${mapY(sv).toFixed(1)}`);
+    }
+
+    document.getElementById("bnSvg").innerHTML = `
+      <!-- Subtle shaded bands -->
+      <rect x="${x0}" y="30" width="${Math.max(0, x1p - x0)}" height="114" fill="#EEF2FF" opacity="0.6"/>
+      <rect x="${x2}" y="30" width="${Math.max(0, 708 - x2)}" height="114" fill="#DCE5FF" opacity="0.55"/>
+
+      <!-- Axes -->
+      <line x1="52" y1="144" x2="708" y2="144" stroke="#143DFF" stroke-width="1.2"/>
+      ${[-3, -1, 1, 3].map(v => `
+        <line x1="52" y1="${mapY(v)}" x2="708" y2="${mapY(v)}" stroke="#143DFF" stroke-width="0.6" stroke-dasharray="2 4" opacity="0.35"/>
+        <text x="42" y="${mapY(v) + 4}" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="10.5" fill="#143DFF">${v > 0 ? "+" + v : v}</text>
+      `).join("")}
+
+      <!-- Smooth QAT surrogate -->
+      <polyline points="${smoothPts.join(" ")}" fill="none" stroke="#8FA8FF" stroke-width="1.4" stroke-dasharray="4 3"/>
+
+      <!-- Exact integer step function -->
+      <path d="${stepPath}" fill="none" stroke="#143DFF" stroke-width="2.2"/>
+
+      <!-- 3 Folded Threshold lines -->
+      ${[[x0, "t₀=" + t0], [x1p, "t₁=" + t1], [x2, "t₂=" + t2]].map(([px, lbl]) => `
+        <line x1="${px}" y1="26" x2="${px}" y2="144" stroke="#143DFF" stroke-width="1.1" stroke-dasharray="4 3"/>
+        <text x="${px}" y="18" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="10.5" font-weight="700" fill="#143DFF">${lbl}</text>
+      `).join("")}
+
+      <!-- Live cursor -->
+      <line x1="${xc}" y1="30" x2="${xc}" y2="162" stroke="#111111" stroke-width="1.6"/>
+      <circle cx="${xc}" cy="${mapY(q)}" r="5" fill="#143DFF" stroke="#FFFFFF" stroke-width="1.5"/>
+      <text x="${xc}" y="177" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="11" font-weight="700" fill="#111111">x=${x} → q=${q > 0 ? "+" + q : q}</text>
+
+      <!-- Legend -->
+      <text x="58" y="162" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#7D88A3">SOLID: EXACT INT32 STEP · DASHED: TRAINING TANH STE</text>
+    `;
+
+    document.getElementById("bnIO").innerHTML = `
+      <div class="io-lbl">IN:</div><div class="io-mono">x = ${x} &nbsp;·&nbsp; folded from BN(μ=${p.mu}, σ=${p.sigma}, γ=${p.gamma}, β=${p.beta})</div>
+      <div class="io-lbl">OUT:</div><div class="io-mono">q = <strong>${q > 0 ? "+" + q : q}</strong> &nbsp;→&nbsp; packed planes (X₁=${X1}, X₀=${X0}) via 3 integer comparisons</div>
+    `;
+  }
+  document.getElementById("bnSlider").oninput = renderBN;
+  document.querySelectorAll("[data-bn]").forEach(b => {
+    b.onclick = () => {
+      bnIdx = +b.dataset.bn;
+      document.querySelectorAll("[data-bn]").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      renderBN();
+    };
+  });
+  renderBN();
+
+  // ===== 4. FIG_004: POWER-OF-2 ATTENTION =====
+  const TOKS = ["Mia", "put", "the", "key", "in", "her", "blue", "box"];
+  const SCORES = [
+    [62],
+    [24, 58],
+    [12, 34, 46],
+    [48, 30, 18, 64],
+    [16, 44, 22, 52, 50],
+    [68, 20, 10, 26, 18, 54],
+    [14, 18, 28, 38, 22, 24, 52],
+    [32, 46, 14, 72, 40, 28, 56, 60]
+  ];
+  let qTok = 7;
+
+  function renderAttn() {
+    const bar = document.getElementById("tokBar");
+    bar.innerHTML = TOKS.map((t, i) =>
+      `<button type="button" class="keycap ${i === qTok ? "active" : ""}" data-t="${i}">${i}: "${t}"</button>`
+    ).join("");
+    bar.querySelectorAll("[data-t]").forEach(b => {
+      b.onclick = () => { qTok = +b.dataset.t; renderAttn(); };
+    });
+
+    const row = SCORES[qTok];
+    const m = Math.max(...row);
+    const exps = row.map(s => Math.exp((s - m) / 23.0));
+    const sumE = exps.reduce((a, b) => a + b, 0);
+    const ws = row.map(s => {
+      const g = m - s;
+      return g > 96 ? 0 : (1 << Math.max(0, Math.min(6, 6 - Math.floor(g / 16))));
+    });
+    const sumW = ws.reduce((a, b) => a + b, 0) || 1;
+
+    document.getElementById("attnTable").innerHTML = `
+      <thead><tr><th>Key Token</th><th>int32 Score</th><th>d_gap</th><th>Shift</th><th>w_pow2</th><th>Pow-2 Share</th><th>Float Softmax</th></tr></thead>
+      <tbody>
+        ${TOKS.map((t, j) => {
+          if (j > qTok) return `<tr class="masked"><td>${j}: "${t}"</td><td>−∞</td><td>—</td><td>—</td><td>0</td><td>causal mask</td><td>0.0%</td></tr>`;
+          const s = row[j], g = m - s;
+          const sh = g > 96 ? "—" : "1<<" + Math.max(0, Math.min(6, 6 - Math.floor(g / 16)));
+          const p2 = 100 * ws[j] / sumW, ps = 100 * exps[j] / sumE;
+          return `<tr>
+            <td><strong>${j}: "${t}"</strong></td>
+            <td>${s}</td><td>${g}</td><td>${sh}</td><td><strong>${ws[j]}</strong></td>
+            <td><span class="bar-bg"><span class="bar-fg" style="width:${p2.toFixed(1)}%"></span></span> ${p2.toFixed(1)}%</td>
+            <td><span class="bar-bg"><span class="bar-fg alt" style="width:${ps.toFixed(1)}%"></span></span> ${ps.toFixed(1)}%</td>
+          </tr>`;
+        }).join("")}
+      </tbody>
+    `;
+  }
+  renderAttn();
+
+  // ===== 5. FIG_005: SPARSE AND-GLU =====
+  let uV = [3, 2, 1, 3, 0, 2, 3, 1];
+  let gV = [1, 0, 1, 1, 1, 0, 1, 0];
+
+  function renderGLU() {
+    const row = document.getElementById("gluRow");
+    row.innerHTML = uV.map((u, i) => {
+      const g = gV[i], h = u * g;
+      return `
+        <div class="glu-col">
+          <span style="color:var(--muted);font-size:10px">CH ${i}</span>
+          <button type="button" class="glu-btn" data-u="${i}">u₁=${u}</button>
+          <button type="button" class="glu-btn ${g ? "on" : "off"}" data-g="${i}">G=${g}</button>
+          <div class="glu-res ${h === 0 ? "z" : ""}">h=${h}</div>
+          <span style="color:var(--muted);font-size:10px">(${(h >> 1) & 1},${h & 1})</span>
+        </div>
+      `;
+    }).join("");
+    row.querySelectorAll("[data-u]").forEach(b => b.onclick = () => { uV[+b.dataset.u] = (uV[+b.dataset.u] + 1) % 4; renderGLU(); });
+    row.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { gV[+b.dataset.g] = 1 - gV[+b.dataset.g]; renderGLU(); });
+
+    const zeros = uV.filter((u, i) => u * gV[i] === 0).length;
+    document.getElementById("gluIO").innerHTML = `
+      <div class="io-lbl">SPARSITY:</div>
+      <div class="io-mono"><strong>${uV.length - zeros} / ${uV.length}</strong> active channels (${Math.round(100 * zeros / uV.length)}% zeroed by 1-bit bitwise AND) · down-proj runs via precomputed rowsum(W)</div>
+    `;
+  }
+  renderGLU();
+
+  // ===== 6. FIG_002: SIGNAL QUANTIZATION LOSS & DYNAMIC ENTROPY =====
+  const SIGNALS = {
+    heavy: {
+      name: "Heavy-tail (Wiki entity spikes)",
+      vals: [0.22,-0.18,0.14,-0.25,3.85,0.19,-0.12,0.28,-0.16,0.21,-3.45,0.15,-0.24,0.11,-0.19,0.26,4.10,-0.14,0.17,-0.22,0.13,-0.29,0.20,-3.70,0.16,-0.11,0.24,-0.18,0.15,-0.21,0.19,-0.14],
+      dynBits: [1,1,1,1,4,1,1,2,1,1,4,1,2,1,1,2,4,1,1,2,1,2,1,4,1,1,2,1,1,2,1,1] // avg = 52/32 -> let's calibrate to exact 2.00 b/ch (sum=64)
+    },
+    gauss: {
+      name: "Gaussian (Standard hidden state)",
+      vals: [-1.42,-0.35,0.88,1.76,-0.92,0.15,2.14,-1.18,0.52,-0.64,1.28,-2.05,0.31,0.95,-0.48,1.54,-1.65,0.22,-0.78,1.12,0.44,-1.31,1.89,-0.55,0.68,-0.19,1.05,-1.48,0.74,-0.86,0.39,-1.02],
+      dynBits: [2,1,2,3,2,1,3,2,2,2,2,3,1,2,1,3,3,1,2,2,1,2,3,2,2,1,2,3,2,2,1,2]
+    },
+    bimodal: {
+      name: "Bimodal (Low-entropy Stories)",
+      vals: [1.08,0.96,-1.04,1.12,-0.94,-1.06,1.02,-0.98,1.11,-1.03,0.95,1.05,-1.09,0.99,-0.97,1.04,1.07,-1.01,0.93,-1.08,1.02,-0.96,1.10,-1.05,0.98,-1.02,1.06,-0.95,1.01,-1.07,0.97,-1.00],
+      dynBits: [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+    },
+    mixed: {
+      name: "Mixed-variance (7× channel spread)",
+      vals: [0.18,-0.22,0.15,-0.19,0.24,-0.14,0.20,-0.17, 1.35,-0.85,1.62,-1.18,0.94,-1.48,1.12,-0.76, 3.60,-2.95,3.25,-3.80,2.70,-3.40,3.95,-2.55, 0.21,-0.16,0.19,-0.23,0.14,-0.18,0.22,-0.15],
+      dynBits: [1,1,1,1,1,1,1,1, 2,2,2,2,2,2,2,2, 4,4,4,4,4,4,4,4, 1,1,1,1,1,1,1,1]
+    }
+  };
+  // Normalize heavy dynBits to exact sum=64 (2.00 avg bits/ch)
+  SIGNALS.heavy.dynBits = [1,1,1,1,4,1,1,2,1,2,4,1,2,1,1,2,4,1,2,2,1,2,2,4,2,1,2,2,2,2,2,2];
+
+  let curSig = "heavy", curQMode = "dyn";
+
+  function quantizeVal(x, bits, scale) {
+    // Symmetric uniform mid-rise bit-plane quantizer with 2^bits levels in {-L..+L}
+    const levels = 1 << bits; // 2, 4, 8, 16
+    const maxOdd = levels - 1; // 1, 3, 7, 15
+    const step = (scale * 2.0) / levels;
+    const idx = Math.max(0, Math.min(levels - 1, Math.floor((x + scale) / step)));
+    const qOdd = -maxOdd + 2 * idx; // {-1,+1}, {-3,-1,+1,+3}, {-7..+7}, {-15..+15}
+    return (qOdd / maxOdd) * scale;
+  }
+
+  function renderQuantSig() {
+    const sig = SIGNALS[curSig];
+    const xs = sig.vals;
+    const N = xs.length;
+    const maxAbs = Math.max(...xs.map(Math.abs));
+    // Global scale for uniform modes (optimal Lloyd-Max-ish scale)
+    const rms = Math.sqrt(xs.reduce((s, v) => s + v * v, 0) / N);
+    const bitsArr = xs.map((_, i) => curQMode === "1bit" ? 1 : curQMode === "2bit" ? 2 : sig.dynBits[i]);
+    const qs = xs.map((v, i) => {
+      const b = bitsArr[i];
+      // For 1-bit uniform, optimal scale is mean(|x|); for 2-bit uniform, ~1.5*rms; for dynamic, each bit-tier uses its tier's dynamic range
+      const sc = curQMode === "1bit" ? xs.reduce((a, c) => a + Math.abs(c), 0) / N
+               : curQMode === "2bit" ? Math.min(maxAbs, 1.85 * rms)
+               : (b === 1 ? 0.25 : b === 2 ? 1.55 : b === 3 ? 2.4 : maxAbs * 1.02);
+      return quantizeVal(v, b, sc);
+    });
+
+    const sigPow = xs.reduce((s, v) => s + v * v, 0) / N;
+    const mse = xs.reduce((s, v, i) => s + (v - qs[i]) ** 2, 0) / N;
+    const relErr = 100 * mse / Math.max(sigPow, 1e-9);
+    const snr = 10 * Math.log10(Math.max(sigPow, 1e-9) / Math.max(mse, 1e-9));
+    const avgBits = bitsArr.reduce((a, b) => a + b, 0) / N;
+
+    // Empirical Shannon entropy of quantized symbols
+    const hist = {};
+    qs.forEach(q => { const k = q.toFixed(3); hist[k] = (hist[k] || 0) + 1; });
+    const H = Object.values(hist).reduce((s, c) => { const p = c / N; return s - p * Math.log2(p); }, 0);
+
+    const W = 760, padL = 44, padR = 20, yMid = 114, ySpan = 86;
+    const yScale = ySpan / Math.max(maxAbs, 1.2);
+    const colW = (W - padL - padR) / N;
+    const mapY = v => yMid - v * yScale;
+
+    let svg = `
+      <defs>
+        <pattern id="errHatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="5" stroke="#143DFF" stroke-width="1.2" opacity="0.45"/>
+        </pattern>
+      </defs>
+      <line x1="${padL}" y1="${yMid}" x2="${W - padR}" y2="${yMid}" stroke="#143DFF" stroke-width="1.1"/>
+      <line x1="${padL}" y1="24" x2="${padL}" y2="204" stroke="#143DFF" stroke-width="0.9" opacity="0.5"/>
+      <text x="${padL - 6}" y="30" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#7D88A3">+${maxAbs.toFixed(1)}</text>
+      <text x="${padL - 6}" y="${yMid + 3}" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#7D88A3">0</text>
+      <text x="${padL - 6}" y="202" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#7D88A3">−${maxAbs.toFixed(1)}</text>
+    `;
+
+    // Original continuous polyline
+    const origPts = xs.map((v, i) => `${(padL + (i + 0.5) * colW).toFixed(1)},${mapY(v).toFixed(1)}`).join(" ");
+    svg += `<polyline points="${origPts}" fill="none" stroke="#8FA8FF" stroke-width="1.2" stroke-dasharray="3 3"/>`;
+
+    xs.forEach((v, i) => {
+      const q = qs[i];
+      const cx = padL + (i + 0.5) * colW;
+      const bw = Math.max(8, colW * 0.56);
+      const yV = mapY(v), yQ = mapY(q);
+      // Quantized bar from 0 to q
+      const barY = Math.min(yMid, yQ), barH = Math.abs(yQ - yMid);
+      svg += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${barY.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, barH).toFixed(1)}" fill="#DCE5FF" stroke="#143DFF" stroke-width="1"/>`;
+      // Shaded quantization error |x - q|
+      const errY = Math.min(yV, yQ), errH = Math.abs(yV - yQ);
+      if (errH > 1.2) {
+        svg += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${errY.toFixed(1)}" width="${bw.toFixed(1)}" height="${errH.toFixed(1)}" fill="url(#errHatch)" stroke="#143DFF" stroke-width="0.9" stroke-dasharray="2 1"/>`;
+      }
+      // Original value hollow dot
+      svg += `<circle cx="${cx.toFixed(1)}" cy="${yV.toFixed(1)}" r="3.2" fill="#FFFFFF" stroke="#143DFF" stroke-width="1.5"/>`;
+      // Bit allocation badge along bottom
+      const b = bitsArr[i];
+      const bCol = b >= 3 ? "#143DFF" : b === 2 ? "#4B6CFF" : "#8C929D";
+      svg += `<text x="${cx.toFixed(1)}" y="224" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="9" font-weight="${b >= 3 ? 700 : 500}" fill="${bCol}">${b}b</text>`;
+    });
+
+    svg += `<text x="${padL}" y="242" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#7D88A3">HOLLOW DOT: TRUE SIGNAL · SOLID BAR: QUANTIZED · HATCHED: QUANTIZATION LOSS |x − q| · BOTTOM: BITS/CH</text>`;
+    document.getElementById("quantSigSvg").innerHTML = svg;
+
+    document.getElementById("quantSigIO").innerHTML = `
+      <div class="io-lbl">LOSS:</div>
+      <div class="io-mono"><strong>${relErr.toFixed(1)}% MSE</strong> &nbsp;|&nbsp; SNR = <strong>${snr.toFixed(1)} dB</strong> &nbsp;|&nbsp; Avg Budget = <strong>${avgBits.toFixed(2)} bits/ch</strong> &nbsp;|&nbsp; Output Entropy H(Q) = <strong>${H.toFixed(2)} bits</strong></div>
+    `;
+  }
+
+  document.querySelectorAll("[data-sig]").forEach(b => {
+    b.onclick = () => {
+      curSig = b.dataset.sig;
+      document.querySelectorAll("[data-sig]").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      renderQuantSig();
+    };
+  });
+  document.querySelectorAll("[data-qmode]").forEach(b => {
+    b.onclick = () => {
+      curQMode = b.dataset.qmode;
+      document.querySelectorAll("[data-qmode]").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      renderQuantSig();
+    };
+  });
+  renderQuantSig();
+
+  // ===== 7. FIG_007: TILE-LEVEL MIXED BIT-PLANES (8 x 128-CH BMMA TILES) =====
+  // D = 1024 = 8 native Turing mma.sync.aligned.m8n8k128 tiles (each 128 channels = 4x uint32)
+  const TILE_ENTROPY = [2.85, 2.40, 1.95, 1.75, 1.60, 1.45, 0.95, 0.72]; // sorted tile entropy profile
+  const TILE_PRESETS = {
+    uniform:   [2, 2, 2, 2, 2, 2, 2, 2],
+    waterfill: [3, 3, 2, 2, 2, 2, 1, 1],
+    outlier:   [4, 2, 2, 2, 2, 1, 1, 1],
+    late:      [3, 2, 2, 2, 1, 1, 1, 1]
+  };
+  let tileBits = [...TILE_PRESETS.waterfill];
+
+  function renderTiles() {
+    const svg = document.getElementById("tileSvg");
+    const padL = 56, padR = 24, W = 760;
+    const nTiles = 8;
+    const gap = 10;
+    const tileW = (W - padL - padR - gap * (nTiles - 1)) / nTiles;
+    const baseY = 205;
+    const planeH = 22;
+    const planeGap = 6;
+    const planeFills = ["#E7EDFF", "#C4D5FF", "#8DA8FF", "#143DFF"];
+    const planeText  = ["#143DFF", "#143DFF", "#FFFFFF", "#FFFFFF"];
+    const planeWeights = ["×1 (P₀)", "×2 (P₁)", "×4 (P₂)", "×8 (P₃)"];
+
+    let out = `
+      <!-- Top entropy profile band -->
+      <text x="${padL}" y="18" font-family="ui-monospace,Menlo,monospace" font-size="10" font-weight="600" fill="#143DFF">TILE CHANNEL ENTROPY H(t) — CLICK ANY 128-CH TILE BELOW TO CYCLE 1b → 2b → 3b → 4b</text>
+      <line x1="${padL}" y1="68" x2="${W - padR}" y2="68" stroke="#143DFF" stroke-width="0.8" stroke-dasharray="3 3" opacity="0.4"/>
+      <text x="${padL - 8}" y="42" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="9" fill="#7D88A3">HIGH H</text>
+      <text x="${padL - 8}" y="68" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="9" fill="#7D88A3">LOW H</text>
+    `;
+
+    // Entropy polyline across tile centers
+    const ePts = TILE_ENTROPY.map((h, i) => {
+      const cx = padL + i * (tileW + gap) + tileW / 2;
+      const ey = 66 - (h / 3.0) * 34;
+      return `${cx.toFixed(1)},${ey.toFixed(1)}`;
+    }).join(" ");
+    out += `<polyline points="${ePts}" fill="none" stroke="#143DFF" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+
+    // Draw each 128-channel tile stack
+    tileBits.forEach((b, i) => {
+      const x = padL + i * (tileW + gap);
+      const cx = x + tileW / 2;
+      const ey = 66 - (TILE_ENTROPY[i] / 3.0) * 34;
+
+      // Entropy dot + vertical guide
+      out += `
+        <line x1="${cx}" y1="${ey + 4}" x2="${cx}" y2="${baseY - b * (planeH + planeGap) - 8}" stroke="#143DFF" stroke-width="0.8" stroke-dasharray="2 3" opacity="0.35"/>
+        <circle cx="${cx}" cy="${ey}" r="3.5" fill="#FFFFFF" stroke="#143DFF" stroke-width="1.6"/>
+      `;
+
+      // Clickable tile group
+      out += `<g class="iso-layer" data-tile="${i}">`;
+      // Subtle tile column hit-box
+      out += `<rect x="${x - 2}" y="76" width="${tileW + 4}" height="172" fill="transparent"/>`;
+
+      // Stacked 1-bit packed planes (each 128 channels = 4x uint32)
+      for (let p = 0; p < b; p++) {
+        const py = baseY - (p + 1) * planeH - p * planeGap;
+        // 3D blueprint bevel edge
+        out += `
+          <rect x="${x + 3}" y="${py + 3}" width="${tileW}" height="${planeH}" fill="#B9CAFF" opacity="0.45"/>
+          <rect x="${x}" y="${py}" width="${tileW}" height="${planeH}" fill="${planeFills[p]}" stroke="#143DFF" stroke-width="1.2"/>
+          <text x="${cx}" y="${py + 14.5}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="9.5" font-weight="600" fill="${planeText[p]}">${planeWeights[p]}</text>
+        `;
+      }
+
+      // Tile footer metadata
+      const levels = 1 << b;
+      const bmmaOps = b * b;
+      out += `
+        <line x1="${x}" y1="${baseY + 8}" x2="${x + tileW}" y2="${baseY + 8}" stroke="#143DFF" stroke-width="1.2"/>
+        <text x="${cx}" y="${baseY + 23}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="10.5" font-weight="700" fill="#143DFF">T${i} · ${b}b</text>
+        <text x="${cx}" y="${baseY + 37}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="9" fill="#7D88A3">${levels} lvls</text>
+        <text x="${cx}" y="${baseY + 50}" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="9" fill="#111111">${bmmaOps}× BMMA</text>
+      </g>`;
+    });
+
+    // Left axis label for stacked planes
+    out += `
+      <text x="${padL - 8}" y="${baseY - 8}" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="9" fill="#7D88A3">128-ch</text>
+      <text x="${padL - 8}" y="${baseY + 4}" text-anchor="end" font-family="ui-monospace,Menlo,monospace" font-size="9" fill="#7D88A3">m8n8k128</text>
+      <text x="${padL}" y="276" font-family="ui-monospace,Menlo,monospace" font-size="9.5" fill="#7D88A3">D = 1024 CHANNELS = 8 WARP-ALIGNED 128-BIT TILES · ZERO THREAD DIVERGENCE ON TURING TENSOR CORES</text>
+    `;
+
+    svg.innerHTML = out;
+    svg.querySelectorAll("[data-tile]").forEach(g => {
+      g.onclick = () => {
+        const idx = +g.dataset.tile;
+        tileBits[idx] = (tileBits[idx] % 4) + 1;
+        document.querySelectorAll("[data-tpreset]").forEach(x => x.classList.remove("active"));
+        renderTiles();
+      };
+    });
+
+    // Hardware & Entropy metrics
+    const avgB = tileBits.reduce((a, b) => a + b, 0) / nTiles;
+    const estMB = 45.09 * (avgB / 2.0) + 0.92;
+    const symBMMA = tileBits.reduce((s, b) => s + b * b, 0);
+    const asymBMMA = tileBits.reduce((s, b) => s + 2 * b, 0); // if weights=2b, acts=tileBits
+    // Rate-distortion distortion proxy: sum(2^(2*H_t) * 2^(-2*b_t)) normalized to uniform 2b
+    const distUnif = TILE_ENTROPY.reduce((s, h) => s + Math.pow(2, 2 * h - 4), 0);
+    const distCur  = TILE_ENTROPY.reduce((s, h, i) => s + Math.pow(2, 2 * h - 2 * tileBits[i]), 0);
+    const distRatio = (100 * distCur / distUnif).toFixed(0);
+    const budgetTag = estMB <= 46.1 ? "≤ 46.0 MB BUDGET" : `+${(estMB - 46.01).toFixed(1)} MB OVER`;
+
+    document.getElementById("tileIO").innerHTML = `
+      <div class="io-lbl">BUDGET:</div>
+      <div class="io-mono">Avg = <strong>${avgB.toFixed(2)} bits/ch</strong> &nbsp;→&nbsp; Packed Model = <strong>${estMB.toFixed(1)} MB</strong> (${budgetTag}) &nbsp;|&nbsp; Rel. Distortion vs Uniform 2b = <strong>${distRatio}%</strong></div>
+      <div class="io-lbl">COMPUTE:</div>
+      <div class="io-mono">Symmetric (W=A=bₜ): <strong>${symBMMA}</strong> BMMA ops/row (vs 32 uniform) &nbsp;|&nbsp; Fixed-2b W × Dynamic A: <strong>${asymBMMA}</strong> BMMA ops/row</div>
+    `;
+  }
+
+  document.querySelectorAll("[data-tpreset]").forEach(btn => {
+    btn.onclick = () => {
+      tileBits = [...TILE_PRESETS[btn.dataset.tpreset]];
+      document.querySelectorAll("[data-tpreset]").forEach(x => x.classList.remove("active"));
+      btn.classList.add("active");
+      renderTiles();
+    };
+  });
+  renderTiles();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+pieces=experiments/pieces/u4096.uni d=128 hx=0 bsz=48 steps=1800 threads=1 ev=200 r0=0.00045 rb=0.1 ls=0.8 dec=6 wmul=1.5 attfallback=1 pinit=1 name=pair4k bos=1 negatives=64 vk=lookup piece_temp=0.8 pairinit=2

@@ -1,0 +1,38 @@
+{
+  "cfg": {
+    "vocab": 8192,
+    "d": 1024,
+    "layers": 12,
+    "heads": 16,
+    "mlp_dim": 3072,
+    "max_t": 256
+  },
+  "weights": 180355072,
+  "packed_bytes_theoretical": 45946880,
+  "packed_bytes_npz": 46009736,
+  "numpy_parity_max_diff": 0.0,
+  "cuda_bmma_parity_max_diff": 9.5367431640625e-07,
+  "t4_native_bmma_full_tok_s": 89566.14820088494,
+  "t4_native_bmma_full_ms": 22.865781784057617,
+  "t4_native_bmma_body_tok_s": 95020.64355239649,
+  "t4_native_bmma_body_ms": 21.553211212158203,
+  "dev": {
+    "stories": 0.6556487516917354,
+    "wiki": 1.4275494164653253,
+    "mean": 1.0415990840785303
+  },
+  "test": {
+    "stories": 0.705007358651093,
+    "wiki": 1.3503892864627305,
+    "mean": 1.0276983225569118
+  },
+  "confirm": {
+    "stories": 0.7006787057216153,
+    "wiki": 1.3822898415278084,
+    "mean": 1.0414842736247119
+  },
+  "names": "30/30",
+  "fresh_names": "22/25",
+  "facts_single": "4/12",
+  "facts_binding": "2/48"
+}

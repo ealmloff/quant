@@ -1,0 +1,1022 @@
+[
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "61df4c7e8a36ad41bee470b5c1ee90c93943b2903825765f4d33aa0885b5f40d.0",
+        "prompt": " Tom. \"Look!\" she said, \"I found an egg!\"",
+        "target": " Tom",
+        "nll": 3.37276100475
+      },
+      {
+        "domain": "stories",
+        "id": "61df4c7e8a36ad41bee470b5c1ee90c93943b2903825765f4d33aa0885b5f40d.1",
+        "prompt": " Tom. \"Look!\" she said, \"I found an egg!\"",
+        "target": " Sam",
+        "nll": 4.96375126242
+      },
+      {
+        "domain": "stories",
+        "id": "61df4c7e8a36ad41bee470b5c1ee90c93943b2903825765f4d33aa0885b5f40d.2",
+        "prompt": " Sam. \"Look!\" she said, \"I found an egg!\"",
+        "target": " Tom",
+        "nll": 3.385867506766
+      },
+      {
+        "domain": "stories",
+        "id": "61df4c7e8a36ad41bee470b5c1ee90c93943b2903825765f4d33aa0885b5f40d.3",
+        "prompt": " Sam. \"Look!\" she said, \"I found an egg!\"",
+        "target": " Sam",
+        "nll": 3.916197592656
+      }
+    ],
+    "correct": 1,
+    "interaction": 1.0606601717799995
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "470d256ddd7172f844bb4b36a0b1bb49c667db08d4aaa6a181297793da24dbbb.0",
+        "prompt": " Tim did not listen and ignored her.\nLater that day,",
+        "target": " Tim",
+        "nll": 2.659505628792
+      },
+      {
+        "domain": "stories",
+        "id": "470d256ddd7172f844bb4b36a0b1bb49c667db08d4aaa6a181297793da24dbbb.1",
+        "prompt": " Tim did not listen and ignored her.\nLater that day,",
+        "target": " Sam",
+        "nll": 5.576321101186
+      },
+      {
+        "domain": "stories",
+        "id": "470d256ddd7172f844bb4b36a0b1bb49c667db08d4aaa6a181297793da24dbbb.2",
+        "prompt": " Sam did not listen and ignored her.\nLater that day,",
+        "target": " Tim",
+        "nll": 2.666630094011
+      },
+      {
+        "domain": "stories",
+        "id": "470d256ddd7172f844bb4b36a0b1bb49c667db08d4aaa6a181297793da24dbbb.3",
+        "prompt": " Sam did not listen and ignored her.\nLater that day,",
+        "target": " Sam",
+        "nll": 4.522785394625
+      }
+    ],
+    "correct": 1,
+    "interaction": 1.0606601717799995
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "0426bcc38df471abcdc96f1624cd8cd179c60914552b3f7a642463a4cf12602b.0",
+        "prompt": "\nBoo and Mia played together every day. They had so much fun.",
+        "target": " Mia",
+        "nll": 2.388126681194
+      },
+      {
+        "domain": "stories",
+        "id": "0426bcc38df471abcdc96f1624cd8cd179c60914552b3f7a642463a4cf12602b.1",
+        "prompt": "\nBoo and Mia played together every day. They had so much fun.",
+        "target": " Lily",
+        "nll": 5.012175779495
+      },
+      {
+        "domain": "stories",
+        "id": "0426bcc38df471abcdc96f1624cd8cd179c60914552b3f7a642463a4cf12602b.2",
+        "prompt": "\nBoo and Lily played together every day. They had so much fun.",
+        "target": " Mia",
+        "nll": 6.272351059367
+      },
+      {
+        "domain": "stories",
+        "id": "0426bcc38df471abcdc96f1624cd8cd179c60914552b3f7a642463a4cf12602b.3",
+        "prompt": "\nBoo and Lily played together every day. They had so much fun.",
+        "target": " Lily",
+        "nll": 2.532243417263
+      }
+    ],
+    "correct": 2,
+    "interaction": 6.364156740404999
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "b8a0224404e460115403c6d067017ca71ebf1ffbb233830f9498c93e3b92e22b.0",
+        "prompt": " a big dog named Max who was his best friend. One day, Sam and",
+        "target": " Max",
+        "nll": 3.508515207844
+      },
+      {
+        "domain": "stories",
+        "id": "b8a0224404e460115403c6d067017ca71ebf1ffbb233830f9498c93e3b92e22b.1",
+        "prompt": " a big dog named Max who was his best friend. One day, Sam and",
+        "target": " Ben",
+        "nll": 3.773680250789
+      },
+      {
+        "domain": "stories",
+        "id": "b8a0224404e460115403c6d067017ca71ebf1ffbb233830f9498c93e3b92e22b.2",
+        "prompt": " a big dog named Ben who was his best friend. One day, Sam and",
+        "target": " Max",
+        "nll": 3.488640594587
+      },
+      {
+        "domain": "stories",
+        "id": "b8a0224404e460115403c6d067017ca71ebf1ffbb233830f9498c93e3b92e22b.3",
+        "prompt": " a big dog named Ben who was his best friend. One day, Sam and",
+        "target": " Ben",
+        "nll": 3.753805637532
+      }
+    ],
+    "correct": 1,
+    "interaction": -4.440892098500626e-16
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "86cdab61d57c864d753a2e581968e03425932f7d70c047711bc1258119e181a5.0",
+        "prompt": " out a big sigh. Tim saw Spot and knew something was wrong.",
+        "target": " Tim",
+        "nll": 3.184130429327
+      },
+      {
+        "domain": "stories",
+        "id": "86cdab61d57c864d753a2e581968e03425932f7d70c047711bc1258119e181a5.1",
+        "prompt": " out a big sigh. Tim saw Spot and knew something was wrong.",
+        "target": " Max",
+        "nll": 4.775120686996
+      },
+      {
+        "domain": "stories",
+        "id": "86cdab61d57c864d753a2e581968e03425932f7d70c047711bc1258119e181a5.2",
+        "prompt": " out a big sigh. Max saw Spot and knew something was wrong.",
+        "target": " Tim",
+        "nll": 3.323230488158
+      },
+      {
+        "domain": "stories",
+        "id": "86cdab61d57c864d753a2e581968e03425932f7d70c047711bc1258119e181a5.3",
+        "prompt": " out a big sigh. Max saw Spot and knew something was wrong.",
+        "target": " Max",
+        "nll": 3.853560574048
+      }
+    ],
+    "correct": 1,
+    "interaction": 1.0606601717790003
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "6c73d0269aafcae1d5dd15232f382f5da05cfc885e9cf31256b2d7e29671ed5d.0",
+        "prompt": " book for you, Tim.\" She gave him a book with many pages.",
+        "target": " Tim",
+        "nll": 0.893633331257
+      },
+      {
+        "domain": "stories",
+        "id": "6c73d0269aafcae1d5dd15232f382f5da05cfc885e9cf31256b2d7e29671ed5d.1",
+        "prompt": " book for you, Tim.\" She gave him a book with many pages.",
+        "target": " John",
+        "nll": 7.325642408785
+      },
+      {
+        "domain": "stories",
+        "id": "6c73d0269aafcae1d5dd15232f382f5da05cfc885e9cf31256b2d7e29671ed5d.2",
+        "prompt": " book for you, John.\" She gave him a book with many pages.",
+        "target": " Tim",
+        "nll": 0.893633331257
+      },
+      {
+        "domain": "stories",
+        "id": "6c73d0269aafcae1d5dd15232f382f5da05cfc885e9cf31256b2d7e29671ed5d.3",
+        "prompt": " book for you, John.\" She gave him a book with many pages.",
+        "target": " John",
+        "nll": 5.519392453243
+      }
+    ],
+    "correct": 1,
+    "interaction": 1.8062499555420004
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "1e266f60b5097152623e03e6d316dd47d6eaaa10bcb8e344f8ed640a72310d71.0",
+        "prompt": ", Max saw a big, disgusting bug near his chain.",
+        "target": " Max",
+        "nll": 4.076407055199
+      },
+      {
+        "domain": "stories",
+        "id": "1e266f60b5097152623e03e6d316dd47d6eaaa10bcb8e344f8ed640a72310d71.1",
+        "prompt": ", Max saw a big, disgusting bug near his chain.",
+        "target": " Ben",
+        "nll": 5.402232269924
+      },
+      {
+        "domain": "stories",
+        "id": "1e266f60b5097152623e03e6d316dd47d6eaaa10bcb8e344f8ed640a72310d71.2",
+        "prompt": ", Ben saw a big, disgusting bug near his chain.",
+        "target": " Max",
+        "nll": 5.134407855258
+      },
+      {
+        "domain": "stories",
+        "id": "1e266f60b5097152623e03e6d316dd47d6eaaa10bcb8e344f8ed640a72310d71.3",
+        "prompt": ", Ben saw a big, disgusting bug near his chain.",
+        "target": " Ben",
+        "nll": 4.338912726423
+      }
+    ],
+    "correct": 2,
+    "interaction": 2.1213203435600008
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "e05aca24987d2e0a1d3796870f9df1fb904e64983666c02e079d5d11900bffdf.0",
+        "prompt": " he met a dog named Max.\n\"Where are you going?\" asked",
+        "target": " Max",
+        "nll": 3.593721241658
+      },
+      {
+        "domain": "stories",
+        "id": "e05aca24987d2e0a1d3796870f9df1fb904e64983666c02e079d5d11900bffdf.1",
+        "prompt": " he met a dog named Max.\n\"Where are you going?\" asked",
+        "target": " Bob",
+        "nll": 3.659730544362
+      },
+      {
+        "domain": "stories",
+        "id": "e05aca24987d2e0a1d3796870f9df1fb904e64983666c02e079d5d11900bffdf.2",
+        "prompt": " he met a dog named Bob.\n\"Where are you going?\" asked",
+        "target": " Max",
+        "nll": 3.593721241658
+      },
+      {
+        "domain": "stories",
+        "id": "e05aca24987d2e0a1d3796870f9df1fb904e64983666c02e079d5d11900bffdf.3",
+        "prompt": " he met a dog named Bob.\n\"Where are you going?\" asked",
+        "target": " Bob",
+        "nll": 3.660538878614
+      }
+    ],
+    "correct": 1,
+    "interaction": -0.0008083342519999981
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "dd99d62e15ef389057081c1ff84880279add4e279039fc197eaf5ed820b5dd49.0",
+        "prompt": ".\"\nAt the park, Tim and his mom looked at the sky.",
+        "target": " Tim",
+        "nll": 2.944216215745
+      },
+      {
+        "domain": "stories",
+        "id": "dd99d62e15ef389057081c1ff84880279add4e279039fc197eaf5ed820b5dd49.1",
+        "prompt": ".\"\nAt the park, Tim and his mom looked at the sky.",
+        "target": " Sara",
+        "nll": 8.239398412621
+      },
+      {
+        "domain": "stories",
+        "id": "dd99d62e15ef389057081c1ff84880279add4e279039fc197eaf5ed820b5dd49.2",
+        "prompt": ".\"\nAt the park, Sara and his mom looked at the sky.",
+        "target": " Tim",
+        "nll": 3.230919113411
+      },
+      {
+        "domain": "stories",
+        "id": "dd99d62e15ef389057081c1ff84880279add4e279039fc197eaf5ed820b5dd49.3",
+        "prompt": ".\"\nAt the park, Sara and his mom looked at the sky.",
+        "target": " Sara",
+        "nll": 2.499068596525
+      }
+    ],
+    "correct": 2,
+    "interaction": 6.027032713762001
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "a520ab43d5e8ecb2d327b955a490da79d35fcc2cd2d624c6b884df76289d6a4b.0",
+        "prompt": "While playing, Abby saw a boy named Tim who was sad.",
+        "target": " Tim",
+        "nll": 2.049826321302
+      },
+      {
+        "domain": "stories",
+        "id": "a520ab43d5e8ecb2d327b955a490da79d35fcc2cd2d624c6b884df76289d6a4b.1",
+        "prompt": "While playing, Abby saw a boy named Tim who was sad.",
+        "target": " Jack",
+        "nll": 8.502425615083
+      },
+      {
+        "domain": "stories",
+        "id": "a520ab43d5e8ecb2d327b955a490da79d35fcc2cd2d624c6b884df76289d6a4b.2",
+        "prompt": "While playing, Abby saw a boy named Jack who was sad.",
+        "target": " Tim",
+        "nll": 4.24724800432
+      },
+      {
+        "domain": "stories",
+        "id": "a520ab43d5e8ecb2d327b955a490da79d35fcc2cd2d624c6b884df76289d6a4b.3",
+        "prompt": "While playing, Abby saw a boy named Jack who was sad.",
+        "target": " Jack",
+        "nll": 2.653100957386
+      }
+    ],
+    "correct": 2,
+    "interaction": 8.046746340715002
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "ff60e4e0528078c9f2c659e6dcc7f37018268f0472e813db964484fe84b15edb.0",
+        "prompt": ". Tim's mom asked, \"Would you like an ice cream,",
+        "target": " Tim",
+        "nll": 3.567619769393
+      },
+      {
+        "domain": "stories",
+        "id": "ff60e4e0528078c9f2c659e6dcc7f37018268f0472e813db964484fe84b15edb.1",
+        "prompt": ". Tim's mom asked, \"Would you like an ice cream,",
+        "target": " Amy",
+        "nll": 6.488482258076
+      },
+      {
+        "domain": "stories",
+        "id": "ff60e4e0528078c9f2c659e6dcc7f37018268f0472e813db964484fe84b15edb.2",
+        "prompt": ". Amy's mom asked, \"Would you like an ice cream,",
+        "target": " Tim",
+        "nll": 4.617859461308
+      },
+      {
+        "domain": "stories",
+        "id": "ff60e4e0528078c9f2c659e6dcc7f37018268f0472e813db964484fe84b15edb.3",
+        "prompt": ". Amy's mom asked, \"Would you like an ice cream,",
+        "target": " Amy",
+        "nll": 5.422199436858
+      }
+    ],
+    "correct": 1,
+    "interaction": 2.116522513133
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "abe0cfc43fc6dc67aadf704f9ba8dfca36f51b29b1471f95945133a13d9e7745.0",
+        "prompt": " in a small house with his friend, a happy dog named Max. Tom and",
+        "target": " Max",
+        "nll": 2.474368122818
+      },
+      {
+        "domain": "stories",
+        "id": "abe0cfc43fc6dc67aadf704f9ba8dfca36f51b29b1471f95945133a13d9e7745.1",
+        "prompt": " in a small house with his friend, a happy dog named Max. Tom and",
+        "target": " Tim",
+        "nll": 3.004698208708
+      },
+      {
+        "domain": "stories",
+        "id": "abe0cfc43fc6dc67aadf704f9ba8dfca36f51b29b1471f95945133a13d9e7745.2",
+        "prompt": " in a small house with his friend, a happy dog named Tim. Tom and",
+        "target": " Max",
+        "nll": 2.474368122818
+      },
+      {
+        "domain": "stories",
+        "id": "abe0cfc43fc6dc67aadf704f9ba8dfca36f51b29b1471f95945133a13d9e7745.3",
+        "prompt": " in a small house with his friend, a happy dog named Tim. Tom and",
+        "target": " Tim",
+        "nll": 3.004698208708
+      }
+    ],
+    "correct": 1,
+    "interaction": 0.0
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "9b030d86d05ede62525158f57ac19c0de802635460daeb506133dbc168585403.0",
+        "prompt": " dog came running and took Tim's toy heart in its mouth.",
+        "target": " Tim",
+        "nll": 3.963846398877
+      },
+      {
+        "domain": "stories",
+        "id": "9b030d86d05ede62525158f57ac19c0de802635460daeb506133dbc168585403.1",
+        "prompt": " dog came running and took Tim's toy heart in its mouth.",
+        "target": " Lucy",
+        "nll": 5.88681089164
+      },
+      {
+        "domain": "stories",
+        "id": "9b030d86d05ede62525158f57ac19c0de802635460daeb506133dbc168585403.2",
+        "prompt": " dog came running and took Lucy's toy heart in its mouth.",
+        "target": " Tim",
+        "nll": 4.065484973293
+      },
+      {
+        "domain": "stories",
+        "id": "9b030d86d05ede62525158f57ac19c0de802635460daeb506133dbc168585403.3",
+        "prompt": " dog came running and took Lucy's toy heart in its mouth.",
+        "target": " Lucy",
+        "nll": 3.869780951444
+      }
+    ],
+    "correct": 2,
+    "interaction": 2.1186685146119992
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "bc94abf9d8efa524b9c3d46c26463e3c06bdc3c7d1531fc3e68c77b089da3d1d.0",
+        "prompt": "!\" Lily says. \"Can we go near it?\"\n\"OK,",
+        "target": " Lily",
+        "nll": 2.697039763985
+      },
+      {
+        "domain": "stories",
+        "id": "bc94abf9d8efa524b9c3d46c26463e3c06bdc3c7d1531fc3e68c77b089da3d1d.1",
+        "prompt": "!\" Lily says. \"Can we go near it?\"\n\"OK,",
+        "target": " Jane",
+        "nll": 10.21687576768
+      },
+      {
+        "domain": "stories",
+        "id": "bc94abf9d8efa524b9c3d46c26463e3c06bdc3c7d1531fc3e68c77b089da3d1d.2",
+        "prompt": "!\" Jane says. \"Can we go near it?\"\n\"OK,",
+        "target": " Lily",
+        "nll": 2.735386783656
+      },
+      {
+        "domain": "stories",
+        "id": "bc94abf9d8efa524b9c3d46c26463e3c06bdc3c7d1531fc3e68c77b089da3d1d.3",
+        "prompt": "!\" Jane says. \"Can we go near it?\"\n\"OK,",
+        "target": " Jane",
+        "nll": 4.938126735748
+      }
+    ],
+    "correct": 1,
+    "interaction": 5.317096051603
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "49c3f41fcc06d6a45875970fedcfeb35f77dda78cf7c788425e237cc704feeef.0",
+        "prompt": " map too.\nOne day, Tom and Sam went to the park.",
+        "target": " Tom",
+        "nll": 4.510397080529
+      },
+      {
+        "domain": "stories",
+        "id": "49c3f41fcc06d6a45875970fedcfeb35f77dda78cf7c788425e237cc704feeef.1",
+        "prompt": " map too.\nOne day, Tom and Sam went to the park.",
+        "target": " Ben",
+        "nll": 7.162047509978
+      },
+      {
+        "domain": "stories",
+        "id": "49c3f41fcc06d6a45875970fedcfeb35f77dda78cf7c788425e237cc704feeef.2",
+        "prompt": " map too.\nOne day, Ben and Sam went to the park.",
+        "target": " Tom",
+        "nll": 4.510397080529
+      },
+      {
+        "domain": "stories",
+        "id": "49c3f41fcc06d6a45875970fedcfeb35f77dda78cf7c788425e237cc704feeef.3",
+        "prompt": " map too.\nOne day, Ben and Sam went to the park.",
+        "target": " Ben",
+        "nll": 7.162047509978
+      }
+    ],
+    "correct": 1,
+    "interaction": -8.881784197001252e-16
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "e3be8c688a7732a2eb32a50b9a26dd5f826bca7bc8d1c3d2c070cf4e5d49cd1b.0",
+        "prompt": ". Sue saw Tom was sad and asked, \"Why are you sad,",
+        "target": " Tom",
+        "nll": 2.958854946349
+      },
+      {
+        "domain": "stories",
+        "id": "e3be8c688a7732a2eb32a50b9a26dd5f826bca7bc8d1c3d2c070cf4e5d49cd1b.1",
+        "prompt": ". Sue saw Tom was sad and asked, \"Why are you sad,",
+        "target": " Bob",
+        "nll": 4.082483676669
+      },
+      {
+        "domain": "stories",
+        "id": "e3be8c688a7732a2eb32a50b9a26dd5f826bca7bc8d1c3d2c070cf4e5d49cd1b.2",
+        "prompt": ". Sue saw Bob was sad and asked, \"Why are you sad,",
+        "target": " Tom",
+        "nll": 3.284528791526
+      },
+      {
+        "domain": "stories",
+        "id": "e3be8c688a7732a2eb32a50b9a26dd5f826bca7bc8d1c3d2c070cf4e5d49cd1b.3",
+        "prompt": ". Sue saw Bob was sad and asked, \"Why are you sad,",
+        "target": " Bob",
+        "nll": 2.291863431569
+      }
+    ],
+    "correct": 2,
+    "interaction": 2.1162940902770004
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "27c89aecf333a6b433f9d0b9ab79c73d809f058e9b3b393c0b5cf00735b230eb.0",
+        "prompt": ", Tim! Your ball is dirty. We need to clean it.\"",
+        "target": " Tim",
+        "nll": 3.275502536888
+      },
+      {
+        "domain": "stories",
+        "id": "27c89aecf333a6b433f9d0b9ab79c73d809f058e9b3b393c0b5cf00735b230eb.1",
+        "prompt": ", Tim! Your ball is dirty. We need to clean it.\"",
+        "target": " Lucy",
+        "nll": 5.670849578348
+      },
+      {
+        "domain": "stories",
+        "id": "27c89aecf333a6b433f9d0b9ab79c73d809f058e9b3b393c0b5cf00735b230eb.2",
+        "prompt": ", Lucy! Your ball is dirty. We need to clean it.\"",
+        "target": " Tim",
+        "nll": 3.275492622379
+      },
+      {
+        "domain": "stories",
+        "id": "27c89aecf333a6b433f9d0b9ab79c73d809f058e9b3b393c0b5cf00735b230eb.3",
+        "prompt": ", Lucy! Your ball is dirty. We need to clean it.\"",
+        "target": " Lucy",
+        "nll": 5.671226050726
+      }
+    ],
+    "correct": 1,
+    "interaction": -0.0003863868869995457
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "0de2e9508782f5e62404cf3383e31da2d3ee7ca80035894edb2fd88c63cdecff.0",
+        "prompt": "h no, Tim, that fruit is not good. It has rot.\"",
+        "target": " Tim",
+        "nll": 3.477834368079
+      },
+      {
+        "domain": "stories",
+        "id": "0de2e9508782f5e62404cf3383e31da2d3ee7ca80035894edb2fd88c63cdecff.1",
+        "prompt": "h no, Tim, that fruit is not good. It has rot.\"",
+        "target": " Tom",
+        "nll": 3.742999411024
+      },
+      {
+        "domain": "stories",
+        "id": "0de2e9508782f5e62404cf3383e31da2d3ee7ca80035894edb2fd88c63cdecff.2",
+        "prompt": "h no, Tom, that fruit is not good. It has rot.\"",
+        "target": " Tim",
+        "nll": 3.478029474545
+      },
+      {
+        "domain": "stories",
+        "id": "0de2e9508782f5e62404cf3383e31da2d3ee7ca80035894edb2fd88c63cdecff.3",
+        "prompt": "h no, Tom, that fruit is not good. It has rot.\"",
+        "target": " Tom",
+        "nll": 3.74319451749
+      }
+    ],
+    "correct": 1,
+    "interaction": 0.0
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "3a615358c1f1d579631eab965654acf466fedecc1adad5092d5d43a53a1f3a87.0",
+        "prompt": ". Max loved to play with his ball in the big park. One day,",
+        "target": " Max",
+        "nll": 2.873772968281
+      },
+      {
+        "domain": "stories",
+        "id": "3a615358c1f1d579631eab965654acf466fedecc1adad5092d5d43a53a1f3a87.1",
+        "prompt": ". Max loved to play with his ball in the big park. One day,",
+        "target": " Tom",
+        "nll": 3.669268097116
+      },
+      {
+        "domain": "stories",
+        "id": "3a615358c1f1d579631eab965654acf466fedecc1adad5092d5d43a53a1f3a87.2",
+        "prompt": ". Tom loved to play with his ball in the big park. One day,",
+        "target": " Max",
+        "nll": 2.873678153384
+      },
+      {
+        "domain": "stories",
+        "id": "3a615358c1f1d579631eab965654acf466fedecc1adad5092d5d43a53a1f3a87.3",
+        "prompt": ". Tom loved to play with his ball in the big park. One day,",
+        "target": " Tom",
+        "nll": 3.669173282219
+      }
+    ],
+    "correct": 1,
+    "interaction": 0.0
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "91f06e2329bcec7da400303aff0994006cbcaf10fc2d4a0f42f6f0ffdaf95d3d.0",
+        "prompt": " little girl named Lily saw the tired squash. She thought it looked sad.",
+        "target": " Lily",
+        "nll": 3.113336561038
+      },
+      {
+        "domain": "stories",
+        "id": "91f06e2329bcec7da400303aff0994006cbcaf10fc2d4a0f42f6f0ffdaf95d3d.1",
+        "prompt": " little girl named Lily saw the tired squash. She thought it looked sad.",
+        "target": " Bob",
+        "nll": 6.871994801806
+      },
+      {
+        "domain": "stories",
+        "id": "91f06e2329bcec7da400303aff0994006cbcaf10fc2d4a0f42f6f0ffdaf95d3d.2",
+        "prompt": " little girl named Bob saw the tired squash. She thought it looked sad.",
+        "target": " Lily",
+        "nll": 4.373817217802
+      },
+      {
+        "domain": "stories",
+        "id": "91f06e2329bcec7da400303aff0994006cbcaf10fc2d4a0f42f6f0ffdaf95d3d.3",
+        "prompt": " little girl named Bob saw the tired squash. She thought it looked sad.",
+        "target": " Bob",
+        "nll": 3.031680886265
+      }
+    ],
+    "correct": 2,
+    "interaction": 5.1007945723049986
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "22a0bd758657a22586bef537549109d0c3d07ce396ff2fed11de4882aae020a5.0",
+        "prompt": "Amy asked her friend Tom, \"Can you help me get the box?\"",
+        "target": " Tom",
+        "nll": 2.969525202253
+      },
+      {
+        "domain": "stories",
+        "id": "22a0bd758657a22586bef537549109d0c3d07ce396ff2fed11de4882aae020a5.1",
+        "prompt": "Amy asked her friend Tom, \"Can you help me get the box?\"",
+        "target": " Lucy",
+        "nll": 5.201571611745
+      },
+      {
+        "domain": "stories",
+        "id": "22a0bd758657a22586bef537549109d0c3d07ce396ff2fed11de4882aae020a5.2",
+        "prompt": "Amy asked her friend Lucy, \"Can you help me get the box?\"",
+        "target": " Tom",
+        "nll": 3.092165323923
+      },
+      {
+        "domain": "stories",
+        "id": "22a0bd758657a22586bef537549109d0c3d07ce396ff2fed11de4882aae020a5.3",
+        "prompt": "Amy asked her friend Lucy, \"Can you help me get the box?\"",
+        "target": " Lucy",
+        "nll": 3.19873793177
+      }
+    ],
+    "correct": 1,
+    "interaction": 2.1254738016450005
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "92390098249d288354705436438655bd3e087ebcc98794901b4e31b4a7d83e3b.0",
+        "prompt": "in around and around when Sara gave it a push.\nOne day,",
+        "target": " Sara",
+        "nll": 5.095064903062
+      },
+      {
+        "domain": "stories",
+        "id": "92390098249d288354705436438655bd3e087ebcc98794901b4e31b4a7d83e3b.1",
+        "prompt": "in around and around when Sara gave it a push.\nOne day,",
+        "target": " Anna",
+        "nll": 4.521600954807
+      },
+      {
+        "domain": "stories",
+        "id": "92390098249d288354705436438655bd3e087ebcc98794901b4e31b4a7d83e3b.2",
+        "prompt": "in around and around when Anna gave it a push.\nOne day,",
+        "target": " Sara",
+        "nll": 6.560920765215
+      },
+      {
+        "domain": "stories",
+        "id": "92390098249d288354705436438655bd3e087ebcc98794901b4e31b4a7d83e3b.3",
+        "prompt": "in around and around when Anna gave it a push.\nOne day,",
+        "target": " Anna",
+        "nll": 3.246903777116
+      }
+    ],
+    "correct": 1,
+    "interaction": 2.740553039844001
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "33bfbcb9504208f87c4d16005b94350c711b55b06faa3c8f44dd0134af859561.0",
+        "prompt": " Ben. Ben looked sad. Bob asked, \"Why are you sad,",
+        "target": " Ben",
+        "nll": 4.875519049196
+      },
+      {
+        "domain": "stories",
+        "id": "33bfbcb9504208f87c4d16005b94350c711b55b06faa3c8f44dd0134af859561.1",
+        "prompt": " Ben. Ben looked sad. Bob asked, \"Why are you sad,",
+        "target": " Tom",
+        "nll": 3.284528791526
+      },
+      {
+        "domain": "stories",
+        "id": "33bfbcb9504208f87c4d16005b94350c711b55b06faa3c8f44dd0134af859561.2",
+        "prompt": " Tom. Tom looked sad. Bob asked, \"Why are you sad,",
+        "target": " Ben",
+        "nll": 4.872579134973
+      },
+      {
+        "domain": "stories",
+        "id": "33bfbcb9504208f87c4d16005b94350c711b55b06faa3c8f44dd0134af859561.3",
+        "prompt": " Tom. Tom looked sad. Bob asked, \"Why are you sad,",
+        "target": " Tom",
+        "nll": 3.281588877303
+      }
+    ],
+    "correct": 1,
+    "interaction": 0.0
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "14574e3a1be17330b05f73030e533c7d8f283ebcb106fa86db14a2660df3fe17.0",
+        "prompt": " fish said, \"Hi, Lily! Do you want to play with me?\"",
+        "target": " Lily",
+        "nll": 3.475149132957
+      },
+      {
+        "domain": "stories",
+        "id": "14574e3a1be17330b05f73030e533c7d8f283ebcb106fa86db14a2660df3fe17.1",
+        "prompt": " fish said, \"Hi, Lily! Do you want to play with me?\"",
+        "target": " Sara",
+        "nll": 7.185758541627
+      },
+      {
+        "domain": "stories",
+        "id": "14574e3a1be17330b05f73030e533c7d8f283ebcb106fa86db14a2660df3fe17.2",
+        "prompt": " fish said, \"Hi, Sara! Do you want to play with me?\"",
+        "target": " Lily",
+        "nll": 3.533638660065
+      },
+      {
+        "domain": "stories",
+        "id": "14574e3a1be17330b05f73030e533c7d8f283ebcb106fa86db14a2660df3fe17.3",
+        "prompt": " fish said, \"Hi, Sara! Do you want to play with me?\"",
+        "target": " Sara",
+        "nll": 3.519067403675
+      }
+    ],
+    "correct": 2,
+    "interaction": 3.725180665060001
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "8bd3f06a3ae43390e76b5ef96f5b71dcf41ff5eae1592f820394504ad7d681e9.0",
+        "prompt": " rocket outside. His friend, Sam, came over to play with him.",
+        "target": " Sam",
+        "nll": 4.584716240294
+      },
+      {
+        "domain": "stories",
+        "id": "8bd3f06a3ae43390e76b5ef96f5b71dcf41ff5eae1592f820394504ad7d681e9.1",
+        "prompt": " rocket outside. His friend, Sam, came over to play with him.",
+        "target": " Max",
+        "nll": 5.380211369129
+      },
+      {
+        "domain": "stories",
+        "id": "8bd3f06a3ae43390e76b5ef96f5b71dcf41ff5eae1592f820394504ad7d681e9.2",
+        "prompt": " rocket outside. His friend, Max, came over to play with him.",
+        "target": " Sam",
+        "nll": 4.593377627771
+      },
+      {
+        "domain": "stories",
+        "id": "8bd3f06a3ae43390e76b5ef96f5b71dcf41ff5eae1592f820394504ad7d681e9.3",
+        "prompt": " rocket outside. His friend, Max, came over to play with him.",
+        "target": " Max",
+        "nll": 4.328212584826
+      }
+    ],
+    "correct": 2,
+    "interaction": 1.0606601717800004
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "1e8f7ffd678f4999809837bc80bdb7e6be94eebd59d7e80d09ed122cc7cebe23.0",
+        "prompt": " with long hair. She gave it to Tom and he was so happy.",
+        "target": " Tom",
+        "nll": 3.360836268294
+      },
+      {
+        "domain": "stories",
+        "id": "1e8f7ffd678f4999809837bc80bdb7e6be94eebd59d7e80d09ed122cc7cebe23.1",
+        "prompt": " with long hair. She gave it to Tom and he was so happy.",
+        "target": " Sara",
+        "nll": 9.451141770453
+      },
+      {
+        "domain": "stories",
+        "id": "1e8f7ffd678f4999809837bc80bdb7e6be94eebd59d7e80d09ed122cc7cebe23.2",
+        "prompt": " with long hair. She gave it to Sara and he was so happy.",
+        "target": " Tom",
+        "nll": 5.548182984311
+      },
+      {
+        "domain": "stories",
+        "id": "1e8f7ffd678f4999809837bc80bdb7e6be94eebd59d7e80d09ed122cc7cebe23.3",
+        "prompt": " with long hair. She gave it to Sara and he was so happy.",
+        "target": " Sara",
+        "nll": 3.48906910625
+      }
+    ],
+    "correct": 2,
+    "interaction": 8.149419380220001
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "aa6d1495605dff74f1117e9416c5dc6e512cb41e6d41f2f3bc8793ef12b721d5.0",
+        "prompt": " there was a little girl named Anna. She had a big yellow ball.",
+        "target": " Anna",
+        "nll": 2.131392599679
+      },
+      {
+        "domain": "stories",
+        "id": "aa6d1495605dff74f1117e9416c5dc6e512cb41e6d41f2f3bc8793ef12b721d5.1",
+        "prompt": " there was a little girl named Anna. She had a big yellow ball.",
+        "target": " Jane",
+        "nll": 7.866485174584
+      },
+      {
+        "domain": "stories",
+        "id": "aa6d1495605dff74f1117e9416c5dc6e512cb41e6d41f2f3bc8793ef12b721d5.2",
+        "prompt": " there was a little girl named Jane. She had a big yellow ball.",
+        "target": " Anna",
+        "nll": 6.656224166653
+      },
+      {
+        "domain": "stories",
+        "id": "aa6d1495605dff74f1117e9416c5dc6e512cb41e6d41f2f3bc8793ef12b721d5.3",
+        "prompt": " there was a little girl named Jane. She had a big yellow ball.",
+        "target": " Jane",
+        "nll": 2.746437390529
+      }
+    ],
+    "correct": 2,
+    "interaction": 9.644879351029001
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "da4cf7ade263f4bc6922a18161a7c7a5124e8a3f34eb12b24adc0e4c1bd5a0f9.0",
+        "prompt": " Tim loved to play with his toys and go to the park. One day,",
+        "target": " Tim",
+        "nll": 3.403695921102
+      },
+      {
+        "domain": "stories",
+        "id": "da4cf7ade263f4bc6922a18161a7c7a5124e8a3f34eb12b24adc0e4c1bd5a0f9.1",
+        "prompt": " Tim loved to play with his toys and go to the park. One day,",
+        "target": " Anna",
+        "nll": 6.854690153959
+      },
+      {
+        "domain": "stories",
+        "id": "da4cf7ade263f4bc6922a18161a7c7a5124e8a3f34eb12b24adc0e4c1bd5a0f9.2",
+        "prompt": " Anna loved to play with his toys and go to the park. One day,",
+        "target": " Tim",
+        "nll": 2.403929043224
+      },
+      {
+        "domain": "stories",
+        "id": "da4cf7ade263f4bc6922a18161a7c7a5124e8a3f34eb12b24adc0e4c1bd5a0f9.3",
+        "prompt": " Anna loved to play with his toys and go to the park. One day,",
+        "target": " Anna",
+        "nll": 5.625111624564
+      }
+    ],
+    "correct": 1,
+    "interaction": 0.22981165151700012
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "81d61a30eb449f29deb51accc250e99cc3ff58df9f35bc12ef8c03ac9a1a5109.0",
+        "prompt": ", a little boy named Tim went to the library with his mom.",
+        "target": " Tim",
+        "nll": 2.445141780338
+      },
+      {
+        "domain": "stories",
+        "id": "81d61a30eb449f29deb51accc250e99cc3ff58df9f35bc12ef8c03ac9a1a5109.1",
+        "prompt": ", a little boy named Tim went to the library with his mom.",
+        "target": " Mia",
+        "nll": 8.292530006964
+      },
+      {
+        "domain": "stories",
+        "id": "81d61a30eb449f29deb51accc250e99cc3ff58df9f35bc12ef8c03ac9a1a5109.2",
+        "prompt": ", a little boy named Mia went to the library with his mom.",
+        "target": " Tim",
+        "nll": 2.619834243422
+      },
+      {
+        "domain": "stories",
+        "id": "81d61a30eb449f29deb51accc250e99cc3ff58df9f35bc12ef8c03ac9a1a5109.3",
+        "prompt": ", a little boy named Mia went to the library with his mom.",
+        "target": " Mia",
+        "nll": 3.162112633483
+      }
+    ],
+    "correct": 1,
+    "interaction": 5.305109836565
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "ef0fff47de7c2bd11e5605545db4bbab31767c048ab25cfdfa56e2594998f849.0",
+        "prompt": ".\nTim went to his friend, Sam. He said, \"Look,",
+        "target": " Sam",
+        "nll": 3.227905078445
+      },
+      {
+        "domain": "stories",
+        "id": "ef0fff47de7c2bd11e5605545db4bbab31767c048ab25cfdfa56e2594998f849.1",
+        "prompt": ".\nTim went to his friend, Sam. He said, \"Look,",
+        "target": " John",
+        "nll": 7.189885699231
+      },
+      {
+        "domain": "stories",
+        "id": "ef0fff47de7c2bd11e5605545db4bbab31767c048ab25cfdfa56e2594998f849.2",
+        "prompt": ".\nTim went to his friend, John. He said, \"Look,",
+        "target": " Sam",
+        "nll": 3.384894593124
+      },
+      {
+        "domain": "stories",
+        "id": "ef0fff47de7c2bd11e5605545db4bbab31767c048ab25cfdfa56e2594998f849.3",
+        "prompt": ".\nTim went to his friend, John. He said, \"Look,",
+        "target": " John",
+        "nll": 3.318042175641
+      }
+    ],
+    "correct": 2,
+    "interaction": 4.028833038268999
+  }
+]

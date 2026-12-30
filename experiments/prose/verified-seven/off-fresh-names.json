@@ -1,0 +1,852 @@
+[
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "aa8602282b3576b4c0a108578fb2eee0e80797520cd3951d828a41835b1aebc9.0",
+        "prompt": " food. Lucy's mom let her drive the little toy car cart.",
+        "target": " Lucy",
+        "nll": 1.724815124786
+      },
+      {
+        "domain": "stories",
+        "id": "aa8602282b3576b4c0a108578fb2eee0e80797520cd3951d828a41835b1aebc9.1",
+        "prompt": " food. Lucy's mom let her drive the little toy car cart.",
+        "target": " Sara",
+        "nll": 6.978382576182
+      },
+      {
+        "domain": "stories",
+        "id": "aa8602282b3576b4c0a108578fb2eee0e80797520cd3951d828a41835b1aebc9.2",
+        "prompt": " food. Sara's mom let her drive the little toy car cart.",
+        "target": " Lucy",
+        "nll": 6.317765151654
+      },
+      {
+        "domain": "stories",
+        "id": "aa8602282b3576b4c0a108578fb2eee0e80797520cd3951d828a41835b1aebc9.3",
+        "prompt": " food. Sara's mom let her drive the little toy car cart.",
+        "target": " Sara",
+        "nll": 2.919157503187
+      }
+    ],
+    "correct": 2,
+    "interaction": 8.652175099863001
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "9daac52dc2c72a32c818eecf30e6c6063b06d8e52b806ab1c515c86b097718cb.0",
+        "prompt": " named Lily. She had a toy nurse that she loved very much.",
+        "target": " Lily",
+        "nll": 3.778479284172
+      },
+      {
+        "domain": "stories",
+        "id": "9daac52dc2c72a32c818eecf30e6c6063b06d8e52b806ab1c515c86b097718cb.1",
+        "prompt": " named Lily. She had a toy nurse that she loved very much.",
+        "target": " Jane",
+        "nll": 7.570690310342
+      },
+      {
+        "domain": "stories",
+        "id": "9daac52dc2c72a32c818eecf30e6c6063b06d8e52b806ab1c515c86b097718cb.2",
+        "prompt": " named Jane. She had a toy nurse that she loved very much.",
+        "target": " Lily",
+        "nll": 4.849389461293
+      },
+      {
+        "domain": "stories",
+        "id": "9daac52dc2c72a32c818eecf30e6c6063b06d8e52b806ab1c515c86b097718cb.3",
+        "prompt": " named Jane. She had a toy nurse that she loved very much.",
+        "target": " Jane",
+        "nll": 3.56463354593
+      }
+    ],
+    "correct": 2,
+    "interaction": 5.076966941532998
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "775cfddad6daff8b8b485c0e022a0b4cb2776eeee090854b77d7852a8667c53b.0",
+        "prompt": " dog named Max. Max loved to play and have fun. One sunny day,",
+        "target": " Max",
+        "nll": 3.30670389152
+      },
+      {
+        "domain": "stories",
+        "id": "775cfddad6daff8b8b485c0e022a0b4cb2776eeee090854b77d7852a8667c53b.1",
+        "prompt": " dog named Max. Max loved to play and have fun. One sunny day,",
+        "target": " Amy",
+        "nll": 4.63333246365
+      },
+      {
+        "domain": "stories",
+        "id": "775cfddad6daff8b8b485c0e022a0b4cb2776eeee090854b77d7852a8667c53b.2",
+        "prompt": " dog named Amy. Amy loved to play and have fun. One sunny day,",
+        "target": " Max",
+        "nll": 3.3374513692
+      },
+      {
+        "domain": "stories",
+        "id": "775cfddad6daff8b8b485c0e022a0b4cb2776eeee090854b77d7852a8667c53b.3",
+        "prompt": " dog named Amy. Amy loved to play and have fun. One sunny day,",
+        "target": " Amy",
+        "nll": 4.664079941331
+      }
+    ],
+    "correct": 1,
+    "interaction": -1.000088900582341e-12
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "902a5c32d227be0df2f5b888cd86370db3e9f149de687e872a1f872bc15bfc27.0",
+        "prompt": " small cars. Tom was very good at his job.\nOne day,",
+        "target": " Tom",
+        "nll": 3.483572080501
+      },
+      {
+        "domain": "stories",
+        "id": "902a5c32d227be0df2f5b888cd86370db3e9f149de687e872a1f872bc15bfc27.1",
+        "prompt": " small cars. Tom was very good at his job.\nOne day,",
+        "target": " Lily",
+        "nll": 3.218407037556
+      },
+      {
+        "domain": "stories",
+        "id": "902a5c32d227be0df2f5b888cd86370db3e9f149de687e872a1f872bc15bfc27.2",
+        "prompt": " small cars. Lily was very good at his job.\nOne day,",
+        "target": " Tom",
+        "nll": 3.483602398295
+      },
+      {
+        "domain": "stories",
+        "id": "902a5c32d227be0df2f5b888cd86370db3e9f149de687e872a1f872bc15bfc27.3",
+        "prompt": " small cars. Lily was very good at his job.\nOne day,",
+        "target": " Lily",
+        "nll": 3.21843735535
+      }
+    ],
+    "correct": 1,
+    "interaction": 0.0
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "35a0ef289b153d04588c7c3b82bdd08009a3fb8bcf8dedc24ce2350df2070d7d.0",
+        "prompt": ", red ball. Amy was very happy.\nBut when they went outside,",
+        "target": " Amy",
+        "nll": 5.604772029073
+      },
+      {
+        "domain": "stories",
+        "id": "35a0ef289b153d04588c7c3b82bdd08009a3fb8bcf8dedc24ce2350df2070d7d.1",
+        "prompt": ", red ball. Amy was very happy.\nBut when they went outside,",
+        "target": " John",
+        "nll": 8.513567089639
+      },
+      {
+        "domain": "stories",
+        "id": "35a0ef289b153d04588c7c3b82bdd08009a3fb8bcf8dedc24ce2350df2070d7d.2",
+        "prompt": ", red ball. John was very happy.\nBut when they went outside,",
+        "target": " Amy",
+        "nll": 6.67112259958
+      },
+      {
+        "domain": "stories",
+        "id": "35a0ef289b153d04588c7c3b82bdd08009a3fb8bcf8dedc24ce2350df2070d7d.3",
+        "prompt": ", red ball. John was very happy.\nBut when they went outside,",
+        "target": " John",
+        "nll": 5.548932952158
+      }
+    ],
+    "correct": 2,
+    "interaction": 4.030984707988002
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "5b2f8342f6b643006af91eff3a3113c5f86963bb8d52f758373d1ccc6ab9bfd1.0",
+        "prompt": " hard part of the ground. Max and Lily tried to get the ball out.",
+        "target": " Max",
+        "nll": 5.667909522924
+      },
+      {
+        "domain": "stories",
+        "id": "5b2f8342f6b643006af91eff3a3113c5f86963bb8d52f758373d1ccc6ab9bfd1.1",
+        "prompt": " hard part of the ground. Max and Lily tried to get the ball out.",
+        "target": " Lucy",
+        "nll": 5.603468720385
+      },
+      {
+        "domain": "stories",
+        "id": "5b2f8342f6b643006af91eff3a3113c5f86963bb8d52f758373d1ccc6ab9bfd1.2",
+        "prompt": " hard part of the ground. Lucy and Lily tried to get the ball out.",
+        "target": " Max",
+        "nll": 5.667909522924
+      },
+      {
+        "domain": "stories",
+        "id": "5b2f8342f6b643006af91eff3a3113c5f86963bb8d52f758373d1ccc6ab9bfd1.3",
+        "prompt": " hard part of the ground. Lucy and Lily tried to get the ball out.",
+        "target": " Lucy",
+        "nll": 4.712710586318
+      }
+    ],
+    "correct": 1,
+    "interaction": 0.8907581340670001
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "5d87ae9453c65998f5013258e45ed79fa11aff431bd364ff4c9d2e7dc7d2d4a5.0",
+        "prompt": " it could help Lily solve problems.\nOne day,",
+        "target": " Lily",
+        "nll": 3.21843735535
+      },
+      {
+        "domain": "stories",
+        "id": "5d87ae9453c65998f5013258e45ed79fa11aff431bd364ff4c9d2e7dc7d2d4a5.1",
+        "prompt": " it could help Lily solve problems.\nOne day,",
+        "target": " Bob",
+        "nll": 4.609119052309
+      },
+      {
+        "domain": "stories",
+        "id": "5d87ae9453c65998f5013258e45ed79fa11aff431bd364ff4c9d2e7dc7d2d4a5.2",
+        "prompt": " it could help Bob solve problems.\nOne day,",
+        "target": " Lily",
+        "nll": 3.202892616199
+      },
+      {
+        "domain": "stories",
+        "id": "5d87ae9453c65998f5013258e45ed79fa11aff431bd364ff4c9d2e7dc7d2d4a5.3",
+        "prompt": " it could help Bob solve problems.\nOne day,",
+        "target": " Bob",
+        "nll": 4.592995095281
+      }
+    ],
+    "correct": 1,
+    "interaction": 0.0005792178770009926
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "68e5ecda7b7517d3a8906fcb1294d7ce1e9ebf2e92c3c6d3dcaa55156a1340cf.0",
+        "prompt": " van belonged to a kind man named Tom.\nOne day,",
+        "target": " Tom",
+        "nll": 3.48370223761
+      },
+      {
+        "domain": "stories",
+        "id": "68e5ecda7b7517d3a8906fcb1294d7ce1e9ebf2e92c3c6d3dcaa55156a1340cf.1",
+        "prompt": " van belonged to a kind man named Tom.\nOne day,",
+        "target": " Tim",
+        "nll": 2.157877022885
+      },
+      {
+        "domain": "stories",
+        "id": "68e5ecda7b7517d3a8906fcb1294d7ce1e9ebf2e92c3c6d3dcaa55156a1340cf.2",
+        "prompt": " van belonged to a kind man named Tim.\nOne day,",
+        "target": " Tom",
+        "nll": 3.483572080501
+      },
+      {
+        "domain": "stories",
+        "id": "68e5ecda7b7517d3a8906fcb1294d7ce1e9ebf2e92c3c6d3dcaa55156a1340cf.3",
+        "prompt": " van belonged to a kind man named Tim.\nOne day,",
+        "target": " Tim",
+        "nll": 2.157746865777
+      }
+    ],
+    "correct": 1,
+    "interaction": -1.000088900582341e-12
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "005d805489116a5fe594c7e5d93d84b49b3140a00f78fee475000a60f0b6972f.0",
+        "prompt": "\nOne day, a new boy named Tom moved into the house next door.",
+        "target": " Tom",
+        "nll": 3.321596052559
+      },
+      {
+        "domain": "stories",
+        "id": "005d805489116a5fe594c7e5d93d84b49b3140a00f78fee475000a60f0b6972f.1",
+        "prompt": "\nOne day, a new boy named Tom moved into the house next door.",
+        "target": " Max",
+        "nll": 4.647421267284
+      },
+      {
+        "domain": "stories",
+        "id": "005d805489116a5fe594c7e5d93d84b49b3140a00f78fee475000a60f0b6972f.2",
+        "prompt": "\nOne day, a new boy named Max moved into the house next door.",
+        "target": " Tom",
+        "nll": 4.358660364653
+      },
+      {
+        "domain": "stories",
+        "id": "005d805489116a5fe594c7e5d93d84b49b3140a00f78fee475000a60f0b6972f.3",
+        "prompt": "\nOne day, a new boy named Max moved into the house next door.",
+        "target": " Max",
+        "nll": 4.623825407598
+      }
+    ],
+    "correct": 1,
+    "interaction": 1.0606601717800004
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "797f4b93be103149d168c52ba4e92e4f202a36ad9093f7ab9d337ce211486723.0",
+        "prompt": ". Tom's best friend was a little girl named Sue.\nOne day,",
+        "target": " Tom",
+        "nll": 3.483671922843
+      },
+      {
+        "domain": "stories",
+        "id": "797f4b93be103149d168c52ba4e92e4f202a36ad9093f7ab9d337ce211486723.1",
+        "prompt": ". Tom's best friend was a little girl named Sue.\nOne day,",
+        "target": " Mia",
+        "nll": 4.323665694822
+      },
+      {
+        "domain": "stories",
+        "id": "797f4b93be103149d168c52ba4e92e4f202a36ad9093f7ab9d337ce211486723.2",
+        "prompt": ". Mia's best friend was a little girl named Sue.\nOne day,",
+        "target": " Tom",
+        "nll": 3.483395626787
+      },
+      {
+        "domain": "stories",
+        "id": "797f4b93be103149d168c52ba4e92e4f202a36ad9093f7ab9d337ce211486723.3",
+        "prompt": ". Mia's best friend was a little girl named Sue.\nOne day,",
+        "target": " Mia",
+        "nll": 4.323016397478
+      }
+    ],
+    "correct": 1,
+    "interaction": 0.00037300128800055177
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "4d4851dcf48d2780fc90ac8875d158586ecd6214ffb4eed4b38be4e99efce3d7.0",
+        "prompt": " scientist named Dr. Tim.\nOne day, Dr.",
+        "target": " Tim",
+        "nll": 6.574474606793
+      },
+      {
+        "domain": "stories",
+        "id": "4d4851dcf48d2780fc90ac8875d158586ecd6214ffb4eed4b38be4e99efce3d7.1",
+        "prompt": " scientist named Dr. Tim.\nOne day, Dr.",
+        "target": " Mia",
+        "nll": 3.999429159222
+      },
+      {
+        "domain": "stories",
+        "id": "4d4851dcf48d2780fc90ac8875d158586ecd6214ffb4eed4b38be4e99efce3d7.2",
+        "prompt": " scientist named Dr. Mia.\nOne day, Dr.",
+        "target": " Tim",
+        "nll": 6.575386556285
+      },
+      {
+        "domain": "stories",
+        "id": "4d4851dcf48d2780fc90ac8875d158586ecd6214ffb4eed4b38be4e99efce3d7.3",
+        "prompt": " scientist named Dr. Mia.\nOne day, Dr.",
+        "target": " Mia",
+        "nll": 3.896968186728
+      }
+    ],
+    "correct": 1,
+    "interaction": 0.10337292198600023
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "50fb034b8a146d1ae404fc3548c880f777a6d765c30fc0503e41ebb4ddf7a203.0",
+        "prompt": " named Jack. He was three years old and lived in a small white house.",
+        "target": " Jack",
+        "nll": 3.832551493029
+      },
+      {
+        "domain": "stories",
+        "id": "50fb034b8a146d1ae404fc3548c880f777a6d765c30fc0503e41ebb4ddf7a203.1",
+        "prompt": " named Jack. He was three years old and lived in a small white house.",
+        "target": " Mia",
+        "nll": 5.645746470886
+      },
+      {
+        "domain": "stories",
+        "id": "50fb034b8a146d1ae404fc3548c880f777a6d765c30fc0503e41ebb4ddf7a203.2",
+        "prompt": " named Mia. He was three years old and lived in a small white house.",
+        "target": " Jack",
+        "nll": 6.991826741635
+      },
+      {
+        "domain": "stories",
+        "id": "50fb034b8a146d1ae404fc3548c880f777a6d765c30fc0503e41ebb4ddf7a203.3",
+        "prompt": " named Mia. He was three years old and lived in a small white house.",
+        "target": " Mia",
+        "nll": 4.610569611124
+      }
+    ],
+    "correct": 2,
+    "interaction": 4.194452108368002
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "b31c6a13478754f10526fe4e327f27a29d23e7cdbe97fe6a4938980de7e9b741.0",
+        "prompt": "One day, a small girl named Lucy went to the park with her mom.",
+        "target": " Lucy",
+        "nll": 4.504254378393
+      },
+      {
+        "domain": "stories",
+        "id": "b31c6a13478754f10526fe4e327f27a29d23e7cdbe97fe6a4938980de7e9b741.1",
+        "prompt": "One day, a small girl named Lucy went to the park with her mom.",
+        "target": " Jane",
+        "nll": 7.662075323412
+      },
+      {
+        "domain": "stories",
+        "id": "b31c6a13478754f10526fe4e327f27a29d23e7cdbe97fe6a4938980de7e9b741.2",
+        "prompt": "One day, a small girl named Jane went to the park with her mom.",
+        "target": " Lucy",
+        "nll": 5.59997380646
+      },
+      {
+        "domain": "stories",
+        "id": "b31c6a13478754f10526fe4e327f27a29d23e7cdbe97fe6a4938980de7e9b741.3",
+        "prompt": "One day, a small girl named Jane went to the park with her mom.",
+        "target": " Jane",
+        "nll": 3.644764640365
+      }
+    ],
+    "correct": 2,
+    "interaction": 5.113030111114
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "53c393b3e0e5ba2438e90411dd1ac0224f04520383572a58b6e35dc0a2872c71.0",
+        "prompt": " named Tim. He loved to talk and play with his friends. One day,",
+        "target": " Tim",
+        "nll": 2.326419740699
+      },
+      {
+        "domain": "stories",
+        "id": "53c393b3e0e5ba2438e90411dd1ac0224f04520383572a58b6e35dc0a2872c71.1",
+        "prompt": " named Tim. He loved to talk and play with his friends. One day,",
+        "target": " Lily",
+        "nll": 3.387079912479
+      },
+      {
+        "domain": "stories",
+        "id": "53c393b3e0e5ba2438e90411dd1ac0224f04520383572a58b6e35dc0a2872c71.2",
+        "prompt": " named Lily. He loved to talk and play with his friends. One day,",
+        "target": " Tim",
+        "nll": 2.326419740699
+      },
+      {
+        "domain": "stories",
+        "id": "53c393b3e0e5ba2438e90411dd1ac0224f04520383572a58b6e35dc0a2872c71.3",
+        "prompt": " named Lily. He loved to talk and play with his friends. One day,",
+        "target": " Lily",
+        "nll": 3.387079912479
+      }
+    ],
+    "correct": 1,
+    "interaction": -4.440892098500626e-16
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "e617292e7434ca067f3b892e6bd4dd3515c0b50ca3b9882dc71c591d8208395b.0",
+        "prompt": "\nOne day, Tom's owner, a kind girl named Lily, saw",
+        "target": " Tom",
+        "nll": 3.206997758486
+      },
+      {
+        "domain": "stories",
+        "id": "e617292e7434ca067f3b892e6bd4dd3515c0b50ca3b9882dc71c591d8208395b.1",
+        "prompt": "\nOne day, Tom's owner, a kind girl named Lily, saw",
+        "target": " Mia",
+        "nll": 7.283281603049
+      },
+      {
+        "domain": "stories",
+        "id": "e617292e7434ca067f3b892e6bd4dd3515c0b50ca3b9882dc71c591d8208395b.2",
+        "prompt": "\nOne day, Mia's owner, a kind girl named Lily, saw",
+        "target": " Tom",
+        "nll": 3.206997758486
+      },
+      {
+        "domain": "stories",
+        "id": "e617292e7434ca067f3b892e6bd4dd3515c0b50ca3b9882dc71c591d8208395b.3",
+        "prompt": "\nOne day, Mia's owner, a kind girl named Lily, saw",
+        "target": " Mia",
+        "nll": 7.282661511654
+      }
+    ],
+    "correct": 1,
+    "interaction": 0.0006200913949996334
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "b47b46a1d4cdfde0993603bd686b9c1650e493535058a06097f3ed19cdade83f.0",
+        "prompt": "itch asked Mia, \"Do you want to learn a spell?\"",
+        "target": " Mia",
+        "nll": 4.241357256817
+      },
+      {
+        "domain": "stories",
+        "id": "b47b46a1d4cdfde0993603bd686b9c1650e493535058a06097f3ed19cdade83f.1",
+        "prompt": "itch asked Mia, \"Do you want to learn a spell?\"",
+        "target": " Tim",
+        "nll": 3.77718163924
+      },
+      {
+        "domain": "stories",
+        "id": "b47b46a1d4cdfde0993603bd686b9c1650e493535058a06097f3ed19cdade83f.2",
+        "prompt": "itch asked Tim, \"Do you want to learn a spell?\"",
+        "target": " Mia",
+        "nll": 5.275356150357
+      },
+      {
+        "domain": "stories",
+        "id": "b47b46a1d4cdfde0993603bd686b9c1650e493535058a06097f3ed19cdade83f.3",
+        "prompt": "itch asked Tim, \"Do you want to learn a spell?\"",
+        "target": " Tim",
+        "nll": 3.747915197672
+      }
+    ],
+    "correct": 1,
+    "interaction": 1.063265335108
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "d6dfdd343d40fc11bf396c82139ca05d768771435dc8355ca3812babc896029d.0",
+        "prompt": " Tim went to the park. He saw a brilliant red ball.",
+        "target": " Tim",
+        "nll": 2.917601324717
+      },
+      {
+        "domain": "stories",
+        "id": "d6dfdd343d40fc11bf396c82139ca05d768771435dc8355ca3812babc896029d.1",
+        "prompt": " Tim went to the park. He saw a brilliant red ball.",
+        "target": " Ben",
+        "nll": 6.895076968892
+      },
+      {
+        "domain": "stories",
+        "id": "d6dfdd343d40fc11bf396c82139ca05d768771435dc8355ca3812babc896029d.2",
+        "prompt": " Ben went to the park. He saw a brilliant red ball.",
+        "target": " Tim",
+        "nll": 2.919579382715
+      },
+      {
+        "domain": "stories",
+        "id": "d6dfdd343d40fc11bf396c82139ca05d768771435dc8355ca3812babc896029d.3",
+        "prompt": " Ben went to the park. He saw a brilliant red ball.",
+        "target": " Ben",
+        "nll": 5.836394855109
+      }
+    ],
+    "correct": 1,
+    "interaction": 1.0606601717809996
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "f0e55b63412c5b3bf682e54cc666a29328256abe3c443b10b47f318583083993.0",
+        "prompt": " cat named Tom. Tom loved to nap all day long. One day,",
+        "target": " Tom",
+        "nll": 3.652413640285
+      },
+      {
+        "domain": "stories",
+        "id": "f0e55b63412c5b3bf682e54cc666a29328256abe3c443b10b47f318583083993.1",
+        "prompt": " cat named Tom. Tom loved to nap all day long. One day,",
+        "target": " Jack",
+        "nll": 5.859156524149
+      },
+      {
+        "domain": "stories",
+        "id": "f0e55b63412c5b3bf682e54cc666a29328256abe3c443b10b47f318583083993.2",
+        "prompt": " cat named Jack. Jack loved to nap all day long. One day,",
+        "target": " Tom",
+        "nll": 3.652244955424
+      },
+      {
+        "domain": "stories",
+        "id": "f0e55b63412c5b3bf682e54cc666a29328256abe3c443b10b47f318583083993.3",
+        "prompt": " cat named Jack. Jack loved to nap all day long. One day,",
+        "target": " Jack",
+        "nll": 5.860738581767
+      }
+    ],
+    "correct": 1,
+    "interaction": -0.0017507424790004222
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "3f3435f24947b35d22f225345b64b5dfd86f97b61a751feaa323cc8ab74acf03.0",
+        "prompt": ". She called Tim again, \"Tim, come eat your wrap!\" But",
+        "target": " Tim",
+        "nll": 1.923291605609
+      },
+      {
+        "domain": "stories",
+        "id": "3f3435f24947b35d22f225345b64b5dfd86f97b61a751feaa323cc8ab74acf03.1",
+        "prompt": ". She called Tim again, \"Tim, come eat your wrap!\" But",
+        "target": " Bob",
+        "nll": 6.754729434849
+      },
+      {
+        "domain": "stories",
+        "id": "3f3435f24947b35d22f225345b64b5dfd86f97b61a751feaa323cc8ab74acf03.2",
+        "prompt": ". She called Bob again, \"Tim, come eat your wrap!\" But",
+        "target": " Tim",
+        "nll": 1.922255572171
+      },
+      {
+        "domain": "stories",
+        "id": "3f3435f24947b35d22f225345b64b5dfd86f97b61a751feaa323cc8ab74acf03.3",
+        "prompt": ". She called Bob again, \"Tim, come eat your wrap!\" But",
+        "target": " Bob",
+        "nll": 6.737271279131
+      }
+    ],
+    "correct": 1,
+    "interaction": 0.016422122279998952
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "421029b16ba0abb9419e568137ee67933f3edc94f3471dcc5bf31ad42eb59fe9.0",
+        "prompt": " a little girl named Lily loved to read. She read many books every day.",
+        "target": " Lily",
+        "nll": 4.217876914818
+      },
+      {
+        "domain": "stories",
+        "id": "421029b16ba0abb9419e568137ee67933f3edc94f3471dcc5bf31ad42eb59fe9.1",
+        "prompt": " a little girl named Lily loved to read. She read many books every day.",
+        "target": " Jack",
+        "nll": 8.275529063885
+      },
+      {
+        "domain": "stories",
+        "id": "421029b16ba0abb9419e568137ee67933f3edc94f3471dcc5bf31ad42eb59fe9.2",
+        "prompt": " a little girl named Jack loved to read. She read many books every day.",
+        "target": " Lily",
+        "nll": 5.331367197453
+      },
+      {
+        "domain": "stories",
+        "id": "421029b16ba0abb9419e568137ee67933f3edc94f3471dcc5bf31ad42eb59fe9.3",
+        "prompt": " a little girl named Jack loved to read. She read many books every day.",
+        "target": " Jack",
+        "nll": 4.126581898391
+      }
+    ],
+    "correct": 2,
+    "interaction": 5.262437448128998
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "6c3c55bd7ef3abecd3f212a1aeb40dd8195f3dfb1b26b54f5c2813c4e71a7487.0",
+        "prompt": "nely fish named Bob. He lived in a big, blue sea.",
+        "target": " Bob",
+        "nll": 5.991938465581
+      },
+      {
+        "domain": "stories",
+        "id": "6c3c55bd7ef3abecd3f212a1aeb40dd8195f3dfb1b26b54f5c2813c4e71a7487.1",
+        "prompt": "nely fish named Bob. He lived in a big, blue sea.",
+        "target": " Sam",
+        "nll": 5.666740162424
+      },
+      {
+        "domain": "stories",
+        "id": "6c3c55bd7ef3abecd3f212a1aeb40dd8195f3dfb1b26b54f5c2813c4e71a7487.2",
+        "prompt": "nely fish named Sam. He lived in a big, blue sea.",
+        "target": " Bob",
+        "nll": 7.017355053755
+      },
+      {
+        "domain": "stories",
+        "id": "6c3c55bd7ef3abecd3f212a1aeb40dd8195f3dfb1b26b54f5c2813c4e71a7487.3",
+        "prompt": "nely fish named Sam. He lived in a big, blue sea.",
+        "target": " Sam",
+        "nll": 5.622737785522
+      }
+    ],
+    "correct": 1,
+    "interaction": 1.0694189650759993
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "1356937fd68d18b4ebaad8d9635a628e55cf98ec0aa2bb39b7030ee31fb1d00b.0",
+        "prompt": " little boy named Tim and his dad were fixing a broken toy car.",
+        "target": " Tim",
+        "nll": 3.180355241476
+      },
+      {
+        "domain": "stories",
+        "id": "1356937fd68d18b4ebaad8d9635a628e55cf98ec0aa2bb39b7030ee31fb1d00b.1",
+        "prompt": " little boy named Tim and his dad were fixing a broken toy car.",
+        "target": " Bob",
+        "nll": 6.428967868031
+      },
+      {
+        "domain": "stories",
+        "id": "1356937fd68d18b4ebaad8d9635a628e55cf98ec0aa2bb39b7030ee31fb1d00b.2",
+        "prompt": " little boy named Bob and his dad were fixing a broken toy car.",
+        "target": " Tim",
+        "nll": 3.199139636278
+      },
+      {
+        "domain": "stories",
+        "id": "1356937fd68d18b4ebaad8d9635a628e55cf98ec0aa2bb39b7030ee31fb1d00b.3",
+        "prompt": " little boy named Bob and his dad were fixing a broken toy car.",
+        "target": " Bob",
+        "nll": 5.383105530444
+      }
+    ],
+    "correct": 1,
+    "interaction": 1.064646732388999
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "fc8db4a999286199141933225c33de5c8284cbd163751aa4f55b37109ac653fb.0",
+        "prompt": " Tim went for a walk with his mom. They saw a big cave.",
+        "target": " Tim",
+        "nll": 3.044029033731
+      },
+      {
+        "domain": "stories",
+        "id": "fc8db4a999286199141933225c33de5c8284cbd163751aa4f55b37109ac653fb.1",
+        "prompt": " Tim went for a walk with his mom. They saw a big cave.",
+        "target": " Sara",
+        "nll": 7.277584355092
+      },
+      {
+        "domain": "stories",
+        "id": "fc8db4a999286199141933225c33de5c8284cbd163751aa4f55b37109ac653fb.2",
+        "prompt": " Sara went for a walk with his mom. They saw a big cave.",
+        "target": " Tim",
+        "nll": 4.09756397005
+      },
+      {
+        "domain": "stories",
+        "id": "fc8db4a999286199141933225c33de5c8284cbd163751aa4f55b37109ac653fb.3",
+        "prompt": " Sara went for a walk with his mom. They saw a big cave.",
+        "target": " Sara",
+        "nll": 4.42764173199
+      }
+    ],
+    "correct": 1,
+    "interaction": 3.903477559421
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "d9fa944ee4798eebf360f8cbe51ee016d2c76c060aaa34f8c81d766b31a535f9.0",
+        "prompt": ", Tim saw an old lady. She was looking for milk too.",
+        "target": " Tim",
+        "nll": 3.036124800778
+      },
+      {
+        "domain": "stories",
+        "id": "d9fa944ee4798eebf360f8cbe51ee016d2c76c060aaa34f8c81d766b31a535f9.1",
+        "prompt": ", Tim saw an old lady. She was looking for milk too.",
+        "target": " Lucy",
+        "nll": 5.7857692534
+      },
+      {
+        "domain": "stories",
+        "id": "d9fa944ee4798eebf360f8cbe51ee016d2c76c060aaa34f8c81d766b31a535f9.2",
+        "prompt": ", Lucy saw an old lady. She was looking for milk too.",
+        "target": " Tim",
+        "nll": 4.089445369494
+      },
+      {
+        "domain": "stories",
+        "id": "d9fa944ee4798eebf360f8cbe51ee016d2c76c060aaa34f8c81d766b31a535f9.3",
+        "prompt": ", Lucy saw an old lady. She was looking for milk too.",
+        "target": " Lucy",
+        "nll": 4.717018004325
+      }
+    ],
+    "correct": 1,
+    "interaction": 2.1220718177909994
+  },
+  {
+    "rows": [
+      {
+        "domain": "stories",
+        "id": "bd8af46ad01bcaf84ef8727ac6d47684745ec08b494f335d462d3358f1c95713.0",
+        "prompt": " Max found a strange thing in the yard. It was a skull.",
+        "target": " Max",
+        "nll": 5.549370235519
+      },
+      {
+        "domain": "stories",
+        "id": "bd8af46ad01bcaf84ef8727ac6d47684745ec08b494f335d462d3358f1c95713.1",
+        "prompt": " Max found a strange thing in the yard. It was a skull.",
+        "target": " Tom",
+        "nll": 4.223545020794
+      },
+      {
+        "domain": "stories",
+        "id": "bd8af46ad01bcaf84ef8727ac6d47684745ec08b494f335d462d3358f1c95713.2",
+        "prompt": " Tom found a strange thing in the yard. It was a skull.",
+        "target": " Max",
+        "nll": 5.5493081281
+      },
+      {
+        "domain": "stories",
+        "id": "bd8af46ad01bcaf84ef8727ac6d47684745ec08b494f335d462d3358f1c95713.3",
+        "prompt": " Tom found a strange thing in the yard. It was a skull.",
+        "target": " Tom",
+        "nll": 4.223482913376
+      }
+    ],
+    "correct": 1,
+    "interaction": -1.000088900582341e-12
+  }
+]

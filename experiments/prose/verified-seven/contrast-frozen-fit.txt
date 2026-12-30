@@ -1,0 +1,10 @@
+step 0 1s train NaN val 3.1819 flips/step 0
+step 14 14s train 2.1053 val 3.1819 flips/step 0
+step 28 27s train 2.1239 val 3.1819 flips/step 0
+step 42 39s train 2.1267 val 3.1819 flips/step 0
+step 56 52s train 2.2671 val 3.1819 flips/step 0
+step 70 63s train 2.0103 val 3.1819 flips/step 0
+step 84 74s train 2.0581 val 3.1819 flips/step 0
+step 98 84s train 2.1638 val 3.1819 flips/step 0
+verified layer proposals: 0 accepted, 0 rejected
+89.22 127.17 1800720
