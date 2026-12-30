@@ -338,15 +338,16 @@ def eval_all_tools(model, tok: Tokenizer, use_tools: bool, device):
             else:
                 ctx = p_ids + [SP["<|ans|>"]]
 
-            # Score exact answer NLL & greedy exact-match!
-            full = ctx + ans_toks
+            # Score exact answer NLL (target bytes) & greedy exact-match including terminating <|eos|>!
+            ans_eos = ans_toks + [SP["<|eos|>"]]
+            full = ctx + ans_eos
             x = torch.tensor([full[-160:-1]], dtype=torch.long, device=device)
             with torch.amp.autocast("cuda", dtype=torch.float16):
                 lg = model(x)[0].float()
-            L_a = len(ans_toks)
-            ans_lg = lg[-L_a:]
-            tot_nll += F.cross_entropy(ans_lg, torch.tensor(ans_toks, device=device), reduction="sum").item()
-            if ans_lg.argmax(dim=-1).tolist() == ans_toks:
+            L_e = len(ans_eos)
+            ans_lg = lg[-L_e:]
+            tot_nll += F.cross_entropy(ans_lg[:-1], torch.tensor(ans_toks, device=device), reduction="sum").item()
+            if ans_lg.argmax(dim=-1).tolist() == ans_eos:
                 ok += 1
 
         per_tool[tname] = {
