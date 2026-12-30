@@ -193,20 +193,54 @@ const $ = (id) => document.getElementById(id);
 let runner = null, tokenizer = null, tok21m = null, tokDemo = null, stopFlag = false, currentVocab = 8192;
 
 const SP = { EVAL: 8192, END_EVAL: 8193, RESULT: 8194, END_RESULT: 8195, ANS: 8196, EOS: 8197 };
-const BLOCKED_JS = /\b(window|document|globalThis|self|fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|cookie|navigator|location|alert|confirm|prompt|Function|eval|import|require|process|constructor|__proto__|prototype)\b/;
+
+// Isolated opaque-origin iframe sandbox (no parent DOM, cookies, storage, or same-origin access)
+const SANDBOX_SRCDOC = `<!doctype html><script>
+window.addEventListener('message', (e) => {
+  const { id, expr, ctx } = e.data || {};
+  const t0 = performance.now();
+  try {
+    const fn = new Function('ctx', "'use strict'; return (" + expr + ");");
+    const val = fn(ctx);
+    const out = Array.isArray(val) ? val.join(',') : String(val);
+    parent.postMessage({ id, ok: true, out: out.slice(0, 120), ms: performance.now() - t0 }, '*');
+  } catch (_) {
+    parent.postMessage({ id, ok: false, out: 'ERR', ms: performance.now() - t0 }, '*');
+  }
+});
+<\/script>`;
+
+let sandboxFrame = null, sandboxSeq = 0;
+function ensureSandbox() {
+  if (sandboxFrame) return sandboxFrame;
+  const f = document.createElement('iframe');
+  f.setAttribute('sandbox', 'allow-scripts');
+  f.style.display = 'none';
+  f.srcdoc = SANDBOX_SRCDOC;
+  document.body.appendChild(f);
+  sandboxFrame = f;
+  return f;
+}
 
 function safeEvalJS(expr, ctx) {
   const s = expr.trim();
-  if (!s || s.length > 200 || BLOCKED_JS.test(s)) return { ok: false, out: 'ERR', ms: 0 };
-  const t0 = performance.now();
-  try {
-    const fn = new Function('ctx', `'use strict'; return (${s});`);
-    const val = fn(ctx);
-    const out = Array.isArray(val) ? val.join(',') : String(val);
-    return { ok: true, out: out.slice(0, 120), ms: performance.now() - t0 };
-  } catch (e) {
-    return { ok: false, out: 'ERR', ms: performance.now() - t0 };
-  }
+  if (!s || s.length > 200) return Promise.resolve({ ok: false, out: 'ERR', ms: 0 });
+  const frame = ensureSandbox();
+  const id = ++sandboxSeq;
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      window.removeEventListener('message', onMsg);
+      resolve({ ok: false, out: 'ERR', ms: 100 });
+    }, 100);
+    function onMsg(e) {
+      if (e.source !== frame.contentWindow || !e.data || e.data.id !== id) return;
+      clearTimeout(timer);
+      window.removeEventListener('message', onMsg);
+      resolve({ ok: e.data.ok, out: e.data.out, ms: e.data.ms });
+    }
+    window.addEventListener('message', onMsg);
+    frame.contentWindow.postMessage({ id, expr: s, ctx }, '*');
+  });
 }
 
 function renderTokens(el, ids, tok) {
@@ -349,7 +383,7 @@ $('btnGen').addEventListener('click', async () => {
       if (inEval && nextId === SP.END_EVAL) {
         inEval = false;
         const expr = tokenizer.decode(evalBuf);
-        const ev = safeEvalJS(expr, prompt);
+        const ev = await safeEvalJS(expr, prompt);
         evalCalls++;
         lastEvalMs = ev.ms;
         const resIds = tokenizer.encode(ev.out);
