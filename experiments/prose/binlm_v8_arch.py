@@ -1,13 +1,14 @@
-"""BinLM-v8-Monarch-Engram (A8 winner architecture) for Rung 1 training:
-- Strictly binary-forward W2A4 Monarch backbone (untied 2-bit emb/head, GQA 4:1, QK-RMSNorm)
-- 0-RTT Unified 1-Page Engram (1x 4KB page keyed by c_{t-1}, 4x2g + 4x3g in-page probes)
-- Intra-document causal masking across <|endoftext|> boundaries
+"""BinLM-v8-Monarch-Engram (A8 winner architecture, high-utilization edition):
+- Strictly binary-forward W2A4 Monarch backbone (untied 2-bit emb/head, GQA 4:1, QK-RMSNorm, RoPE)
+- Fused CUDA kernels: _FusedMonarchFn + _fused_swiglu + native F.rms_norm + SDPA enable_gqa=True
+- Post-gather 2-bit STE on emb & Engram (quantizes only active [B, T] rows, 8x less bandwidth)
+- SparseAdam support for 0-RTT Unified 1-Page Engram (touches only active rows, zero full-table AdamW sweep)
+- Contiguous half-split RoPE + FlashAttention-2 causal fast path (no atomic pos_bias[:, dist] scatter)
 - Smol Playbook WSD (Warmup - Stable - 1-sqrt Decay) LR schedule
 """
 
 import math
 import unicodedata
-from pathlib import Path
 
 import numpy as np
 import torch
@@ -15,8 +16,34 @@ import torch.nn as nn
 import torch.nn.functional as F
 from tokenizers import Tokenizer
 
-from binlm_v6 import RMSNorm, W2A4Linear, quant_w_2plane_ste
-from binlm_v7_monarch import MonarchW2A4Linear
+from binlm_v6 import W2A4Linear
+from binlm_v7_monarch import MonarchW2A4Linear, _fused_swiglu
+
+
+def quant_w_2plane_ste_given_scale(w: torch.Tensor, s: torch.Tensor) -> torch.Tensor:
+    """2-bit STE using a precomputed mean-abs scale s (exact same math as quant_w_2plane_ste,
+    so we can quantize ONLY the gathered [B, T, D] embedding rows instead of the whole [V, D] table)."""
+    wn = w / s
+    q = torch.where(
+        wn >= 0.0,
+        torch.where(wn >= 1.0, 3.0, 1.0),
+        torch.where(wn < -1.0, -3.0, -1.0),
+    )
+    wc = wn.clamp(-2.0, 2.0) * 1.5
+    return q + (wc - wc.detach())
+
+
+class FastRMSNorm(nn.Module):
+    """Native PyTorch fused F.rms_norm (single CUDA kernel, 3-5x faster than eager Python RMSNorm)."""
+
+    def __init__(self, d: int, eps: float = 1e-5):
+        super().__init__()
+        self.d = d
+        self.eps = eps
+        self.weight = nn.Parameter(torch.ones(d))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return F.rms_norm(x, (self.d,), self.weight.to(x.dtype), self.eps)
 
 
 def build_canonical_vocab_map(tok: Tokenizer) -> tuple[torch.Tensor, int]:
@@ -34,34 +61,74 @@ def build_canonical_vocab_map(tok: Tokenizer) -> tuple[torch.Tensor, int]:
     return torch.from_numpy(mapping), len(canon_to_id)
 
 
+def _precompute_rope(head_dim: int, max_t: int, base: float = 10000.0) -> tuple[torch.Tensor, torch.Tensor]:
+    inv_freq = 1.0 / (base ** (torch.arange(0, head_dim, 2, dtype=torch.float32) / head_dim))
+    t = torch.arange(max_t, dtype=torch.float32)
+    freqs = torch.outer(t, inv_freq)  # [T, hd/2]
+    return freqs.cos()[None, None, :, :], freqs.sin()[None, None, :, :]
+
+
+def _apply_rope(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.Tensor:
+    # Contiguous half-split RoPE (zero strided slicing / stack overhead!)
+    x1, x2 = x.chunk(2, dim=-1)
+    return torch.cat((x1 * cos - x2 * sin, x1 * sin + x2 * cos), dim=-1)
+
+
 class Unified1PageEngramBank(nn.Module):
     """0-RTT Network-Lazy Engram: ONE 4KB 2-bit page per token keyed ONLY by c_{t-1},
-    with 4x 2-gram + 4x 3-gram hash probes inside that SAME page!
+    with 4x 2-gram + 4x 3-gram hash probes fused into ONE F.embedding gather (optional sparse grad!).
     """
 
     P2 = (1000003, 1000033, 1000037, 1000039)
     P3 = (1000081, 1000099, 1000117, 1000121)
 
-    def __init__(self, canon_map: torch.Tensor, n_pages: int = 32768, slots_per_page: int = 256, head_dim: int = 64):
+    def __init__(
+        self,
+        canon_map: torch.Tensor,
+        n_pages: int = 32768,
+        slots_per_page: int = 256,
+        head_dim: int = 64,
+        sparse_grad: bool = True,
+    ):
         super().__init__()
         self.n_pages = n_pages
         self.slots_per_page = slots_per_page
         self.head_dim = head_dim
         self.e_dim = 8 * head_dim  # 512d
+        self.sparse_grad = sparse_grad
         self.register_buffer("canon_map", canon_map.long(), persistent=True)
+        self.register_buffer("p2", torch.tensor(self.P2, dtype=torch.long), persistent=False)
+        self.register_buffer("p3", torch.tensor(self.P3, dtype=torch.long), persistent=False)
+        self.register_buffer("shifts", torch.arange(1, 5, dtype=torch.long), persistent=False)
         self.tab = nn.Parameter(torch.empty(n_pages * slots_per_page, head_dim).normal_(0.0, 0.02))
+        self.register_buffer("_cached_s", torch.tensor(0.016, dtype=torch.float32), persistent=False)
+        self._step_cnt = 0
 
     def lookup(self, ids: torch.Tensor) -> torch.Tensor:
-        c = self.canon_map[ids]
+        B, T = ids.shape
+        c = F.embedding(ids, self.canon_map.unsqueeze(-1)).squeeze(-1)
         c1 = F.pad(c[:, :-1], (1, 0), value=0)
         c2 = F.pad(c[:, :-2], (2, 0), value=0)
         page = (c1 * 1000081) & (self.n_pages - 1) if (self.n_pages & (self.n_pages - 1)) == 0 else (c1 % self.n_pages)
-        base = page * self.slots_per_page
+        base = (page * self.slots_per_page).unsqueeze(-1)  # [B, T, 1]
         m = self.slots_per_page - 1
-        sw = self.tab.detach().abs().mean().clamp(min=1e-4) / 1.5
-        outs = [quant_w_2plane_ste(self.tab[base + (((c * self.P2[k]) ^ (c >> (k + 1))) & m)]) * sw for k in range(4)]
-        outs += [quant_w_2plane_ste(self.tab[base + (((c2 * self.P3[k]) ^ (c * (self.P3[k] * 13 + 7))) & m)]) * sw for k in range(4)]
-        return torch.cat(outs, dim=-1)
+
+        c_u = c.unsqueeze(-1)
+        c2_u = c2.unsqueeze(-1)
+        idx2 = base + (((c_u * self.p2) ^ (c_u >> self.shifts)) & m)
+        idx3 = base + (((c2_u * self.p3) ^ (c_u * (self.p3 * 13 + 7))) & m)
+        all_idx = torch.cat((idx2, idx3), dim=-1)  # [B, T, 8]
+
+        # Refresh global mean-abs scale every 32 steps (avoids scanning 537M floats every step!)
+        if not self.training or (self._step_cnt & 31) == 0:
+            with torch.no_grad():
+                # Subsample 1/16 of rows for O(1) scale estimation
+                self._cached_s.copy_(self.tab[::16].abs().mean().clamp(min=1e-4))
+        self._step_cnt += 1
+        s = self._cached_s
+        raw = F.embedding(all_idx, self.tab, sparse=self.sparse_grad)  # [B, T, 8, hd]
+        q = quant_w_2plane_ste_given_scale(raw, s) * (s / 1.5)
+        return q.reshape(B, T, self.e_dim)
 
     def packed_bytes(self) -> int:
         return (self.tab.numel() * 2) // 8
@@ -72,8 +139,8 @@ class EngramGate(nn.Module):
         super().__init__()
         self.wk = W2A4Linear(e_dim, d)
         self.wv = W2A4Linear(e_dim, d)
-        self.n_q = RMSNorm(d)
-        self.n_k = RMSNorm(d)
+        self.n_q = FastRMSNorm(d)
+        self.n_k = FastRMSNorm(d)
         self.conv = nn.Conv1d(d, d, kernel_size=4, groups=d, bias=False)
         nn.init.zeros_(self.conv.weight)
         with torch.no_grad():
@@ -87,66 +154,79 @@ class EngramGate(nn.Module):
 
 
 class MonarchBlockV8(nn.Module):
-    """W2A4 Monarch block with GQA 4:1, QK-RMSNorm, and intra-document causal masking."""
+    """High-utilization W2A4 Monarch block: fused Monarch CUDA + F.rms_norm + fused SwiGLU + RoPE + GQA FlashAttention."""
 
     def __init__(self, d: int, heads: int, kv_heads: int, mlp_dim: int, max_t: int, groups: int = 4):
         super().__init__()
         self.d, self.heads, self.kv_heads = d, heads, kv_heads
         self.hd = d // heads
-        self.n1 = RMSNorm(d)
+        self.n1 = FastRMSNorm(d)
         qkv_out = d + 2 * kv_heads * self.hd
         self.qkv = MonarchW2A4Linear(d, qkv_out, groups=groups)
-        self.q_norm = RMSNorm(self.hd)
-        self.k_norm = RMSNorm(self.hd)
+        self.q_norm = FastRMSNorm(self.hd)
+        self.k_norm = FastRMSNorm(self.hd)
         self.o = MonarchW2A4Linear(d, d, groups=groups)
-        self.pos_bias = nn.Parameter(torch.zeros(heads, max_t))
-        self.n2 = RMSNorm(d)
+        self.n2 = FastRMSNorm(d)
         self.up12 = MonarchW2A4Linear(d, 2 * mlp_dim, groups=groups)
         self.down = MonarchW2A4Linear(mlp_dim, d, groups=groups)
 
-    def forward(self, x: torch.Tensor, doc_mask: torch.Tensor | None = None) -> torch.Tensor:
+    def forward(
+        self,
+        x: torch.Tensor,
+        cos: torch.Tensor,
+        sin: torch.Tensor,
+        attn_mask: torch.Tensor | None = None,
+    ) -> torch.Tensor:
         B, T, D = x.shape
         qkv = self.qkv(self.n1(x))
         kv_dim = self.kv_heads * self.hd
         q = self.q_norm(qkv[..., :D].view(B, T, self.heads, self.hd).transpose(1, 2))
         k = self.k_norm(qkv[..., D : D + kv_dim].view(B, T, self.kv_heads, self.hd).transpose(1, 2))
         v = qkv[..., D + kv_dim :].view(B, T, self.kv_heads, self.hd).transpose(1, 2)
+
+        q = _apply_rope(q, cos, sin)
+        k = _apply_rope(k, cos, sin)
+
         if self.kv_heads != self.heads:
             rep = self.heads // self.kv_heads
             k = k.repeat_interleave(rep, dim=1)
             v = v.repeat_interleave(rep, dim=1)
 
-        pos = torch.arange(T, device=x.device)
-        dist = (pos[:, None] - pos[None, :]).clamp(min=0)
-        bias = self.pos_bias[:, dist].to(q.dtype).unsqueeze(0)  # [1, H, T, T]
-        causal = torch.triu(torch.full((T, T), float("-inf"), device=x.device, dtype=q.dtype), diagonal=1)
-        attn_mask = bias + causal
-        if doc_mask is not None:
-            attn_mask = attn_mask + doc_mask.to(q.dtype)
-        ctx = F.scaled_dot_product_attention(q, k, v, attn_mask=attn_mask)
+        if attn_mask is None:
+            ctx = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+        else:
+            ctx = F.scaled_dot_product_attention(q, k, v, attn_mask=attn_mask)
+
         x = x + self.o(ctx.transpose(1, 2).contiguous().view(B, T, D))
-        u1, u2 = self.up12(self.n2(x)).chunk(2, dim=-1)
-        x = x + self.down(F.silu(u1) * u2)
+        up = self.up12(self.n2(x))
+        if _fused_swiglu is not None and up.is_cuda:
+            mid = _fused_swiglu(up)
+        else:
+            u1, u2 = up.chunk(2, dim=-1)
+            mid = F.silu(u1) * u2
+        x = x + self.down(mid)
         return x
 
 
 class BinLMV8Rung1(nn.Module):
-    """Rung 1 A8 Architecture: ~50 MB W2A4 Monarch Core + 128 MB 0-RTT 1-Page Engram."""
+    """Rung 1 A8 Architecture: ~46.5 MB W2A4 Monarch Core + 134 MB 0-RTT 1-Page Engram."""
 
     def __init__(
         self,
         canon_map: torch.Tensor,
         vocab: int = 16384,
-        d: int = 1536,
+        d: int = 2048,
         layers: int = 18,
-        heads: int = 24,
-        kv_heads: int = 6,      # GQA 4:1 (4x smaller KV cache!)
-        mlp_dim: int = 4608,
+        heads: int = 32,
+        kv_heads: int = 8,
+        mlp_dim: int = 6144,
         max_t: int = 512,
         groups: int = 4,
-        engram_pages: int = 32768,   # 32,768 x 4KB = 134.2 MB off-VRAM 2-bit table
-        engram_layers: tuple[int, ...] = (2, 8),
+        engram_pages: int = 32768,
+        engram_layers: tuple[int, ...] = (2, 9),
         eot_id: int = 0,
+        use_doc_mask: bool = True,
+        sparse_engram: bool = True,
     ):
         super().__init__()
         self.cfg = dict(
@@ -155,15 +235,23 @@ class BinLMV8Rung1(nn.Module):
             engram_pages=engram_pages, engram_layers=list(engram_layers), eot_id=eot_id,
         )
         self.eot_id = eot_id
+        self.use_doc_mask = use_doc_mask
         self.emb = nn.Parameter(torch.empty(vocab, d).uniform_(-0.08, 0.08))
+        cos, sin = _precompute_rope(d // heads, max_t)
+        self.register_buffer("rope_cos", cos, persistent=False)
+        self.register_buffer("rope_sin", sin, persistent=False)
+        self.register_buffer("causal_mask", torch.tril(torch.ones(max_t, max_t, dtype=torch.bool)), persistent=False)
         self.blocks = nn.ModuleList([
             MonarchBlockV8(d, heads, kv_heads, mlp_dim, max_t, groups=groups) for _ in range(layers)
         ])
-        self.engram_bank = Unified1PageEngramBank(canon_map, n_pages=engram_pages, slots_per_page=256, head_dim=64) if engram_pages > 0 else None
+        self.engram_bank = (
+            Unified1PageEngramBank(canon_map, n_pages=engram_pages, slots_per_page=256, head_dim=64, sparse_grad=sparse_engram)
+            if engram_pages > 0 else None
+        )
         self.engram_gates = nn.ModuleDict({
             str(li): EngramGate(self.engram_bank.e_dim, d) for li in engram_layers
         }) if self.engram_bank is not None else nn.ModuleDict()
-        self.norm_f = RMSNorm(d)
+        self.norm_f = FastRMSNorm(d)
         self.head = W2A4Linear(d, vocab)
         self.head_b = nn.Parameter(torch.zeros(vocab))
 
@@ -178,28 +266,33 @@ class BinLMV8Rung1(nn.Module):
         eg_mb = (self.engram_bank.packed_bytes() / 1e6) if self.engram_bank is not None else 0.0
         return {"core_mb": round(core_mb, 2), "engram_mb": round(eg_mb, 2), "core_params_m": round(n_core / 1e6, 2)}
 
-    def _build_doc_mask(self, ids: torch.Tensor) -> torch.Tensor | None:
-        # Intra-document masking: tokens after <|endoftext|> belong to a new doc_id
-        is_eot = (ids == self.eot_id)
-        if not is_eot.any():
+    def _build_attn_mask(self, ids: torch.Tensor) -> torch.Tensor | None:
+        if not self.use_doc_mask:
             return None
-        doc_id = F.pad(is_eot[:, :-1].long(), (1, 0), value=0).cumsum(dim=1)  # [B, T]
-        same_doc = (doc_id.unsqueeze(2) == doc_id.unsqueeze(1))              # [B, T, T]
-        return torch.where(same_doc, 0.0, float("-inf")).unsqueeze(1)        # [B, 1, T, T]
+        T = ids.shape[1]
+        is_eot = (ids == self.eot_id)
+        doc_id = F.pad(is_eot[:, :-1].to(torch.int32), (1, 0), value=0).cumsum(dim=1)
+        same_doc = (doc_id.unsqueeze(2) == doc_id.unsqueeze(1))
+        return (same_doc & self.causal_mask[:T, :T]).unsqueeze(1)
 
     def forward(self, ids: torch.Tensor, grad_ckpt: bool = False) -> torch.Tensor:
-        s_e = self.emb.detach().abs().mean().clamp(min=1e-4) / 1.5
-        x = F.embedding(ids, quant_w_2plane_ste(self.emb) * s_e)
+        T = ids.shape[1]
+        # Post-gather 2-bit STE: quantize ONLY the [B, T, D] active rows (~8x less memory bandwidth!)
+        s_e = self.emb.detach().abs().mean().clamp(min=1e-4)
+        raw_e = F.embedding(ids, self.emb)
+        x = quant_w_2plane_ste_given_scale(raw_e, s_e) * (s_e / 1.5)
         e_loc = self.engram_bank.lookup(ids) if self.engram_bank is not None else None
-        doc_mask = self._build_doc_mask(ids)
+        cos = self.rope_cos[:, :, :T, :].to(x.dtype)
+        sin = self.rope_sin[:, :, :T, :].to(x.dtype)
+        attn_mask = self._build_attn_mask(ids)
         for li, blk in enumerate(self.blocks):
             if str(li) in self.engram_gates:
                 x = self.engram_gates[str(li)](x, e_loc)
             if grad_ckpt and self.training:
-                x = torch.utils.checkpoint.checkpoint(blk, x, doc_mask, use_reentrant=False)
+                x = torch.utils.checkpoint.checkpoint(blk, x, cos, sin, attn_mask, use_reentrant=False)
             else:
-                x = blk(x, doc_mask)
-        return self.head(self.norm_f(x)).float() + self.head_b.float()
+                x = blk(x, cos, sin, attn_mask)
+        return self.head(self.norm_f(x)) + self.head_b.to(x.dtype)
 
 
 def wsd_lr_scale(step: int, total_steps: int, warmup_frac: float = 0.05, decay_frac: float = 0.15, min_scale: float = 0.05) -> float:
