@@ -66,8 +66,10 @@ class MonarchPageOperator(nn.Module):
 
         w1_raw = F.embedding(page, self.w1, sparse=self.sparse_grad)
         w2_raw = F.embedding(page, self.w2, sparse=self.sparse_grad)
-        q1 = (quant_w_2plane_ste_given_scale(w1_raw, self._s1) * (self._s1 / 1.5)).view(B, T, self.g, self.blk, self.blk).to(u.dtype)
-        q2 = (quant_w_2plane_ste_given_scale(w2_raw, self._s2) * (self._s2 / 1.5)).view(B, T, self.g, self.blk, self.blk).to(u.dtype)
+        s1 = self.w1[::16].detach().abs().mean().clamp(min=1e-4)
+        s2 = self.w2[::16].detach().abs().mean().clamp(min=1e-4)
+        q1 = (quant_w_2plane_ste_given_scale(w1_raw, s1) * (s1 / 1.5)).view(B, T, self.g, self.blk, self.blk).to(u.dtype)
+        q2 = (quant_w_2plane_ste_given_scale(w2_raw, s2) * (s2 / 1.5)).view(B, T, self.g, self.blk, self.blk).to(u.dtype)
 
         # Stage 1: block-diagonal matmul -> transpose permutation -> Stage 2
         ug = u.view(B, T, self.g, self.blk)
@@ -182,7 +184,7 @@ class Unified1PageEngramBank(nn.Module):
         idx3 = base + (((c2_u * self.p3) ^ (c_u * (self.p3 * 13 + 7))) & m)
         all_idx = torch.cat((idx2, idx3), dim=-1)  # [B, T, 8]
 
-        s = self._cached_s
+        s = self.tab[::16].detach().abs().mean().clamp(min=1e-4)
         raw = F.embedding(all_idx, self.tab, sparse=self.sparse_grad)  # [B, T, 8, hd]
         q = quant_w_2plane_ste_given_scale(raw, s) * (s / 1.5)
         return q.reshape(B, T, self.e_dim)
@@ -282,11 +284,12 @@ class BinLMV8Rung1(nn.Module):
         engram_pages: int = 32768,
         engram_layers: tuple[int, ...] = (2, 9),
         monarch_page_layer: int = 4,
-        use_b3_monarch: bool = True,
+        use_b3_monarch: bool = False,
         max_branches: int = 16,
         eot_id: int = 0,
         use_doc_mask: bool = True,
         sparse_engram: bool = False,
+        sparse_monarch: bool = False,
     ):
         super().__init__()
         self.cfg = dict(
@@ -320,7 +323,7 @@ class BinLMV8Rung1(nn.Module):
                 str(li): EngramGate(self.engram_bank.e_dim, d) for li in engram_layers
             })
             if use_b3_monarch:
-                self.monarch_op = MonarchPageOperator(canon_map, n_pages=engram_pages, d_op=128, g=4, sparse_grad=sparse_engram)
+                self.monarch_op = MonarchPageOperator(canon_map, n_pages=engram_pages, d_op=128, g=4, sparse_grad=sparse_monarch)
                 self.monarch_norm = FastRMSNorm(d)
                 self.monarch_in = W2A4Linear(d, 128)
                 self.monarch_out = W2A4Linear(128, d)
