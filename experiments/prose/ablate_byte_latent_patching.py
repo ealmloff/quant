@@ -64,7 +64,7 @@ class MonarchBlock(nn.Module):
 
     def forward(self, x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor, e_vec: torch.Tensor | None = None) -> torch.Tensor:
         if self.engram_gate is not None and e_vec is not None:
-            x = x + self.engram_gate(x, e_vec)
+            x = self.engram_gate(x, e_vec)
         B, T, D = x.shape
         h_in = self.n1(x)
         q = self.qn(self.wq(h_in).view(B, T, self.h, self.hd)).transpose(1, 2)
@@ -380,10 +380,10 @@ def train_and_eval():
     for name, use_eng in [("P1_BytePatch_L20", False), ("P2_BytePatch_Eng", True)]:
         torch.manual_seed(42)
         np.random.seed(42)
-        # L=19 gives ~4.00 MB packed core (exact match to P0's 3.90 MB!)
-        m = ByteLatentMonarchLM(patch_size=4, d_byte=256, d=640, L=19, h=10, kv_h=5, m=1920, g=4, use_byte_engram=use_eng).to(device)
+        # L=15 matches P0's 4.92 MB packed core (~4.82 MB packed)
+        m = ByteLatentMonarchLM(patch_size=4, d_byte=256, d=640, L=15, h=10, kv_h=5, m=1920, g=4, use_byte_engram=use_eng).to(device)
         off_mb = m.engram_bank.off_vram_mb() if use_eng else 0.0
-        print(f"{name} core packed_mb = {m.packed_mb():.2f} MB (L=19) + off_vram = {off_mb:.2f} MB", flush=True)
+        print(f"{name} core packed_mb = {m.packed_mb():.2f} MB (L=15) + off_vram = {off_mb:.2f} MB", flush=True)
         core_p = [p for n, p in m.named_parameters() if not n.startswith("engram_bank.")]
         mem_p = [p for n, p in m.named_parameters() if n.startswith("engram_bank.")]
         groups = [{"params": core_p, "lr": 1.8e-3, "weight_decay": 0.01}]
