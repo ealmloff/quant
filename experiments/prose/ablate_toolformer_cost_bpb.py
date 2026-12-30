@@ -337,7 +337,7 @@ def eval_model(model, tok, index, wiki_test, math_test, use_tools: bool, device,
                 do_calc = bool(pred_expr)
         if do_calc:
             m_calls += 1
-            c_ids = [SP["<|call|>"], SP["<|calc|>"]] + tok.encode(pred_expr).ids + [SP["<|end_call|>"]]
+            c_ids = dec if dec[-1] == SP["<|end_call|>"] else dec + [SP["<|end_call|>"]]
             try:
                 val = str(eval(pred_expr, {"__builtins__": {}}))
             except Exception:
