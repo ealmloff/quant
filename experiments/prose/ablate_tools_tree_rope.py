@@ -96,7 +96,7 @@ class TreeMonarchBlock(nn.Module):
         e_vec: torch.Tensor | None = None,
     ) -> torch.Tensor:
         if self.engram_gate is not None and e_vec is not None:
-            x = x + self.engram_gate(x, e_vec)
+            x = self.engram_gate(x, e_vec)
         B, T, D = x.shape
         h_in = self.n1(x)
         q = self.qn(self.wq(h_in).view(B, T, self.h, self.hd)).transpose(1, 2)
@@ -190,12 +190,23 @@ class TreeToolMonarchLM(nn.Module):
             sin = self.rope_sin[:T][None, None, :, :].to(x.dtype)
             mask = None
 
+        br_mask = None
+        if self.use_tree_rope and branch_ids is not None and (self.engram_bank is not None or self.monarch_op is not None):
+            # Mask Engram/Monarch outputs at the first 2 tokens of each parallel branch so c_{t-1}/c_{t-2} never read across sibling branches
+            br_prev = F.pad(branch_ids[:, :-1], (1, 0), value=0)
+            b0 = (branch_ids != br_prev) & (branch_ids > 0)
+            b1 = F.pad(b0[:, :-1], (1, 0), value=False)
+            br_mask = (~(b0 | b1)).unsqueeze(-1)
         e_vec = self.engram_bank.lookup(ids) if self.engram_bank is not None else None
+        if e_vec is not None and br_mask is not None:
+            e_vec = e_vec * br_mask.to(e_vec.dtype)
         for i, blk in enumerate(self.blocks):
             x = blk(x, cos, sin, attn_mask=mask, e_vec=e_vec)
             if self.monarch_op is not None and i == 2:
                 u = self.monarch_in(self.monarch_norm(x))
                 y = self.monarch_op.apply_page(ids, u)
+                if br_mask is not None:
+                    y = y * br_mask.to(y.dtype)
                 x = x + self.monarch_gate * self.monarch_out(y)
         return self.head(self.nf(x))
 
@@ -206,14 +217,20 @@ def _enc(tok: Tokenizer, s: str) -> list[int]:
     return tok.encode(s).ids
 
 
-def build_tool_call_sample(tok: Tokenizer, rng: random.Random, atomic: bool, mask_result: bool, seq_len: int):
-    """Generates a structured tool-calling episode: prompt -> tool call -> result -> grounded answer."""
+def build_tool_call_sample(tok: Tokenizer, rng: random.Random, atomic: bool, mask_result: bool, seq_len: int, split: str = "train"):
+    """Generates a structured tool-calling episode: prompt -> tool call -> result -> grounded answer.
+    Uses strictly disjoint entity/city/number ranges between split='train' and split='eval' (0% overlap).
+    """
     tool = rng.choice(TOOLS)
-    ent = rng.choice(ENTITIES)
+    ent_pool = ENTITIES[:16] if split == "train" else ENTITIES[16:]
+    city_pool = CITIES[:5] if split == "train" else CITIES[5:]
+    a_lo, a_hi = (10, 69) if split == "train" else (70, 95)
+    b_lo, b_hi = (10, 69) if split == "train" else (70, 95)
+    ent = rng.choice(ent_pool)
     metric = rng.choice(METRICS)
-    city = rng.choice(CITIES)
-    a = rng.randint(10, 95)
-    b = rng.randint(10, 95)
+    city = rng.choice(city_pool)
+    a = rng.randint(a_lo, a_hi)
+    b = rng.randint(b_lo, b_hi)
     unit = rng.choice(UNITS)
 
     if tool == "calc":
@@ -496,7 +513,7 @@ def eval_tasks(model: TreeToolMonarchLM, tok: Tokenizer, atomic: bool, device: t
     tc_ok = 0
     n_tc = 100
     for _ in range(n_tc):
-        seq, _, plen, gold_call, _ = build_tool_call_sample(tok, rng, atomic, True, 192)
+        seq, _, plen, gold_call, _ = build_tool_call_sample(tok, rng, atomic, True, 192, split="eval")
         x = torch.tensor([seq[: plen + len(gold_call)]], dtype=torch.long, device=device)
         with torch.amp.autocast("cuda", dtype=torch.float16):
             lg = model(x)
