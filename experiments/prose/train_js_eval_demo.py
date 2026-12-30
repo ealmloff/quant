@@ -69,8 +69,22 @@ def load_b7m_into_v7(b7m_path: Path, new_vocab: int = VOCAB) -> BinLMV7Monarch:
         c2 = (pk >> 4) & 3
         c3 = (pk >> 6) & 3
         codes = np.stack([c0, c1, c2, c3], axis=1).reshape(-1)[: int(np.prod(shape))]
-        q = (codes.astype(np.float32) * 2.0 - 3.0) * sw
-        return torch.from_numpy(q.reshape(shape))
+        q_int = codes.astype(np.float32) * 2.0 - 3.0  # in {-3, -1, +1, +3}
+        # Reconstruct latent weights so quant_w_2plane_ste reproduces exact q_int * sw:
+        # need mean(|w|) == 1.5 * sw, |w| < 1.5*sw where |q_int|==1, and |w| >= 1.5*sw where |q_int|==3.
+        s_target = 1.5 * sw
+        is_hi = np.abs(q_int) > 1.5
+        p_hi = float(is_hi.mean())
+        p_lo = 1.0 - p_hi
+        if 0.0 < p_hi < 1.0:
+            # Choose lo in (0, 1) and hi >= 1 such that p_lo*lo + p_hi*hi == 1.0
+            lo = min(0.65, max(0.05, (1.0 - 1.15 * p_hi) / p_lo)) if (1.0 - 1.15 * p_hi) > 0 else 0.05
+            hi = max(1.05, (1.0 - p_lo * lo) / p_hi)
+            mag = np.where(is_hi, hi, lo).astype(np.float32) * s_target
+        else:
+            mag = np.full_like(q_int, s_target)
+        w = np.sign(q_int) * mag
+        return torch.from_numpy(w.reshape(shape))
 
     def read_f32(shape: tuple[int, ...]) -> torch.Tensor:
         nonlocal off
@@ -160,11 +174,14 @@ def make_js_episode(rng: random.Random, split: str) -> dict:
             res = str(a + b - c)
             prompt = rng.choice([f"What is {a} + {b} - {c}?", f"Compute {a}+{b}-{c} ="])
         else:
-            p = rng.choice([5, 10, 15, 20, 25, 30, 40, 50])
-            a, _ = _pick_pair(rng, 11, 99, split)
-            x = a * 4
+            while True:
+                p = rng.choice([5, 10, 15, 20, 25, 30, 40, 50])
+                a = rng.randint(11, 99)
+                if (split == "eval") == ((p + a) % 7 == 0):
+                    break
+            x = a * 20
             expr = f"({p}/100)*{x}"
-            res = _js_num((p / 100.0) * x)
+            res = str((p * x) // 100)
             prompt = f"What is {p}% of {x}?"
         return {"kind": "arith", "prompt": prompt, "expr": expr, "res": res}
 
@@ -287,7 +304,7 @@ def eval_js_exact(model, tok, eval_eps, device):
         p_ids = tok.encode(ep["prompt"]).ids
         cur = list(p_ids)
         gen = []
-        for _ in range(44):
+        for _ in range(64):
             xp = torch.tensor([cur[-160:]], dtype=torch.long, device=device)
             with torch.amp.autocast("cuda", dtype=torch.float16):
                 nxt = int(model(xp)[0, -1].float().argmax().item())
