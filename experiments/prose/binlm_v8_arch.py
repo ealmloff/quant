@@ -226,7 +226,7 @@ class BinLMV8Rung1(nn.Module):
         engram_layers: tuple[int, ...] = (2, 9),
         eot_id: int = 0,
         use_doc_mask: bool = True,
-        sparse_engram: bool = True,
+        sparse_engram: bool = False,
     ):
         super().__init__()
         self.cfg = dict(
