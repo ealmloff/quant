@@ -95,7 +95,7 @@ LOG_KEYS_EV = ["zephyr", "cygnus", "orion", "lyra", "vega", "draco", "hydra", "c
 _SAFE_BUILTINS = {
     "sum": sum, "len": len, "min": min, "max": max, "sorted": sorted,
     "abs": abs, "round": round, "int": int, "float": float, "str": str,
-    "list": list, "set": set, "range": range, "enumerate": enumerate, "zip": zip,
+    "list": list, "set": set, "dict": dict, "range": range, "enumerate": enumerate, "zip": zip,
 }
 
 
@@ -272,7 +272,7 @@ def eval_prose(model, tok, docs, device):
         ids = tok.encode(text).ids
         if len(ids) < 8:
             continue
-        tb += len(text.encode("utf-8"))
+        tb += max(1, len(tok.decode(ids[1:]).encode("utf-8")))
         for st in range(0, len(ids) - 1, 160):
             ch = ids[st : st + 161]
             if len(ch) < 2:
