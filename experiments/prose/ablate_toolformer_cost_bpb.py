@@ -313,15 +313,35 @@ def eval_model(model, tok, index, wiki_test, math_test, use_tools: bool, device,
         ans_only = tok.encode(ans).ids
         tgt_bytes = len((pre + ans + suf).encode("utf-8"))
         do_calc = False
+        pred_expr = ""
         if use_tools:
-            xp = torch.tensor([p_ids], dtype=torch.long, device=device)
-            with torch.amp.autocast("cuda", dtype=torch.float16):
-                p_call = F.softmax(model(xp)[0, -1].float(), dim=-1)[SP["<|call|>"]].item()
-            do_calc = p_call >= call_thresh
+            # Autonomously decode <|call|> <|calc|> expr <|end_call|> (never supply gold expression!)
+            cur = list(p_ids)
+            dec = []
+            for _ in range(24):
+                xp = torch.tensor([cur[-160:]], dtype=torch.long, device=device)
+                with torch.amp.autocast("cuda", dtype=torch.float16):
+                    lg_step = model(xp)[0, -1].float()
+                if not dec:
+                    if F.softmax(lg_step, dim=-1)[SP["<|call|>"]].item() < call_thresh:
+                        break
+                    nxt = SP["<|call|>"]
+                else:
+                    nxt = int(lg_step.argmax().item())
+                dec.append(nxt)
+                cur.append(nxt)
+                if nxt == SP["<|end_call|>"]:
+                    break
+            if len(dec) >= 3 and dec[0] == SP["<|call|>"] and dec[1] == SP["<|calc|>"]:
+                pred_expr = tok.decode([t for t in dec[2:] if t < 8192]).strip()
+                do_calc = bool(pred_expr)
         if do_calc:
             m_calls += 1
-            c_ids = [SP["<|call|>"], SP["<|calc|>"]] + tok.encode(expr).ids + [SP["<|end_call|>"]]
-            val = str(eval(expr, {"__builtins__": {}}))
+            c_ids = [SP["<|call|>"], SP["<|calc|>"]] + tok.encode(pred_expr).ids + [SP["<|end_call|>"]]
+            try:
+                val = str(eval(pred_expr, {"__builtins__": {}}))
+            except Exception:
+                val = "ERR"
             r_ids = [SP["<|result|>"]] + tok.encode(val).ids + [SP["<|end_result|>"]]
             full = p_ids + c_ids + r_ids + a_ids
             x = torch.tensor([full[:-1]], dtype=torch.long, device=device)
@@ -382,13 +402,14 @@ def main():
     wiki_filtered = []
     kept_lookup, total_lookup = 0, 0
     for doc_id in range(1500):
-        ids = tok.encode(passages[doc_id]).ids[:120]
+        full_ids = tok.encode(passages[doc_id]).ids[:161]
+        ids = full_ids[:120]
         if len(ids) < 50:
-            wiki_filtered.append((ids[:161], [1] * len(ids[:161])))
+            wiki_filtered.append((full_ids, [1] * len(full_ids)))
             continue
         snip = index.lookup(tok.decode(ids[:24]), exclude_doc_id=doc_id, max_chars=110)
         if not snip:
-            wiki_filtered.append((ids[:161], [1] * len(ids[:161])))
+            wiki_filtered.append((full_ids, [1] * len(full_ids)))
             continue
         total_lookup += 1
         snip_ids = tok.encode(snip + "\n").ids[:30]
@@ -401,7 +422,7 @@ def main():
             lm = ([1] * 24 + [1] * len(c_ids) + [0] * len(r_ids) + [1] * len(ids[24:]))[:161]
             wiki_filtered.append((seq, lm))
         else:
-            wiki_filtered.append((ids[:161], [1] * len(ids[:161])))
+            wiki_filtered.append((full_ids, [1] * len(full_ids)))
 
     math_filtered = []
     kept_calc = 0
