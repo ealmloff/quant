@@ -194,9 +194,11 @@ let runner = null, tokenizer = null, tok21m = null, tokDemo = null, stopFlag = f
 
 const SP = { EVAL: 8192, END_EVAL: 8193, RESULT: 8194, END_RESULT: 8195, ANS: 8196, EOS: 8197 };
 
-// Isolated opaque-origin iframe sandbox (no parent DOM, cookies, storage, or same-origin access)
-const SANDBOX_SRCDOC = `<!doctype html><script>
+// Isolated opaque-origin iframe sandbox: strict CSP blocks all outbound network requests,
+// and only accepts messages directly from parent (no DOM, cookie, storage, or network access).
+const SANDBOX_SRCDOC = `<!doctype html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; connect-src 'none'; img-src 'none'; frame-src 'none';"></head><script>
 window.addEventListener('message', (e) => {
+  if (e.source !== parent) return;
   const { id, expr, ctx } = e.data || {};
   const t0 = performance.now();
   try {
@@ -210,22 +212,25 @@ window.addEventListener('message', (e) => {
 });
 <\/script>`;
 
-let sandboxFrame = null, sandboxSeq = 0;
+let sandboxFrame = null, sandboxReady = null, sandboxSeq = 0;
 function ensureSandbox() {
-  if (sandboxFrame) return sandboxFrame;
-  const f = document.createElement('iframe');
-  f.setAttribute('sandbox', 'allow-scripts');
-  f.style.display = 'none';
-  f.srcdoc = SANDBOX_SRCDOC;
-  document.body.appendChild(f);
-  sandboxFrame = f;
-  return f;
+  if (sandboxReady) return sandboxReady;
+  sandboxReady = new Promise((resolve) => {
+    const f = document.createElement('iframe');
+    f.setAttribute('sandbox', 'allow-scripts');
+    f.style.display = 'none';
+    f.addEventListener('load', () => resolve(f), { once: true });
+    f.srcdoc = SANDBOX_SRCDOC;
+    document.body.appendChild(f);
+    sandboxFrame = f;
+  });
+  return sandboxReady;
 }
 
-function safeEvalJS(expr, ctx) {
+async function safeEvalJS(expr, ctx) {
   const s = expr.trim();
-  if (!s || s.length > 200) return Promise.resolve({ ok: false, out: 'ERR', ms: 0 });
-  const frame = ensureSandbox();
+  if (!s || s.length > 200) return { ok: false, out: 'ERR', ms: 0 };
+  const frame = await ensureSandbox();
   const id = ++sandboxSeq;
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
