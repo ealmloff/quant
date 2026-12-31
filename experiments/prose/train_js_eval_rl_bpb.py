@@ -407,15 +407,22 @@ def main():
                 continue
             expr = tok.decode([t for t in gen[1:-1] if t < 8192]).strip()
             ok, out, ms = run_js(expr)
-            r_ids = [SP["<|result|>"]] + tok.encode(out).ids[:16] + [SP["<|end_result|>"]]
-            # Same-length/same-magnitude counterfactual dummy (shift digits +3 mod 10) so
-            # wrong numbers of the same scale get b_null ~= b_tool (zero magnitude/sign leak!).
+            out_toks = tok.encode(out).ids[:16]
+            r_ids = [SP["<|result|>"]] + out_toks + [SP["<|end_result|>"]]
+            # Same-token-length counterfactual dummy (shift ASCII digits +3 mod 10, then match
+            # exact BPE token count to out_toks so continuation positions never shift!).
             dummy_out = "".join(
                 str((int(ch) + 3) % 10) if ("0" <= ch <= "9") else ch for ch in out
             )
             if dummy_out == out:
                 dummy_out = out[::-1] if out[::-1] != out else "ERR"
-            r_null = [SP["<|result|>"]] + tok.encode(dummy_out).ids[:16] + [SP["<|end_result|>"]]
+            null_toks = tok.encode(dummy_out).ids[: len(out_toks)]
+            if len(null_toks) < len(out_toks):
+                pad_tok = tok.encode("7").ids[0]
+                null_toks = null_toks + [pad_tok] * (len(out_toks) - len(null_toks))
+            if out_toks and null_toks == out_toks:
+                null_toks = null_toks[:-1] + [(out_toks[-1] + 1) % 8192]
+            r_null = [SP["<|result|>"]] + null_toks + [SP["<|end_result|>"]]
             eval_meta.append((idx, gen, r_ids, ok, ms, f_open, f_close))
             score_seqs.append((p_ids + gen + r_ids, c_ids_rew))
             score_seqs.append((p_ids + gen + r_null, c_ids_rew))
