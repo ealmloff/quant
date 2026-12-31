@@ -77,18 +77,10 @@ def make_quickjs_runner():
             return False, "ERR", 0.0
         t0 = time.perf_counter()
         try:
-            val = ctx.eval(f"(() => {{ 'use strict'; return ({s}); }})()")
+            out = str(ctx.eval(
+                f"(() => {{ 'use strict'; const v = ({s}); return Array.isArray(v) ? v.join(',') : String(v); }})()"
+            ))
             ms = (time.perf_counter() - t0) * 1000.0
-            if isinstance(val, quickjs.Object):
-                out = str(ctx.eval(f"(() => {{ const v = ({s}); return Array.isArray(v) ? v.join(',') : String(v); }})()"))
-            elif isinstance(val, bool):
-                out = "true" if val else "false"
-            elif val is None:
-                out = "null"
-            elif isinstance(val, float) and val.is_integer():
-                out = str(int(val))
-            else:
-                out = str(val)
             return True, out[:80], ms
         except Exception:
             return False, "ERR", (time.perf_counter() - t0) * 1000.0
@@ -147,11 +139,10 @@ def continuation_bits(model, prefix_ids: list[int], cont_ids: list[int], device)
 
 
 @torch.no_grad()
-def sample_eval_rollout(model, tok: Tokenizer, prefix_ids: list[int], device, temp: float = 0.8, max_expr_toks: int = 36) -> list[int]:
-    """Sample a candidate <|eval|> ... <|end_eval|> rollout (or empty [] if model skips eval)."""
+def sample_eval_rollout(model, tok: Tokenizer, prefix_ids: list[int], device, temp: float = 0.8, max_expr_toks: int = 36) -> tuple[list[int], bool, bool]:
+    """Sample a candidate <|eval|> ... <|end_eval|> rollout -> (tokens, forced_open, forced_close)."""
     model.eval()
     cur = list(prefix_ids[-180:])
-    # Force-allow either <|eval|> or natural continuation on token 0
     x0 = torch.tensor([cur], dtype=torch.long, device=device)
     with torch.amp.autocast("cuda", dtype=torch.float16):
         lg0 = model(x0)[0, -1].float()
@@ -161,7 +152,7 @@ def sample_eval_rollout(model, tok: Tokenizer, prefix_ids: list[int], device, te
         probs = F.softmax(lg0 / temp, dim=-1)
         first = int(torch.multinomial(probs, 1).item())
     if first != SP["<|eval|>"]:
-        return []
+        return [], False, False
 
     gen = [SP["<|eval|>"]]
     cur.append(SP["<|eval|>"])
@@ -169,7 +160,6 @@ def sample_eval_rollout(model, tok: Tokenizer, prefix_ids: list[int], device, te
         xp = torch.tensor([cur[-220:]], dtype=torch.long, device=device)
         with torch.amp.autocast("cuda", dtype=torch.float16):
             lg = model(xp)[0, -1].float()
-        # Prevent nested <|eval|> / <|result|> inside an expression
         lg[SP["<|eval|>"]] = -1e9
         lg[SP["<|result|>"]] = -1e9
         lg[SP["<|end_result|>"]] = -1e9
@@ -181,15 +171,14 @@ def sample_eval_rollout(model, tok: Tokenizer, prefix_ids: list[int], device, te
         gen.append(nxt)
         cur.append(nxt)
         if nxt == SP["<|end_eval|>"]:
-            break
-    if gen[-1] != SP["<|end_eval|>"]:
-        gen.append(SP["<|end_eval|>"])
-    return gen
+            return gen, False, False
+    gen.append(SP["<|end_eval|>"])
+    return gen, False, True
 
 
 @torch.no_grad()
-def sample_forced_eval_rollout(model, prefix_ids: list[int], device, temp: float = 0.85, max_expr_toks: int = 32) -> list[int]:
-    """Explore a candidate JS expression starting from <|eval|> (for GRPO exploration)."""
+def sample_forced_eval_rollout(model, prefix_ids: list[int], device, temp: float = 0.85, max_expr_toks: int = 32) -> tuple[list[int], bool, bool]:
+    """Explore a candidate JS expression starting from forced <|eval|> -> (tokens, forced_open, forced_close)."""
     model.eval()
     cur = list(prefix_ids[-180:]) + [SP["<|eval|>"]]
     gen = [SP["<|eval|>"]]
@@ -205,10 +194,9 @@ def sample_forced_eval_rollout(model, prefix_ids: list[int], device, temp: float
         gen.append(nxt)
         cur.append(nxt)
         if nxt == SP["<|end_eval|>"]:
-            break
-    if gen[-1] != SP["<|end_eval|>"]:
-        gen.append(SP["<|end_eval|>"])
-    return gen
+            return gen, True, False
+    gen.append(SP["<|end_eval|>"])
+    return gen, True, True
 
 
 @torch.no_grad()
@@ -232,7 +220,7 @@ def eval_gsm8k_bpb(model, tok: Tokenizer, pairs: list[tuple[str, str]], run_js, 
         tot_base_bits += b_base
 
         # Autonomous greedy rollout: model decides whether to emit <|eval|> or not
-        gen = sample_eval_rollout(model, tok, p_ids, device, temp=0.0, max_expr_toks=32)
+        gen, _, _ = sample_eval_rollout(model, tok, p_ids, device, temp=0.0, max_expr_toks=32)
         if gen:
             invokes += 1
             expr = tok.decode([t for t in gen[1:-1] if t < 8192]).strip()
@@ -285,10 +273,8 @@ def main():
     docs_st = [d["prompt"] + d["target"] for d in bench if d["domain"] == "stories"][:10]
     docs_wk = [d["prompt"] + d["target"] for d in bench if d["domain"] == "wiki"][:10]
 
-    # Warm-start from SFT .b7m (exact packed-scale parity!)
-    sft_backup = Path("/tmp/binlm_v7_eval_js_sft.b7m")
-    src_b7m = sft_backup if sft_backup.exists() else OUT_B7M
-    model = load_b7m_into_v7(src_b7m, new_vocab=VOCAB).to(device)
+    # Warm-start directly from the repository checkpoint (exact packed-scale parity)
+    model = load_b7m_into_v7(OUT_B7M, new_vocab=VOCAB).to(device)
 
     # Small cost penalty per eval token & tool ms (pure Bitter Lesson!)
     lambda_tok = 0.04   # bits penalty per generated eval token (~0.4 bits for a 10-tok expr)
@@ -329,12 +315,12 @@ def main():
         for g_i in range(group_size):
             # Mix free policy rollouts with exploration rollouts so model learns BOTH when & what to eval
             if g_i < 2:
-                gen = sample_eval_rollout(model, tok, p_ids, device, temp=0.85, max_expr_toks=28)
+                gen, f_open, f_close = sample_eval_rollout(model, tok, p_ids, device, temp=0.85, max_expr_toks=28)
             else:
-                gen = sample_forced_eval_rollout(model, p_ids, device, temp=0.90, max_expr_toks=28)
+                gen, f_open, f_close = sample_forced_eval_rollout(model, p_ids, device, temp=0.90, max_expr_toks=28)
             tot_rollouts += 1
             if not gen:
-                rollouts.append(([], [], 0.0, False))
+                rollouts.append(([], [], 0.0, False, False, False))
                 rewards.append(0.0)
                 continue
             expr = tok.decode([t for t in gen[1:-1] if t < 8192]).strip()
@@ -342,30 +328,33 @@ def main():
             r_ids = [SP["<|result|>"]] + tok.encode(out).ids[:16] + [SP["<|end_result|>"]]
             b_tool = continuation_bits(model, p_ids + gen + r_ids, c_ids, device)
             rew = (b_base - b_tool) - lambda_tok * len(gen) - lambda_ms * ms
-            rollouts.append((gen, r_ids, rew, ok))
+            rollouts.append((gen, r_ids, rew, ok, f_open, f_close))
             rewards.append(rew)
 
         r_arr = np.array(rewards, dtype=np.float32)
         r_mean, r_std = float(r_arr.mean()), float(r_arr.std()) + 1e-4
 
-        # 3. GRPO policy update on <|eval|> tokens + result-conditioned math continuation CE + prose replay
+        # 3. GRPO policy update on sampled policy tokens ONLY (skipping forced <|eval|> / forced <|end_eval|>)
         model.train()
         opt.zero_grad(set_to_none=True)
         rl_loss = torch.tensor(0.0, device=device)
         n_rl = 0
         best_valid = None
 
-        for gen, r_ids, rew, ok in rollouts:
+        for gen, r_ids, rew, ok, f_open, f_close in rollouts:
             if not gen:
                 continue
             adv = max(-3.0, min(3.0, (rew - r_mean) / r_std))
-            if abs(adv) >= 0.05:
-                seq = (p_ids + gen)[-256:]
-                n_g = min(len(gen), len(seq) - 1)
+            start_off = 1 if f_open else 0
+            end_trim = 1 if f_close else 0
+            n_pol = len(gen) - start_off - end_trim
+            if abs(adv) >= 0.05 and n_pol > 0:
+                seq = (p_ids + gen[: len(gen) - end_trim])[-256:]
+                n_s = min(n_pol, len(seq) - 1)
                 x = torch.tensor([seq[:-1]], dtype=torch.long, device=device)
-                y = torch.tensor([seq[-n_g:]], dtype=torch.long, device=device)
+                y = torch.tensor([seq[-n_s:]], dtype=torch.long, device=device)
                 with torch.amp.autocast("cuda", dtype=torch.float16):
-                    lg = model(x)[0][-n_g:]
+                    lg = model(x)[0][-n_s:]
                     nll = F.cross_entropy(lg, y[0], reduction="mean")
                     rl_loss = rl_loss + (adv * nll)
                 n_rl += 1
@@ -396,7 +385,7 @@ def main():
         yp = torch.from_numpy(p_batch[:, 1:]).to(device)
         with torch.amp.autocast("cuda", dtype=torch.float16):
             lg_p = model(xp)
-            prose_loss = F.cross_entropy(lg_p.view(-1, VOCAB), yp.view(-1))
+            prose_loss = F.cross_entropy(lg_p.reshape(-1, VOCAB), yp.reshape(-1))
             total_loss = 0.45 * rl_loss + 0.35 * cont_loss + 0.20 * prose_loss
 
         scaler.scale(total_loss).backward()
