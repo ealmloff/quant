@@ -554,7 +554,7 @@ def eval_prose(model, tok, docs, device):
 
 
 @torch.no_grad()
-def eval_js_exact(model, tok, eval_eps, device):
+def eval_js_exact(model, tok, eval_eps, device, run_js=None):
     """Evaluate unseen single/multi-step episodes with autonomous thought + <|eval|> decoding."""
     model.eval()
     expr_ok, ans_ok, invoke = 0, 0, 0
@@ -595,7 +595,11 @@ def eval_js_exact(model, tok, eval_eps, device):
                 matched = (turn_expr == gold_expr.strip())
                 if not matched:
                     all_matched = False
-                res_str = gold_res if matched else "ERR"
+                if run_js is not None:
+                    ok, out, _ = run_js(turn_expr)
+                    res_str = out if ok else "ERR"
+                else:
+                    res_str = gold_res if matched else "ERR"
                 cur = cur + [SP["<|result|>"]] + tok.encode(res_str).ids + [SP["<|end_result|>"]]
             else:
                 all_matched = False

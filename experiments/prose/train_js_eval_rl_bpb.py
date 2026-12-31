@@ -562,7 +562,7 @@ def main():
 
     rng_ev = random.Random(999)
     eval_eps = [make_js_episode(rng_ev, "eval") for _ in range(50)]
-    f_js = eval_js_exact(model, tok, eval_eps, device)
+    f_js = eval_js_exact(model, tok, eval_eps, device, run_js=run_js)
 
     print(f"\n[Final Best RL] Prose Mean={0.5*(f_st+f_wk):.4f} (St={f_st:.4f}, Wk={f_wk:.4f})", flush=True)
     print(f"[Final Best RL] Standalone Unseen JS: Invoke={f_js['invoke_pct']}% ExprEM={f_js['expr_em_pct']}% AnsEM={f_js['ans_em_pct']}%", flush=True)
