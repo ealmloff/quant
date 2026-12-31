@@ -199,8 +199,11 @@ def make_js_episode(rng: random.Random, split: str) -> dict:
         item = rng.choice(ITEMS)
         name = rng.choice(NAMES)
         if sub == "inventory":
-            a, b = _pick_pair(rng, 10, 95, split)
-            b = min(b, a - 1) if a > 1 else 1
+            while True:
+                a = rng.randint(10, 95)
+                b = rng.randint(1, a - 1)
+                if (split == "eval") == (((a * 31 + b) % 7) == 0):
+                    break
             if rng.random() < 0.5:
                 prompt = rng.choice([
                     f"A store has {a} {item} and sells {b}. How many remain?",
@@ -240,10 +243,10 @@ def make_js_episode(rng: random.Random, split: str) -> dict:
         elif sub == "discount":
             while True:
                 p = rng.choice([10, 20, 25, 30, 40, 50])
-                k = rng.randint(2, 40)
+                k = rng.randint(1, 25)
                 if (split == "eval") == ((p + k) % 7 == 0):
                     break
-            price = k * 10
+            price = k * 20  # always multiple of 20 so (price * (100 - p)) / 100 is an exact integer in JS
             prompt = f"An item costs ${price} and is {p}% off. What is the sale price?"
             thought = f" Apply {p}% discount to {price}:"
             expr = f"{price}*(100-{p})/100"
@@ -561,40 +564,48 @@ def eval_js_exact(model, tok, eval_eps, device):
         cur = list(p_ids)
         first_expr = ""
         saw_eval = False
-        # Generate up to first <|end_eval|> (allowing optional thought tokens before <|eval|>)
-        in_eval = False
-        eval_buf = []
-        for _ in range(96):
-            xp = torch.tensor([cur[-192:]], dtype=torch.long, device=device)
-            with torch.amp.autocast("cuda", dtype=torch.float16):
-                nxt = int(model(xp)[0, -1].float().argmax().item())
-            cur.append(nxt)
-            if nxt == SP["<|eval|>"]:
-                in_eval = True
-                saw_eval = True
-                eval_buf = []
-            elif in_eval and nxt == SP["<|end_eval|>"]:
-                first_expr = tok.decode(eval_buf).strip()
-                break
-            elif in_eval and nxt < 8192:
-                eval_buf.append(nxt)
-            elif nxt in (SP["<|eos|>"], SP["<|ans|>"]):
+        all_matched = True
+
+        # Autonomously decode every eval turn in the episode (never inject reference follow-up calls!)
+        for turn_i, (_, gold_expr, gold_res) in enumerate(ep["steps"]):
+            in_eval = False
+            eval_buf = []
+            turn_expr = ""
+            turn_saw_eval = False
+            for _ in range(96):
+                xp = torch.tensor([cur[-192:]], dtype=torch.long, device=device)
+                with torch.amp.autocast("cuda", dtype=torch.float16):
+                    nxt = int(model(xp)[0, -1].float().argmax().item())
+                cur.append(nxt)
+                if nxt == SP["<|eval|>"]:
+                    in_eval = True
+                    turn_saw_eval = True
+                    eval_buf = []
+                elif in_eval and nxt == SP["<|end_eval|>"]:
+                    turn_expr = tok.decode(eval_buf).strip()
+                    break
+                elif in_eval and nxt < 8192:
+                    eval_buf.append(nxt)
+                elif nxt in (SP["<|eos|>"], SP["<|ans|>"]):
+                    break
+            if turn_i == 0:
+                first_expr = turn_expr
+                saw_eval = turn_saw_eval
+            if turn_saw_eval:
+                matched = (turn_expr == gold_expr.strip())
+                if not matched:
+                    all_matched = False
+                res_str = gold_res if matched else "ERR"
+                cur = cur + [SP["<|result|>"]] + tok.encode(res_str).ids + [SP["<|end_result|>"]]
+            else:
+                all_matched = False
                 break
 
-        gold_expr = ep["steps"][0][1]
-        gold_res = ep["steps"][0][2]
         if saw_eval:
             invoke += 1
-            matched = first_expr.replace(" ", "") == gold_expr.replace(" ", "")
-            if matched:
+            if all_matched:
                 expr_ok += 1
-            res_str = gold_res if matched else "ERR"
-            ctx = cur + [SP["<|result|>"]] + tok.encode(res_str).ids + [SP["<|end_result|>"]]
-            if len(ep["steps"]) == 1:
-                ctx = ctx + [SP["<|ans|>"]]
-            else:
-                # For 2-step episodes, check final answer after step-1 match
-                ctx = ctx + tok.encode(ep["steps"][1][0]).ids + [SP["<|eval|>"]] + tok.encode(ep["steps"][1][1]).ids + [SP["<|end_eval|>"], SP["<|result|>"]] + tok.encode(ep["steps"][1][2]).ids + [SP["<|end_result|>"], SP["<|ans|>"]]
+            ctx = cur + [SP["<|ans|>"]]
         else:
             ctx = p_ids + [SP["<|ans|>"]]
 
