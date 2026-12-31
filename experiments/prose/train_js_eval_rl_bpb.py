@@ -411,7 +411,7 @@ def main():
             # Same-length/same-magnitude counterfactual dummy (shift digits +3 mod 10) so
             # wrong numbers of the same scale get b_null ~= b_tool (zero magnitude/sign leak!).
             dummy_out = "".join(
-                str((int(ch) + 3) % 10) if ch.isdigit() else ch for ch in out
+                str((int(ch) + 3) % 10) if ("0" <= ch <= "9") else ch for ch in out
             )
             if dummy_out == out:
                 dummy_out = out[::-1] if out[::-1] != out else "ERR"
