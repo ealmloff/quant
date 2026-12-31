@@ -605,7 +605,7 @@ def eval_js_exact(model, tok, eval_eps, device):
             invoke += 1
             if all_matched:
                 expr_ok += 1
-            ctx = cur + [SP["<|ans|>"]]
+            ctx = cur if cur[-1] == SP["<|ans|>"] else cur + [SP["<|ans|>"]]
         else:
             ctx = p_ids + [SP["<|ans|>"]]
 
