@@ -337,10 +337,13 @@ def main():
     tok = Tokenizer.from_file(str(TOK_PATH))
     run_js = make_quickjs_runner()
 
-    print("Loading GSM8K math contexts (train + held-out test)...", flush=True)
-    tr_pairs = load_gsm8k_math_contexts("train", max_items=4000)
+    print("Loading GSM8K math contexts (train / val / held-out test)...", flush=True)
+    all_tr = load_gsm8k_math_contexts("train", max_items=4120)
+    val_qs = {p.split("\nAnswer:", 1)[0] for p, _ in all_tr[-120:]}
+    tr_pairs = [(p, c) for p, c in all_tr if p.split("\nAnswer:", 1)[0] not in val_qs]
+    val_pairs = [(p, c) for p, c in all_tr if p.split("\nAnswer:", 1)[0] in val_qs][:120]
     te_pairs = load_gsm8k_math_contexts("test", max_items=120)
-    print(f"Loaded {len(tr_pairs)} train and {len(te_pairs)} held-out test GSM8K math contexts.", flush=True)
+    print(f"Loaded {len(tr_pairs)} train, {len(val_pairs)} val, and {len(te_pairs)} held-out test GSM8K math contexts.", flush=True)
 
     prose_pool = build_aligned_prose_pool(tok, n_chunks=4000)
     bench = json.loads(BENCH_JSON.read_text())
@@ -355,6 +358,7 @@ def main():
 
     b_st = eval_prose(model, tok, docs_st, device)
     b_wk = eval_prose(model, tok, docs_wk, device)
+    b_val = eval_gsm8k_bpb(model, tok, val_pairs, run_js, device, lambda_tok, lambda_ms)
     b_math = eval_gsm8k_bpb(model, tok, te_pairs, run_js, device, lambda_tok, lambda_ms)
     print(f"[Before RL] Prose Mean={0.5*(b_st+b_wk):.4f} (St={b_st:.4f}, Wk={b_wk:.4f})", flush=True)
     print(f"[Before RL] GSM8K Math bpb: base={b_math['base_math_bpb']} -> eval={b_math['eval_math_bpb']} (Δ={b_math['delta_bpb']:+.4f}) | invoke={b_math['invoke_pct']}% valid={b_math['valid_js_pct']}% helped={b_math['helped_pct']}%", flush=True)
@@ -369,7 +373,7 @@ def main():
     # Online replay buffer of model-discovered positive-reward (R > 0) trajectories (ReST-EM!)
     pos_buf: deque[tuple[list[int], list[int], list[int], list[int], float]] = deque(maxlen=400)
     pos_steps = 0
-    best_eval_bpb = b_math["eval_math_bpb"]
+    best_eval_bpb = b_val["eval_math_bpb"]
     best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
 
     for step in range(1, steps + 1):
@@ -538,10 +542,10 @@ def main():
 
         if step % 100 == 0 or step == steps:
             el = time.time() - t0
-            m_ev = eval_gsm8k_bpb(model, tok, te_pairs, run_js, device, lambda_tok, lambda_ms)
+            m_ev = eval_gsm8k_bpb(model, tok, val_pairs, run_js, device, lambda_tok, lambda_ms)
             print(
                 f"RL step {step:4d}/{steps} | pos_steps={pos_steps}/{step} (buf={len(pos_buf)}) | "
-                f"GSM8K base={m_ev['base_math_bpb']} eval={m_ev['eval_math_bpb']} (Δ={m_ev['delta_bpb']:+.4f}) "
+                f"GSM8K-val base={m_ev['base_math_bpb']} eval={m_ev['eval_math_bpb']} (Δ={m_ev['delta_bpb']:+.4f}) "
                 f"inv={m_ev['invoke_pct']}% val={m_ev['valid_js_pct']}% help={m_ev['helped_pct']}% | {el:.1f}s",
                 flush=True,
             )
@@ -549,7 +553,7 @@ def main():
                 best_eval_bpb = m_ev["eval_math_bpb"]
                 best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
 
-    # Restore best held-out GSM8K checkpoint
+    # Restore best validation GSM8K checkpoint before final independent test eval
     model.load_state_dict({k: v.to(device) for k, v in best_state.items()})
 
     f_st = eval_prose(model, tok, docs_st, device)
