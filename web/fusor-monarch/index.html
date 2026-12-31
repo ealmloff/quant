@@ -89,12 +89,13 @@
   <div class="card">
     <textarea id="prompt">What is 87 * 93 + 45?</textarea>
     <div class="chips" id="chips">
+      <button class="chip" data-p="A store has 12 apples and sells 5. How many remain?">Word problem</button>
+      <button class="chip" data-p="4 friends split a $120 bill plus a $16 tip equally. How much does each pay?">2-step reasoning</button>
+      <button class="chip" data-p='text "hi" converted to base64:'>Base64</button>
+      <button class="chip" data-p='Reverse the string "sesesewuuii".'>Reverse OOV str</button>
       <button class="chip" data-p="What is 87 * 93 + 45?">87 * 93 + 45</button>
       <button class="chip" data-p="Sort [89,76,94,81,77] ascending.">Sort array</button>
-      <button class="chip" data-p="Sum even numbers in [82,77,94,85,90].">Sum evens</button>
-      <button class="chip" data-p="What is the square root of 7744?">sqrt(7744)</button>
       <button class="chip" data-p="Convert 315 to hex.">315 → hex</button>
-      <button class="chip" data-p='Reverse the string "quantum".'>Reverse str</button>
       <button class="chip" data-p="Once upon a time, a little dog named Max ">Prose story</button>
     </div>
     <div class="row" style="margin-top:10px; justify-content:space-between;">
@@ -103,7 +104,7 @@
         <button id="btnStop" class="secondary" disabled>Stop</button>
       </div>
       <div class="row">
-        <span class="ctrl">Tokens <input id="maxTok" type="range" min="16" max="128" value="64" /><b id="maxTokVal">64</b></span>
+        <span class="ctrl">Tokens <input id="maxTok" type="range" min="16" max="160" value="96" /><b id="maxTokVal">96</b></span>
         <span class="ctrl">Temp <input id="temp" type="range" min="0" max="1.2" step="0.05" value="0.0" /><b id="tempVal">0.00</b></span>
         <span class="ctrl">Top-K <input id="topK" type="range" min="1" max="80" value="40" /><b id="topKVal">40</b></span>
       </div>
