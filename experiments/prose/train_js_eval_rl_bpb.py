@@ -332,6 +332,94 @@ def eval_gsm8k_bpb(model, tok: Tokenizer, pairs: list[tuple[str, str]], run_js, 
     }
 
 
+def make_synthetic_inline_episode(rng: random.Random, run_js) -> tuple[str, str, str, str]:
+    """Synthetic inline math-prose cold-start (zero GSM8K leakage!) teaching exact copy-before-'=' syntax."""
+    lead_ins = [
+        "Question: Find the step total.\nAnswer: She sells ",
+        "Question: Compute the amount.\nAnswer: So he runs ",
+        "Question: How much does it cost?\nAnswer: The total is ",
+        "Question: How many are left?\nAnswer: That leaves ",
+        "Question: Find the final value.\nAnswer: They need ",
+        "Question: Calculate the profit.\nAnswer: So she makes ",
+        "Answer: First, ",
+        "So in total he pays ",
+        "Therefore the new value is ",
+    ]
+    tails = [
+        " items in total.",
+        " dollars per day.",
+        " meters altogether.",
+        " cups of feed.",
+        " remaining.",
+        " each.",
+        ".",
+    ]
+    kind = rng.randrange(6)
+    spaced = rng.random() < 0.5
+    sp = " " if spaced else ""
+    use_dollar = rng.random() < 0.3
+
+    if kind == 0:  # 2-op +, -, *
+        op = rng.choice(["+", "-", "*"])
+        a = rng.randint(2, 95)
+        b = rng.randint(2, 95)
+        if op == "-" and b > a:
+            a, b = b, a
+        disp = f"{a}{sp}{op}{sp}{b}"
+        js_expr = f"{a}{op}{b}"
+    elif kind == 1:  # exact division
+        b = rng.randint(2, 25)
+        q = rng.randint(2, 40)
+        a = b * q
+        disp = f"{a}{sp}/{sp}{b}"
+        js_expr = f"{a}/{b}"
+    elif kind == 2:  # 3-term chained +/-
+        op1, op2 = rng.choice([("-", "-"), ("+", "+"), ("+", "-")])
+        a = rng.randint(20, 120)
+        b = rng.randint(2, max(3, a // 3))
+        c = rng.randint(2, max(3, a // 3))
+        disp = f"{a}{sp}{op1}{sp}{b}{sp}{op2}{sp}{c}"
+        js_expr = f"{a}{op1}{b}{op2}{c}"
+    elif kind == 3:  # 3-term a*b +/- c
+        op2 = rng.choice(["+", "-"])
+        a = rng.randint(2, 30)
+        b = rng.randint(2, 25)
+        c = rng.randint(1, max(2, a * b // 2))
+        disp = f"{a}{sp}*{sp}{b}{sp}{op2}{sp}{c}"
+        js_expr = f"{a}*{b}{op2}{c}"
+    elif kind == 4:  # comma-formatted thousands
+        op = rng.choice(["+", "-"])
+        a = rng.randint(10, 350) * 1000
+        b = rng.randint(5, 200) * 1000
+        if op == "-" and b > a:
+            a, b = b, a
+        disp = f"{a:,}{sp}{op}{sp}{b:,}"
+        js_expr = f"{a}{op}{b}"
+    else:  # percent / decimal multiplier
+        if rng.random() < 0.5:
+            p = rng.choice([10, 20, 25, 40, 50, 60, 75, 80])
+            base = rng.randint(1, 30) * 20
+            disp = f"{p}/100{sp}*{sp}{base}"
+            js_expr = f"{p}/100*{base}"
+        else:
+            a = rng.randint(10, 200) * 1000
+            f = rng.choice(["0.5", "1.5", "2.5"])
+            disp = f"{a:,}{sp}*{sp}{f}"
+            js_expr = f"{a}*{f}"
+
+    ok, res, _ = run_js(js_expr)
+    if not ok:
+        return make_synthetic_inline_episode(rng, run_js)
+
+    # Format continuation naturally (with optional $ and comma formatting for >=1000)
+    fmt_res = res
+    if fmt_res.isascii() and fmt_res.isdigit() and int(fmt_res) >= 1000 and "," in disp:
+        fmt_res = f"{int(fmt_res):,}"
+    prefix = f"{rng.choice(lead_ins)}{disp}{sp}="
+    cont = f"{' $' if use_dollar else ' '}{fmt_res}{rng.choice(tails)}"
+    return prefix, js_expr, res, cont
+
+
 def main():
     device = torch.device("cuda")
     tok = Tokenizer.from_file(str(TOK_PATH))
@@ -363,17 +451,90 @@ def main():
     print(f"[Before RL] Prose Mean={0.5*(b_st+b_wk):.4f} (St={b_st:.4f}, Wk={b_wk:.4f})", flush=True)
     print(f"[Before RL] GSM8K Math bpb: base={b_math['base_math_bpb']} -> eval={b_math['eval_math_bpb']} (Δ={b_math['delta_bpb']:+.4f}) | invoke={b_math['invoke_pct']}% valid={b_math['valid_js_pct']}% helped={b_math['helped_pct']}%", flush=True)
 
-    steps = 400
-    lr_max = 1.0e-4
+    # Stage 2A: Synthetic inline-math syntax warm-up (zero GSM8K data!)
+    # Teaches copying arbitrary expressions before '=' into <|eval|> and continuing seamlessly after <|end_result|>.
+    rng = random.Random(2027)
+    warmup_steps = 800
+    opt_w = torch.optim.AdamW(model.parameters(), lr=1.6e-4, betas=(0.9, 0.95), weight_decay=0.01)
+    scaler_w = torch.amp.GradScaler("cuda")
+    t_w0 = time.time()
+    for w_step in range(1, warmup_steps + 1):
+        sc_w = wsd_lr_scale(w_step, warmup_steps, warmup_frac=0.08, decay_frac=0.25, min_scale=0.15)
+        for pg in opt_w.param_groups:
+            pg["lr"] = 1.6e-4 * sc_w
+        model.train()
+        opt_w.zero_grad(set_to_none=True)
+
+        # 6 synthetic inline-math episodes (masked prefix & <|result|>)
+        in_losses = []
+        for _ in range(6):
+            pf_s, ex_s, rs_s, ct_s = make_synthetic_inline_episode(rng, run_js)
+            p_i = tok.encode(pf_s).ids
+            g_i = [SP["<|eval|>"]] + tok.encode(ex_s).ids + [SP["<|end_eval|>"]]
+            r_i = [SP["<|result|>"]] + tok.encode(rs_s).ids + [SP["<|end_result|>"]]
+            c_i = tok.encode(ct_s).ids
+            seq = (p_i + g_i + r_i + c_i)[-256:]
+            msk = ([0] * len(p_i) + [1] * len(g_i) + [0] * len(r_i) + [1] * len(c_i))[-256:]
+            if sum(msk[1:]) >= 2:
+                xi = torch.tensor([seq[:-1]], dtype=torch.long, device=device)
+                yi = torch.tensor([seq[1:]], dtype=torch.long, device=device)
+                mi = torch.tensor([msk[1:]], dtype=torch.float32, device=device)
+                with torch.amp.autocast("cuda", dtype=torch.float16):
+                    lgi = model(xi)
+                    peri = F.cross_entropy(lgi.reshape(-1, VOCAB), yi.reshape(-1), reduction="none").reshape_as(mi)
+                    in_losses.append((peri * mi).sum() / mi.sum().clamp(min=1.0))
+        in_loss = torch.stack(in_losses).mean()
+
+        # 2 standalone JS episodes + 4 prose chunks
+        js_w = []
+        for _ in range(2):
+            ep = make_js_episode(rng, "train")
+            j_ids, j_msk = encode_js_episode(tok, ep)
+            if len(j_ids) >= 4 and sum(j_msk[1:]) >= 2:
+                xj = torch.tensor([j_ids[:-1]], dtype=torch.long, device=device)
+                yj = torch.tensor([j_ids[1:]], dtype=torch.long, device=device)
+                mj = torch.tensor([j_msk[1:]], dtype=torch.float32, device=device)
+                with torch.amp.autocast("cuda", dtype=torch.float16):
+                    lgj = model(xj)
+                    perj = F.cross_entropy(lgj.reshape(-1, VOCAB), yj.reshape(-1), reduction="none").reshape_as(mj)
+                    js_w.append((perj * mj).sum() / mj.sum().clamp(min=1.0))
+        js_w_loss = torch.stack(js_w).mean() if js_w else torch.tensor(0.0, device=device)
+
+        pb = np.stack([prose_pool[rng.randrange(len(prose_pool))] for _ in range(4)])
+        xpw = torch.from_numpy(pb[:, :-1]).to(device)
+        ypw = torch.from_numpy(pb[:, 1:]).to(device)
+        with torch.amp.autocast("cuda", dtype=torch.float16):
+            pw_loss = F.cross_entropy(model(xpw).reshape(-1, VOCAB), ypw.reshape(-1))
+            w_tot = 0.50 * in_loss + 0.25 * js_w_loss + 0.25 * pw_loss
+        scaler_w.scale(w_tot).backward()
+        scaler_w.unscale_(opt_w)
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        scaler_w.step(opt_w)
+        scaler_w.update()
+        if w_step % 200 == 0:
+            w_val = eval_gsm8k_bpb(model, tok, val_pairs, run_js, device, lambda_tok, lambda_ms)
+            print(
+                f"Warmup {w_step:3d}/{warmup_steps} | loss={w_tot.item():.3f} | "
+                f"GSM8K-val base={w_val['base_math_bpb']} eval={w_val['eval_math_bpb']} "
+                f"(Δ={w_val['delta_bpb']:+.4f}) inv={w_val['invoke_pct']}% val={w_val['valid_js_pct']}% "
+                f"help={w_val['helped_pct']}% | {time.time() - t_w0:.1f}s",
+                flush=True,
+            )
+            for pf, ex_s, out_s, ct, d_bits in w_val["samples"][:3]:
+                print(f"    ...{pf!r} => <|eval|>{ex_s}<|end_eval|>->{out_s!r} | cont={ct!r} | Δ={d_bits:+.2f}", flush=True)
+
+    # Stage 2B: Pure Bitter-Lesson Counterfactual Δ-bpb - λ·cost RL on real GSM8K (zero gold evals!)
+    w_val_end = eval_gsm8k_bpb(model, tok, val_pairs, run_js, device, lambda_tok, lambda_ms)
+    steps = 200
+    lr_max = 6.0e-5
     opt = torch.optim.AdamW(model.parameters(), lr=lr_max, betas=(0.9, 0.95), weight_decay=0.01)
     scaler = torch.amp.GradScaler("cuda")
-    rng = random.Random(2027)
     t0 = time.time()
 
     # Online replay buffer of model-discovered positive-reward (R > 0) trajectories (ReST-EM!)
     pos_buf: deque[tuple[list[int], list[int], list[int], list[int], float]] = deque(maxlen=400)
     pos_steps = 0
-    best_eval_bpb = b_val["eval_math_bpb"]
+    best_eval_bpb = w_val_end["eval_math_bpb"]
     best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
 
     for step in range(1, steps + 1):
