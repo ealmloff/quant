@@ -451,6 +451,10 @@ def main():
     print(f"[Before RL] Prose Mean={0.5*(b_st+b_wk):.4f} (St={b_st:.4f}, Wk={b_wk:.4f})", flush=True)
     print(f"[Before RL] GSM8K Math bpb: base={b_math['base_math_bpb']} -> eval={b_math['eval_math_bpb']} (Δ={b_math['delta_bpb']:+.4f}) | invoke={b_math['invoke_pct']}% valid={b_math['valid_js_pct']}% helped={b_math['helped_pct']}%", flush=True)
 
+    # Track best validation checkpoint across input model, Stage 2A warm-up, and Stage 2B RL
+    best_eval_bpb = b_val["eval_math_bpb"]
+    best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+
     # Stage 2A: Synthetic inline-math syntax warm-up (zero GSM8K data!)
     # Teaches copying arbitrary expressions before '=' into <|eval|> and continuing seamlessly after <|end_result|>.
     rng = random.Random(2027)
@@ -522,9 +526,11 @@ def main():
             )
             for pf, ex_s, out_s, ct, d_bits in w_val["samples"][:3]:
                 print(f"    ...{pf!r} => <|eval|>{ex_s}<|end_eval|>->{out_s!r} | cont={ct!r} | Δ={d_bits:+.2f}", flush=True)
+            if w_val["eval_math_bpb"] < best_eval_bpb:
+                best_eval_bpb = w_val["eval_math_bpb"]
+                best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
 
     # Stage 2B: Pure Bitter-Lesson Counterfactual Δ-bpb - λ·cost RL on real GSM8K (zero gold evals!)
-    w_val_end = eval_gsm8k_bpb(model, tok, val_pairs, run_js, device, lambda_tok, lambda_ms)
     steps = 200
     lr_max = 6.0e-5
     opt = torch.optim.AdamW(model.parameters(), lr=lr_max, betas=(0.9, 0.95), weight_decay=0.01)
@@ -534,8 +540,6 @@ def main():
     # Online replay buffer of model-discovered positive-reward (R > 0) trajectories (ReST-EM!)
     pos_buf: deque[tuple[list[int], list[int], list[int], list[int], float]] = deque(maxlen=400)
     pos_steps = 0
-    best_eval_bpb = w_val_end["eval_math_bpb"]
-    best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
 
     for step in range(1, steps + 1):
         sc = wsd_lr_scale(step, steps, warmup_frac=0.06, decay_frac=0.25, min_scale=0.1)
