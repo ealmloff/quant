@@ -715,6 +715,7 @@ $('btnGen').addEventListener('click', async () => {
       if (!sawAns && !stopFlag) ids.push(SP.ANS);
 
       // Phase 2: deterministically force each schema key, let WebGPU generate only typed values
+      let completedFields = 0;
       for (let fi = 0; fi < jsonSchema.length && genCount < maxNew && !stopFlag; fi++) {
         const { key, type } = jsonSchema[fi];
         const prefix = (fi === 0 ? '{"' : ',"') + key + '":';
@@ -763,13 +764,14 @@ $('btnGen').addEventListener('click', async () => {
         }
         ids.length = baseLen;
         ids.push(...tokenizer.encode(canon));
+        completedFields++;
         renderTokens($('output'), ids, tokenizer);
         const elapsed = (performance.now() - tDec) / 1000;
         const tps = genCount / Math.max(elapsed, 1e-4);
         const evalInfo = evalCalls ? ` · ${evalCalls} JS eval (${lastEvalMs.toFixed(2)} ms)` : '';
         $('stSpeed').textContent = `${tps.toFixed(1)} tok/s · schema-guided (${jsonSchema.length} keys · prefill ${preMs.toFixed(0)} ms${evalInfo})`;
       }
-      if (!stopFlag && genCount < maxNew) {
+      if (!stopFlag && completedFields === jsonSchema.length) {
         ids.push(...tokenizer.encode('}'), SP.EOS);
         renderTokens($('output'), ids, tokenizer);
       }
