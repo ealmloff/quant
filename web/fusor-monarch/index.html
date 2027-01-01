@@ -315,6 +315,21 @@ function hydrateSlot(name) {
   return `<div class="ph"><span class="ph-tag">{{${n}}}</span><div class="ph-rows"><i style="width:76%"></i><i style="width:54%"></i></div></div>`;
 }
 
+function sanitizePreviewHtml(rawHtml) {
+  const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+  const blocked = 'script,iframe,object,embed,base,meta,link,style,svg,math';
+  for (const el of doc.body.querySelectorAll(blocked)) el.remove();
+  for (const el of doc.body.querySelectorAll('*')) {
+    for (const attr of [...el.attributes]) {
+      const name = attr.name.toLowerCase();
+      if (name.startsWith('on') || ['href', 'src', 'srcdoc', 'action', 'formaction', 'xlink:href', 'ping'].includes(name)) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  }
+  return doc.body.innerHTML;
+}
+
 function updateUiPreview(ids, tok) {
   const ansIdx = ids.indexOf(SP.ANS);
   if (ansIdx < 0) {
@@ -332,7 +347,8 @@ function updateUiPreview(ids, tok) {
     return;
   }
   const slots = [];
-  const hydrated = rawHtml.replace(/\{\{([A-Z][A-Z0-9_]{1,24})\}\}/g, (_, s) => {
+  const safeHtml = sanitizePreviewHtml(rawHtml);
+  const hydrated = safeHtml.replace(/\{\{([A-Z][A-Z0-9_]{1,24})\}\}/g, (_, s) => {
     slots.push(s);
     return hydrateSlot(s);
   });
@@ -343,7 +359,7 @@ function updateUiPreview(ids, tok) {
     b.textContent = `{{${s}}}`;
     $('slotBadges').appendChild(b);
   }
-  $('uiFrame').srcdoc = `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';"><style>${UI_PREVIEW_CSS}</style></head><body>${hydrated}</body></html>`;
+  $('uiFrame').srcdoc = `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none';"><style>${UI_PREVIEW_CSS}</style></head><body>${hydrated}</body></html>`;
   $('uiPreviewWrap').classList.add('visible');
 }
 
