@@ -60,6 +60,12 @@
   .status.warn { color: var(--warn); }
   input[type=range] { width: 96px; vertical-align: middle; }
   .ctrl { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  .ui-preview-wrap { margin-top: 14px; display: none; }
+  .ui-preview-wrap.visible { display: block; }
+  .ui-preview-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
+  .slot-badges { display: flex; flex-wrap: wrap; gap: 5px; }
+  .slot-badge { background: #1e293b; color: #38bdf8; border: 1px dashed #38bdf866; border-radius: 5px; padding: 1px 7px; font-family: ui-monospace, monospace; font-size: 11px; }
+  iframe.ui-frame { width: 100%; min-height: 290px; border: 1px solid var(--border); border-radius: 9px; background: #0f172a; }
 </style>
 </head>
 <body>
@@ -69,7 +75,8 @@
 
   <div class="card">
     <div class="row">
-      <button id="btnEvalJs">Load BinLM-v7 + JS &lt;|eval|&gt; (21.37 MB)</button>
+      <button id="btnUiGen">Load UI Generator + Placeholders (21.35 MB)</button>
+      <button id="btnEvalJs" class="secondary">Load JS &lt;|eval|&gt; (21.35 MB)</button>
       <button id="btnFull" class="secondary">Load Base Prose (21.35 MB)</button>
       <button id="btnDemo" class="secondary">Load 3.7 MB Demo</button>
       <label class="file">
@@ -87,16 +94,16 @@
   </div>
 
   <div class="card">
-    <textarea id="prompt">What is 87 * 93 + 45?</textarea>
+    <textarea id="prompt">UI: dark 3-col dashboard "Telemetry" slots {{KPI_UPTIME}}, {{KPI_DAU}}, {{LATENCY_CHART}}, {{DEPLOY_TABLE}}.</textarea>
     <div class="chips" id="chips">
-      <button class="chip" data-p="A store has 12 apples and sells 5. How many remain?">Word problem</button>
-      <button class="chip" data-p="4 friends split a $120 bill plus a $16 tip equally. How much does each pay?">2-step reasoning</button>
-      <button class="chip" data-p='text "hi" converted to base64:'>Base64</button>
-      <button class="chip" data-p='Reverse the string "sesesewuuii".'>Reverse OOV str</button>
-      <button class="chip" data-p="What is 87 * 93 + 45?">87 * 93 + 45</button>
-      <button class="chip" data-p="Sort [89,76,94,81,77] ascending.">Sort array</button>
-      <button class="chip" data-p="Convert 315 to hex.">315 → hex</button>
-      <button class="chip" data-p="Once upon a time, a little dog named Max ">Prose story</button>
+      <button class="chip" data-p='UI: dark 3-col dashboard "Telemetry" slots {{KPI_UPTIME}}, {{KPI_DAU}}, {{LATENCY_CHART}}, {{DEPLOY_TABLE}}.'>UI: Dashboard (unseen)</button>
+      <button class="chip" data-p='UI: dark pricing card "Enterprise" $240 with 25% off, slots {{COVER_ART}}, {{LIVE_BADGE}}.'>UI: Pricing + eval</button>
+      <button class="chip" data-p='UI: light progress card "Deployments" 37/50 done, slots {{FUNNEL_GRAPH}}, {{TIMELINE_BOX}}.'>UI: Progress + eval</button>
+      <button class="chip" data-p='UI: dark split workspace "Ops Center" with slots {{CMD_PALETTE}}, {{DIFF_VIEWER}}, {{MAP_CANVAS}}.'>UI: Workspace</button>
+      <button class="chip" data-p='UI: light hero section "Cloud Console" CTA "Launch App" with slots {{BRAND_MARK}}, {{PREVIEW_IMG}}.'>UI: Hero</button>
+      <button class="chip" data-p='UI: dark form "Access Portal" fields [username, token, region] with slots {{BRAND_MARK}}, {{PASSKEY_BTN}}.'>UI: Auth Form</button>
+      <button class="chip" data-p="A store has 12 apples and sells 5. How many remain?">JS: Word problem</button>
+      <button class="chip" data-p='text "hi" converted to base64:'>JS: Base64</button>
     </div>
     <div class="row" style="margin-top:10px; justify-content:space-between;">
       <div class="row">
@@ -104,12 +111,19 @@
         <button id="btnStop" class="secondary" disabled>Stop</button>
       </div>
       <div class="row">
-        <span class="ctrl">Tokens <input id="maxTok" type="range" min="16" max="160" value="96" /><b id="maxTokVal">96</b></span>
+        <span class="ctrl">Tokens <input id="maxTok" type="range" min="16" max="180" value="140" /><b id="maxTokVal">140</b></span>
         <span class="ctrl">Temp <input id="temp" type="range" min="0" max="1.2" step="0.05" value="0.0" /><b id="tempVal">0.00</b></span>
         <span class="ctrl">Top-K <input id="topK" type="range" min="1" max="80" value="40" /><b id="topKVal">40</b></span>
       </div>
     </div>
-    <div id="output" class="out">Load BinLM-v7 + JS &lt;|eval|&gt; above to run live WebGPU + JavaScript eval…</div>
+    <div id="output" class="out">Click Load UI Generator + Placeholders (21.35 MB) above to generate &amp; hydrate live UIs on WebGPU…</div>
+    <div id="uiPreviewWrap" class="ui-preview-wrap">
+      <div class="ui-preview-head">
+        <span>Live Hydrated UI Preview (strict <code>sandbox=""</code> iframe)</span>
+        <div id="slotBadges" class="slot-badges"></div>
+      </div>
+      <iframe id="uiFrame" class="ui-frame" sandbox=""></iframe>
+    </div>
   </div>
 </main>
 
@@ -249,7 +263,92 @@ async function safeEvalJS(expr, ctx) {
   });
 }
 
+const UI_PREVIEW_CSS = `
+*{box-sizing:border-box;font-family:ui-sans-serif,system-ui,sans-serif}
+body{margin:0;padding:16px;background:#090d14;color:#e2e8f0}
+.ui{border-radius:12px;padding:18px;border:1px solid #263244;max-width:760px;margin:0 auto}
+.ui.dark{background:#111827;color:#f1f5f9;border-color:#263244}
+.ui.light{background:#f8fafc;color:#0f172a;border-color:#cbd5e1}
+.ui h1,.ui h2{margin:0 0 12px;font-size:18px;letter-spacing:-0.01em}
+.ui.grid{display:grid;gap:12px}
+.ui.grid>h2,.ui.grid>header{grid-column:1/-1;margin:0}
+.ui.grid.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ui.grid.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ui.grid.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ui.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:center}
+.ui.hero>header{grid-column:1/-1}
+.ui.split{display:grid;grid-template-columns:180px 1fr;gap:14px}
+.ui.split .main{display:grid;gap:10px}
+.ui.form{display:grid;gap:10px;max-width:400px}
+.ui.form input{padding:8px 10px;border-radius:7px;border:1px solid #475569;background:transparent;color:inherit;font-size:13px}
+.ui.card{display:grid;gap:10px;max-width:420px}
+.price{font-size:28px;font-weight:800;display:flex;align-items:center;gap:8px}
+.badge{font-size:12px;padding:2px 8px;border-radius:999px;background:#0ea5e922;color:#38bdf8;border:1px solid #38bdf855}
+.bar{height:22px;border-radius:999px;background:#1e293b;overflow:hidden;border:1px solid #334155}
+.light .bar{background:#e2e8f0;border-color:#cbd5e1}
+.bar .fill{height:100%;background:linear-gradient(90deg,#38bdf8,#22c55e);color:#06121a;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:flex-end;padding-right:8px;min-width:34px}
+.btn{background:#38bdf8;color:#06121a;border:none;border-radius:7px;padding:8px 14px;font-weight:700;font-size:13px;width:fit-content}
+.ph{border:1.5px dashed #38bdf866;background:#0ea5e910;border-radius:8px;padding:10px;font-family:ui-monospace,monospace;font-size:11px;color:#38bdf8;display:grid;gap:6px}
+.light .ph{border-color:#0284c766;background:#e0f2fe88;color:#0369a1}
+.ph-tag{font-weight:700;letter-spacing:0.03em}
+.ph-bars{display:flex;align-items:flex-end;gap:4px;height:38px}
+.ph-bars i{flex:1;background:currentColor;opacity:0.45;border-radius:3px 3px 0 0;display:block}
+.ph-rows i{display:block;height:7px;background:currentColor;opacity:0.25;border-radius:4px;margin-top:4px}
+.ph-kpi{font-size:20px;font-weight:800;opacity:0.85}
+.ph-media{height:68px;border-radius:6px;background:repeating-linear-gradient(45deg,transparent,transparent 8px,#38bdf818 8px,#38bdf818 16px);display:flex;align-items:center;justify-content:center;font-size:11px}
+`;
+
+function hydrateSlot(name) {
+  const n = name.toUpperCase();
+  if (/CHART|GRAPH|PLOT/.test(n)) {
+    return `<div class="ph"><span class="ph-tag">{{${n}}}</span><div class="ph-bars"><i style="height:40%"></i><i style="height:75%"></i><i style="height:55%"></i><i style="height:92%"></i><i style="height:68%"></i><i style="height:85%"></i></div></div>`;
+  }
+  if (/TABLE|LIST|QUEUE|LOG|FEED/.test(n)) {
+    return `<div class="ph"><span class="ph-tag">{{${n}}}</span><div class="ph-rows"><i style="width:95%"></i><i style="width:82%"></i><i style="width:88%"></i></div></div>`;
+  }
+  if (/^KPI_/.test(n)) {
+    return `<div class="ph"><span class="ph-tag">{{${n}}}</span><div class="ph-kpi">—</div></div>`;
+  }
+  if (/IMG|AVATAR|ART|LOGO|MARK|PIC|THUMB|BANNER/.test(n)) {
+    return `<div class="ph"><div class="ph-media">{{${n}}}</div></div>`;
+  }
+  return `<div class="ph"><span class="ph-tag">{{${n}}}</span><div class="ph-rows"><i style="width:76%"></i><i style="width:54%"></i></div></div>`;
+}
+
+function updateUiPreview(ids, tok) {
+  const ansIdx = ids.indexOf(SP.ANS);
+  if (ansIdx < 0) {
+    $('uiPreviewWrap').classList.remove('visible');
+    return;
+  }
+  const htmlIds = [];
+  for (let i = ansIdx + 1; i < ids.length; i++) {
+    if (ids[i] === SP.EOS) break;
+    if (ids[i] < 8192) htmlIds.push(ids[i]);
+  }
+  const rawHtml = tok.decode(htmlIds).trim();
+  if (!rawHtml.startsWith('<')) {
+    $('uiPreviewWrap').classList.remove('visible');
+    return;
+  }
+  const slots = [];
+  const hydrated = rawHtml.replace(/\{\{([A-Z][A-Z0-9_]{1,24})\}\}/g, (_, s) => {
+    slots.push(s);
+    return hydrateSlot(s);
+  });
+  $('slotBadges').textContent = '';
+  for (const s of [...new Set(slots)]) {
+    const b = document.createElement('span');
+    b.className = 'slot-badge';
+    b.textContent = `{{${s}}}`;
+    $('slotBadges').appendChild(b);
+  }
+  $('uiFrame').srcdoc = `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';"><style>${UI_PREVIEW_CSS}</style></head><body>${hydrated}</body></html>`;
+  $('uiPreviewWrap').classList.add('visible');
+}
+
 function renderTokens(el, ids, tok) {
+  updateUiPreview(ids, tok);
   el.textContent = '';
   let mode = 'text', buf = [];
   const flush = () => {
@@ -323,6 +422,14 @@ async function loadModelBytes(bytes, label) {
     console.error(err);
   }
 }
+
+$('btnUiGen').addEventListener('click', async () => {
+  setStatus('Fetching binlm_v7_ui.b7m (21.35 MB)…', true);
+  const resp = await fetch('./binlm_v7_ui.b7m');
+  if (!resp.ok) { setStatus('binlm_v7_ui.b7m not found', true); return; }
+  const buf = new Uint8Array(await resp.arrayBuffer());
+  await loadModelBytes(buf, 'BinLM-v7-UI-Placeholders');
+});
 
 $('btnEvalJs').addEventListener('click', async () => {
   setStatus('Fetching binlm_v7_eval_js.b7m (21.37 MB)…', true);

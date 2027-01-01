@@ -16,6 +16,7 @@ Key upgrades for fast T4 convergence:
      and unseen standalone JS <|eval|> tasks.
 """
 
+import argparse
 import json
 import math
 import random
@@ -421,6 +422,13 @@ def make_synthetic_inline_episode(rng: random.Random, run_js) -> tuple[str, str,
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--warmup-steps", type=int, default=800)
+    ap.add_argument("--rl-steps", type=int, default=200)
+    ap.add_argument("--lr", type=float, default=6.0e-5)
+    ap.add_argument("--seed", type=int, default=2027)
+    args = ap.parse_args()
+
     device = torch.device("cuda")
     tok = Tokenizer.from_file(str(TOK_PATH))
     run_js = make_quickjs_runner()
@@ -457,11 +465,12 @@ def main():
 
     # Stage 2A: Synthetic inline-math syntax warm-up (zero GSM8K data!)
     # Teaches copying arbitrary expressions before '=' into <|eval|> and continuing seamlessly after <|end_result|>.
-    rng = random.Random(2027)
-    warmup_steps = 800
-    opt_w = torch.optim.AdamW(model.parameters(), lr=1.6e-4, betas=(0.9, 0.95), weight_decay=0.01)
-    scaler_w = torch.amp.GradScaler("cuda")
-    t_w0 = time.time()
+    rng = random.Random(args.seed)
+    warmup_steps = args.warmup_steps
+    if warmup_steps > 0:
+        opt_w = torch.optim.AdamW(model.parameters(), lr=1.6e-4, betas=(0.9, 0.95), weight_decay=0.01)
+        scaler_w = torch.amp.GradScaler("cuda")
+        t_w0 = time.time()
     for w_step in range(1, warmup_steps + 1):
         sc_w = wsd_lr_scale(w_step, warmup_steps, warmup_frac=0.08, decay_frac=0.25, min_scale=0.15)
         for pg in opt_w.param_groups:
@@ -531,8 +540,8 @@ def main():
                 best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
 
     # Stage 2B: Pure Bitter-Lesson Counterfactual Δ-bpb - λ·cost RL on real GSM8K (zero gold evals!)
-    steps = 200
-    lr_max = 6.0e-5
+    steps = args.rl_steps
+    lr_max = args.lr
     opt = torch.optim.AdamW(model.parameters(), lr=lr_max, betas=(0.9, 0.95), weight_decay=0.01)
     scaler = torch.amp.GradScaler("cuda")
     t0 = time.time()
