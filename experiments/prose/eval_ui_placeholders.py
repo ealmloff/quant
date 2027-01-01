@@ -473,7 +473,7 @@ def encode_ui_episode(tok, ep: dict) -> tuple[list[int], list[int]]:
     return ids[-256:], mask[-256:]
 
 
-def score_ui_output(html: str, meta: dict, eval_ok: bool | None) -> dict:
+def score_ui_output(html: str, meta: dict, eval_ok: bool | None, eval_out: str | None = None) -> dict:
     """Strictly verify generated HTML against all 7 benchmark criteria."""
     checker = _StrictHTMLChecker()
     try:
@@ -511,10 +511,11 @@ def score_ui_output(html: str, meta: dict, eval_ok: bool | None) -> dict:
     if meta["needs_eval"]:
         ev_valid = bool(eval_ok)
         val_s = str(meta["expected_val"])
+        out_ok = True if eval_out is None else (eval_out.strip() == val_s)
         if meta["cat"] == "pricing_card":
-            ev_acc = ev_valid and bool(re.search(rf"\${re.escape(val_s)}(?![0-9.])", html))
+            ev_acc = ev_valid and out_ok and bool(re.search(rf"\${re.escape(val_s)}(?![0-9.])", html))
         else:
-            ev_acc = ev_valid and bool(re.search(rf"width\s*:\s*{re.escape(val_s)}%(?![0-9])", html))
+            ev_acc = ev_valid and out_ok and bool(re.search(rf"width\s*:\s*{re.escape(val_s)}%(?![0-9])", html))
     else:
         ev_valid = None
         ev_acc = None
@@ -608,7 +609,7 @@ def evaluate_ui_benchmark(
                 html_ids = [t for t in gen_tail if t < 8192]
             html = tok.decode(html_ids).strip()
 
-            sc = score_ui_output(html, ep["meta"], eval_ok_list[i])
+            sc = score_ui_output(html, ep["meta"], eval_ok_list[i], eval_out_list[i] if ep["meta"]["needs_eval"] else None)
             n_html += int(sc["html_valid"])
             n_slot_ex += int(sc["slot_exact"])
             sum_f1 += sc["slot_f1"]
