@@ -47,29 +47,50 @@
     padding: 14px; min-height: 140px; white-space: pre-wrap;
     font-family: ui-monospace, monospace; font-size: 14px; margin-top: 12px;
   }
+  .pill-eval { background: #1e293b; color: #38bdf8; border: 1px solid #38bdf844; border-radius: 5px; padding: 1px 6px; margin: 0 2px; }
+  .pill-res  { background: #052e16; color: #4ade80; border: 1px solid #4ade8044; border-radius: 5px; padding: 1px 6px; margin: 0 2px; }
+  .pill-ans  { color: #f8fafc; font-weight: 700; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip {
+    background: #161f2e; color: #94a3b8; border: 1px solid #243043; border-radius: 999px;
+    padding: 4px 10px; font-size: 11.5px; cursor: pointer; font-family: ui-monospace, monospace;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--text); }
   .status { font-family: ui-monospace, monospace; font-size: 12px; color: var(--ok); }
   .status.warn { color: var(--warn); }
   input[type=range] { width: 96px; vertical-align: middle; }
   .ctrl { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  .ui-preview-wrap { margin-top: 14px; display: none; }
+  .ui-preview-wrap.visible { display: block; }
+  .ui-preview-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
+  .slot-badges { display: flex; flex-wrap: wrap; gap: 5px; }
+  .slot-badge { background: #1e293b; color: #38bdf8; border: 1px dashed #38bdf866; border-radius: 5px; padding: 1px 7px; font-family: ui-monospace, monospace; font-size: 11px; }
+  .json-badge-ok { background: #0f2920; color: #34d399; border: 1px solid #34d39955; border-radius: 5px; padding: 2px 8px; font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700; }
+  .json-badge-err { background: #2d161b; color: #fb7185; border: 1px solid #fb718555; border-radius: 5px; padding: 2px 8px; font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700; }
+  pre.json-pre { margin: 0; background: #0b1018; border: 1px solid var(--border); border-radius: 9px; padding: 12px 14px; font-family: ui-monospace, monospace; font-size: 13px; color: #e2e8f0; overflow-x: auto; line-height: 1.5; }
+  iframe.ui-frame { width: 100%; min-height: 290px; border: 1px solid var(--border); border-radius: 9px; background: #0f172a; }
 </style>
 </head>
 <body>
 <main>
-  <h1>BinLM-v7-Monarch · WebGPU Runner (kalosm/fusor)</h1>
-  <div class="sub">2-bit-plane Monarch weights (<code>W = 2·W₁ + W₀ ∈ {-3,-1,+1,+3}</code>) × 4-bit RMS activations running directly in the browser on WebGPU via Rust + <code>kalosm/fusor</code>.</div>
+  <h1>BinLM-v7-Monarch + Live JS <code>&lt;|eval|&gt;</code> · WebGPU Runner</h1>
+  <div class="sub">2-bit-plane Monarch weights (<code>W = 2·W₁ + W₀ ∈ {-3,-1,+1,+3}</code>) × 4-bit RMS activations running on WebGPU via Rust + <code>kalosm/fusor</code>, with native in-browser JavaScript <code>&lt;|eval|&gt;</code> execution.</div>
 
   <div class="card">
     <div class="row">
-      <button id="btnFull">Load BinLM-v7-Monarch (21.05 MB)</button>
-      <button id="btnDemo" class="secondary">Load 3.7 MB Tiny Demo</button>
+      <button id="btnJsonExt">Load JSON Extractor (21.35 MB)</button>
+      <button id="btnEvalJs" class="secondary">Load JS &lt;|eval|&gt; (21.35 MB)</button>
+      <button id="btnUiGen" class="secondary">Load UI Generator (21.35 MB)</button>
+      <button id="btnFull" class="secondary">Load Base Prose (21.35 MB)</button>
+      <button id="btnDemo" class="secondary">Load 3.7 MB Demo</button>
       <label class="file">
-        Drop / Choose .b7m Checkpoint
+        Drop / Choose .b7m
         <input id="fileB7m" type="file" accept=".b7m" />
       </label>
       <span id="status" class="status">Initializing WASM…</span>
     </div>
     <div class="stats" id="stats">
-      <span>Backend: <strong>WebGPU (hand-written 2-bit WGSL + KV-cache)</strong></span>
+      <span>Backend: <strong>WebGPU (2-bit WGSL + KV-cache + Live JS eval)</strong></span>
       <span>Model: <strong id="stModel">not loaded</strong></span>
       <span>Packed size: <strong id="stSize">—</strong></span>
       <span>Speed: <strong id="stSpeed">—</strong></span>
@@ -77,19 +98,46 @@
   </div>
 
   <div class="card">
-    <textarea id="prompt">Once upon a time, a little dog named Max </textarea>
+    <textarea id="prompt">Extract JSON {order_id: string, company: string, qty: number, total: number, paid: boolean} from: Invoice INV-4821 for Helios Tech: 6 units at $35 each plus $15 shipping. Status: unpaid.</textarea>
+    <div class="chips" id="chips">
+      <button class="chip" data-p='Extract JSON {order_id: string, company: string, qty: number, total: number, paid: boolean} from: Invoice INV-4821 for Helios Tech: 6 units at $35 each plus $15 shipping. Status: unpaid.'>JSON: Invoice + eval</button>
+      <button class="chip" data-p='Extract JSON {name: string, email: string, company: string, role: string, phone: string|null} from: Hi, I&apos;m Elena Brooks, Architect at Cobalt Systems. Reach me at elena@cobalt.io.'>JSON: Contact (null)</button>
+      <button class="chip" data-p='Extract JSON {issue_code: string, sev_level: string, subsystem: string, is_critical: boolean, full_name: string|null} from: [BUG-9042] critical priority issue in webhooks (URGENT). Reported by Devon Vargas.'>JSON: Unseen Schema</button>
+      <button class="chip" data-p='Extract JSON {order_id: string, carrier: string, tracking: string|null, delivered: boolean, destination: string} from: Order ORD-7712 via Purolator was delivered to Boulder. Tracking: TRK-55210.'>JSON: Shipping</button>
+      <button class="chip" data-p='Extract JSON {title: string, date: string, online: boolean, destination: string|null} from: Invite: Infra Audit on 2027-04-18 (online at Zoom) with Soren and Meera.'>JSON: Calendar</button>
+      <button class="chip" data-p='Extract JSON {order_id: string, guest: string, destination: string, nights: number, paid: boolean} from: Booking BK-3309 confirmed for Clara Reed in Madison for 4 nights ($520, prepaid).'>JSON: Booking</button>
+      <button class="chip" data-p="A store has 12 apples and sells 5. How many remain?">JS: Word problem</button>
+      <button class="chip" data-p='text "hi" converted to base64:'>JS: Base64</button>
+    </div>
     <div class="row" style="margin-top:10px; justify-content:space-between;">
       <div class="row">
         <button id="btnGen" disabled>Generate</button>
         <button id="btnStop" class="secondary" disabled>Stop</button>
       </div>
       <div class="row">
-        <span class="ctrl">Tokens <input id="maxTok" type="range" min="16" max="128" value="48" /><b id="maxTokVal">48</b></span>
-        <span class="ctrl">Temp <input id="temp" type="range" min="0" max="1.2" step="0.05" value="0.7" /><b id="tempVal">0.70</b></span>
+        <span class="ctrl">Tokens <input id="maxTok" type="range" min="16" max="220" value="140" /><b id="maxTokVal">140</b></span>
+        <span class="ctrl">Temp <input id="temp" type="range" min="0" max="1.2" step="0.05" value="0.0" /><b id="tempVal">0.00</b></span>
         <span class="ctrl">Top-K <input id="topK" type="range" min="1" max="80" value="40" /><b id="topKVal">40</b></span>
       </div>
     </div>
-    <div id="output" class="out">Load a .b7m model above to generate text on WebGPU…</div>
+    <div id="output" class="out">Click Load JSON Extractor (21.35 MB) above to extract typed JSON live on WebGPU…</div>
+    <div id="jsonPreviewWrap" class="ui-preview-wrap">
+      <div class="ui-preview-head">
+        <span>Parsed &amp; Schema-Validated JSON</span>
+        <div class="row" style="gap:6px;">
+          <span id="jsonStatusBadge" class="json-badge-ok">VALID JSON</span>
+          <button id="btnCopyJson" class="secondary" style="padding:3px 9px; font-size:11px;">Copy JSON</button>
+        </div>
+      </div>
+      <pre id="jsonPre" class="json-pre"></pre>
+    </div>
+    <div id="uiPreviewWrap" class="ui-preview-wrap">
+      <div class="ui-preview-head">
+        <span>Live Hydrated UI Preview (strict <code>sandbox=""</code> iframe)</span>
+        <div id="slotBadges" class="slot-badges"></div>
+      </div>
+      <iframe id="uiFrame" class="ui-frame" sandbox=""></iframe>
+    </div>
   </div>
 </main>
 
@@ -171,12 +219,365 @@ class BPETokenizer {
 }
 
 const $ = (id) => document.getElementById(id);
-let runner = null, tokenizer = null, tok21m = null, tokDemo = null, stopFlag = false;
+let runner = null, tokenizer = null, tok21m = null, tokDemo = null, stopFlag = false, currentVocab = 8192;
+
+const SP = { EVAL: 8192, END_EVAL: 8193, RESULT: 8194, END_RESULT: 8195, ANS: 8196, EOS: 8197 };
+
+// Isolated opaque-origin iframe sandbox: strict CSP blocks all outbound network requests,
+// and only accepts messages directly from parent (no DOM, cookie, storage, or network access).
+const SANDBOX_SRCDOC = `<!doctype html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; connect-src 'none'; img-src 'none'; frame-src 'none';"></head><script>
+window.addEventListener('message', (e) => {
+  if (e.source !== parent) return;
+  const { id, expr, ctx } = e.data || {};
+  const t0 = performance.now();
+  try {
+    const fn = new Function('ctx', "'use strict'; return (" + expr + ");");
+    const val = fn(ctx);
+    const out = Array.isArray(val) ? val.join(',') : String(val);
+    parent.postMessage({ id, ok: true, out: out.slice(0, 120), ms: performance.now() - t0 }, '*');
+  } catch (_) {
+    parent.postMessage({ id, ok: false, out: 'ERR', ms: performance.now() - t0 }, '*');
+  }
+});
+<\/script>`;
+
+let sandboxFrame = null, sandboxReady = null, sandboxSeq = 0;
+function ensureSandbox() {
+  if (sandboxReady) return sandboxReady;
+  sandboxReady = new Promise((resolve) => {
+    const f = document.createElement('iframe');
+    f.setAttribute('sandbox', 'allow-scripts');
+    f.style.display = 'none';
+    f.addEventListener('load', () => resolve(f), { once: true });
+    f.srcdoc = SANDBOX_SRCDOC;
+    document.body.appendChild(f);
+    sandboxFrame = f;
+  });
+  return sandboxReady;
+}
+
+async function safeEvalJS(expr, ctx) {
+  const s = expr.trim();
+  if (!s || s.length > 200) return { ok: false, out: 'ERR', ms: 0 };
+  const frame = await ensureSandbox();
+  const id = ++sandboxSeq;
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      window.removeEventListener('message', onMsg);
+      resolve({ ok: false, out: 'ERR', ms: 100 });
+    }, 100);
+    function onMsg(e) {
+      if (e.source !== frame.contentWindow || !e.data || e.data.id !== id) return;
+      clearTimeout(timer);
+      window.removeEventListener('message', onMsg);
+      resolve({ ok: e.data.ok, out: e.data.out, ms: e.data.ms });
+    }
+    window.addEventListener('message', onMsg);
+    frame.contentWindow.postMessage({ id, expr: s, ctx }, '*');
+  });
+}
+
+const UI_PREVIEW_CSS = `
+*{box-sizing:border-box;font-family:ui-sans-serif,system-ui,sans-serif}
+body{margin:0;padding:16px;background:#090d14;color:#e2e8f0}
+.ui{border-radius:12px;padding:18px;border:1px solid #263244;max-width:760px;margin:0 auto}
+.ui.dark{background:#111827;color:#f1f5f9;border-color:#263244}
+.ui.light{background:#f8fafc;color:#0f172a;border-color:#cbd5e1}
+.ui h1,.ui h2{margin:0 0 12px;font-size:18px;letter-spacing:-0.01em}
+.ui.grid{display:grid;gap:12px}
+.ui.grid>h2,.ui.grid>header{grid-column:1/-1;margin:0}
+.ui.grid.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ui.grid.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ui.grid.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ui.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:center}
+.ui.hero>header{grid-column:1/-1}
+.ui.split{display:grid;grid-template-columns:180px 1fr;gap:14px}
+.ui.split .main{display:grid;gap:10px}
+.ui.form{display:grid;gap:10px;max-width:400px}
+.ui.form input{padding:8px 10px;border-radius:7px;border:1px solid #475569;background:transparent;color:inherit;font-size:13px}
+.ui.card{display:grid;gap:10px;max-width:420px}
+.price{font-size:28px;font-weight:800;display:flex;align-items:center;gap:8px}
+.badge{font-size:12px;padding:2px 8px;border-radius:999px;background:#0ea5e922;color:#38bdf8;border:1px solid #38bdf855}
+.bar{height:22px;border-radius:999px;background:#1e293b;overflow:hidden;border:1px solid #334155}
+.light .bar{background:#e2e8f0;border-color:#cbd5e1}
+.bar .fill{height:100%;background:linear-gradient(90deg,#38bdf8,#22c55e);color:#06121a;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:flex-end;padding-right:8px;min-width:34px}
+.btn{background:#38bdf8;color:#06121a;border:none;border-radius:7px;padding:8px 14px;font-weight:700;font-size:13px;width:fit-content}
+.ph{border:1.5px dashed #38bdf866;background:#0ea5e910;border-radius:8px;padding:10px;font-family:ui-monospace,monospace;font-size:11px;color:#38bdf8;display:grid;gap:6px}
+.light .ph{border-color:#0284c766;background:#e0f2fe88;color:#0369a1}
+.ph-tag{font-weight:700;letter-spacing:0.03em}
+.ph-bars{display:flex;align-items:flex-end;gap:4px;height:38px}
+.ph-bars i{flex:1;background:currentColor;opacity:0.45;border-radius:3px 3px 0 0;display:block}
+.ph-rows i{display:block;height:7px;background:currentColor;opacity:0.25;border-radius:4px;margin-top:4px}
+.ph-kpi{font-size:20px;font-weight:800;opacity:0.85}
+.ph-media{height:68px;border-radius:6px;background:repeating-linear-gradient(45deg,transparent,transparent 8px,#38bdf818 8px,#38bdf818 16px);display:flex;align-items:center;justify-content:center;font-size:11px}
+`;
+
+function hydrateSlot(name) {
+  const n = name.toUpperCase();
+  if (/CHART|GRAPH|PLOT/.test(n)) {
+    return `<div class="ph"><span class="ph-tag">{{${n}}}</span><div class="ph-bars"><i style="height:40%"></i><i style="height:75%"></i><i style="height:55%"></i><i style="height:92%"></i><i style="height:68%"></i><i style="height:85%"></i></div></div>`;
+  }
+  if (/TABLE|LIST|QUEUE|LOG|FEED/.test(n)) {
+    return `<div class="ph"><span class="ph-tag">{{${n}}}</span><div class="ph-rows"><i style="width:95%"></i><i style="width:82%"></i><i style="width:88%"></i></div></div>`;
+  }
+  if (/^KPI_/.test(n)) {
+    return `<div class="ph"><span class="ph-tag">{{${n}}}</span><div class="ph-kpi">—</div></div>`;
+  }
+  if (/IMG|AVATAR|ART|LOGO|MARK|PIC|THUMB|BANNER/.test(n)) {
+    return `<div class="ph"><div class="ph-media">{{${n}}}</div></div>`;
+  }
+  return `<div class="ph"><span class="ph-tag">{{${n}}}</span><div class="ph-rows"><i style="width:76%"></i><i style="width:54%"></i></div></div>`;
+}
+
+function sanitizePreviewHtml(rawHtml) {
+  const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+  const blocked = 'script,iframe,object,embed,base,meta,link,style,svg,math';
+  for (const el of doc.body.querySelectorAll(blocked)) el.remove();
+  for (const el of doc.body.querySelectorAll('*')) {
+    for (const attr of [...el.attributes]) {
+      const name = attr.name.toLowerCase();
+      if (name.startsWith('on') || ['href', 'src', 'srcdoc', 'action', 'formaction', 'xlink:href', 'ping'].includes(name)) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  }
+  return doc.body.innerHTML;
+}
+
+function updateUiPreview(ids, tok) {
+  const ansIdx = ids.indexOf(SP.ANS);
+  if (ansIdx < 0) {
+    $('uiPreviewWrap').classList.remove('visible');
+    return;
+  }
+  const htmlIds = [];
+  for (let i = ansIdx + 1; i < ids.length; i++) {
+    if (ids[i] === SP.EOS) break;
+    if (ids[i] < 8192) htmlIds.push(ids[i]);
+  }
+  const rawHtml = tok.decode(htmlIds).trim();
+  if (!rawHtml.startsWith('<')) {
+    $('uiPreviewWrap').classList.remove('visible');
+    return;
+  }
+  const slots = [];
+  const safeHtml = sanitizePreviewHtml(rawHtml);
+  const hydrated = safeHtml.replace(/\{\{([A-Z][A-Z0-9_]{1,24})\}\}/g, (_, s) => {
+    slots.push(s);
+    return hydrateSlot(s);
+  });
+  $('slotBadges').textContent = '';
+  for (const s of [...new Set(slots)]) {
+    const b = document.createElement('span');
+    b.className = 'slot-badge';
+    b.textContent = `{{${s}}}`;
+    $('slotBadges').appendChild(b);
+  }
+  $('uiFrame').srcdoc = `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none';"><style>${UI_PREVIEW_CSS}</style></head><body>${hydrated}</body></html>`;
+  $('uiPreviewWrap').classList.add('visible');
+}
+
+let lastValidJsonText = '';
+
+function parsePromptSchema(promptText) {
+  const pm = promptText.match(/Extract JSON \{([^}]+)\}/);
+  if (!pm) return null;
+  const fields = [];
+  for (const part of pm[1].split(',')) {
+    const idx = part.indexOf(':');
+    if (idx < 0) continue;
+    const key = part.slice(0, idx).trim();
+    const type = part.slice(idx + 1).trim();
+    if (key && type) fields.push({ key, type });
+  }
+  return fields.length ? fields : null;
+}
+
+function checkJsonValueType(val, spec) {
+  const parts = spec.split('|').map((s) => s.trim());
+  if (val === null) return parts.includes('null');
+  for (const p of parts) {
+    if (p === 'boolean' && typeof val === 'boolean') return true;
+    if (p === 'number' && typeof val === 'number' && Number.isFinite(val)) return true;
+    if (p === 'string' && typeof val === 'string') return true;
+    if (p === 'string[]' && Array.isArray(val) && val.every((x) => typeof x === 'string')) return true;
+  }
+  return false;
+}
+
+function extractCompleteJsonValue(buf, ftype) {
+  const s = buf.trimStart();
+  if (!s) return null;
+  const parts = ftype.split('|').map((p) => p.trim());
+  const nullable = parts.includes('null');
+  const nonNull = parts.filter((p) => p !== 'null');
+  const base = nonNull.length ? nonNull[0] : 'null';
+
+  if (nullable && s.startsWith('null')) return 'null';
+  if (base === 'boolean') {
+    if (s.startsWith('true')) return 'true';
+    if (s.startsWith('false')) return 'false';
+    return null;
+  }
+  if (base === 'number') {
+    const m = s.match(/^(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)([\s\S]*)/);
+    if (m && m[2] && !/^[\d.eE+-]/.test(m[2])) return m[1];
+    return null;
+  }
+  if (base === 'string' && s.startsWith('"')) {
+    for (let i = 1; i < s.length; i++) {
+      if (s[i] === '\\' && i + 1 < s.length) { i++; continue; }
+      if (s[i] === '"') {
+        const cand = s.slice(0, i + 1);
+        try { JSON.parse(cand); return cand; } catch { return null; }
+      }
+    }
+  }
+  if (base === 'string[]' && s.startsWith('[')) {
+    let inStr = false;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (inStr) {
+        if (ch === '\\' && i + 1 < s.length) { i++; continue; }
+        if (ch === '"') inStr = false;
+      } else {
+        if (ch === '"') inStr = true;
+        else if (ch === ']') {
+          const cand = s.slice(0, i + 1);
+          try {
+            const arr = JSON.parse(cand);
+            if (Array.isArray(arr) && arr.every((x) => typeof x === 'string')) return cand;
+          } catch { return null; }
+        }
+      }
+    }
+  }
+  return null;
+}
+
+let jsonFallbackFields = [];
+
+function updateJsonPreview(ids, tok) {
+  const ansIdx = ids.indexOf(SP.ANS);
+  if (ansIdx < 0) {
+    $('jsonPreviewWrap').classList.remove('visible');
+    lastValidJsonText = '';
+    $('btnCopyJson').disabled = true;
+    return;
+  }
+  const jIds = [];
+  for (let i = ansIdx + 1; i < ids.length; i++) {
+    if (ids[i] === SP.EOS) break;
+    if (ids[i] < 8192) jIds.push(ids[i]);
+  }
+  const raw = tok.decode(jIds).trim();
+  if (!raw.startsWith('{')) {
+    $('jsonPreviewWrap').classList.remove('visible');
+    lastValidJsonText = '';
+    $('btnCopyJson').disabled = true;
+    return;
+  }
+  $('jsonPreviewWrap').classList.add('visible');
+  try {
+    const obj = JSON.parse(raw);
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('not object');
+    const formatted = JSON.stringify(obj, null, 2);
+    $('jsonPre').textContent = formatted;
+    const schema = parsePromptSchema($('prompt').value);
+    let badge = 'VALID JSON';
+    let ok = true;
+    if (jsonFallbackFields.length > 0) {
+      badge = `INCOMPLETE · FALLBACK (${jsonFallbackFields.join(', ')})`;
+      ok = false;
+      lastValidJsonText = '';
+      $('btnCopyJson').disabled = true;
+    } else {
+      lastValidJsonText = formatted;
+      $('btnCopyJson').disabled = false;
+      if (schema) {
+        const gotKeys = Object.keys(obj);
+        const keysOk = schema.length === gotKeys.length && schema.every((f) => Object.prototype.hasOwnProperty.call(obj, f.key));
+        const typesOk = keysOk && schema.every((f) => checkJsonValueType(obj[f.key], f.type));
+        if (typesOk) {
+          badge = `VALID JSON · SCHEMA + TYPES MATCH (${gotKeys.length}/${schema.length})`;
+          ok = true;
+        } else if (keysOk) {
+          badge = 'VALID JSON · TYPE MISMATCH';
+          ok = false;
+        } else {
+          badge = 'VALID JSON · SCHEMA MISMATCH';
+          ok = false;
+        }
+      }
+    }
+    $('jsonStatusBadge').textContent = badge;
+    $('jsonStatusBadge').className = ok ? 'json-badge-ok' : 'json-badge-err';
+  } catch {
+    lastValidJsonText = '';
+    $('btnCopyJson').disabled = true;
+    $('jsonPre').textContent = raw;
+    $('jsonStatusBadge').textContent = 'STREAMING / INVALID JSON';
+    $('jsonStatusBadge').className = 'json-badge-err';
+  }
+}
+
+$('btnCopyJson').addEventListener('click', () => {
+  if (lastValidJsonText && navigator.clipboard) {
+    navigator.clipboard.writeText(lastValidJsonText).catch(() => {});
+  }
+});
+
+function renderTokens(el, ids, tok) {
+  updateJsonPreview(ids, tok);
+  updateUiPreview(ids, tok);
+  el.textContent = '';
+  let mode = 'text', buf = [];
+  const flush = () => {
+    if (!buf.length) return;
+    const txt = tok.decode(buf);
+    if (mode === 'eval') {
+      const sp = document.createElement('span');
+      sp.className = 'pill-eval';
+      sp.textContent = `⚡ eval: ${txt}`;
+      el.appendChild(sp);
+    } else if (mode === 'result') {
+      const sp = document.createElement('span');
+      sp.className = 'pill-res';
+      sp.textContent = `→ ${txt}`;
+      el.appendChild(sp);
+    } else if (mode === 'ans') {
+      const sp = document.createElement('span');
+      sp.className = 'pill-ans';
+      sp.textContent = txt;
+      el.appendChild(sp);
+    } else {
+      el.appendChild(document.createTextNode(txt));
+    }
+    buf = [];
+  };
+  for (const id of ids) {
+    if (id === SP.EVAL) { flush(); mode = 'eval'; }
+    else if (id === SP.END_EVAL) { flush(); mode = 'text'; }
+    else if (id === SP.RESULT) { flush(); mode = 'result'; }
+    else if (id === SP.END_RESULT) { flush(); mode = 'text'; }
+    else if (id === SP.ANS) { flush(); el.appendChild(document.createTextNode('\nAnswer:')); mode = 'ans'; }
+    else if (id === SP.EOS) { flush(); break; }
+    else if (id < 8192) { buf.push(id); }
+  }
+  flush();
+}
 
 function setStatus(msg, warn = false) {
   $('status').textContent = msg;
   $('status').className = warn ? 'status warn' : 'status';
 }
+
+$('chips').addEventListener('click', (e) => {
+  const btn = e.target.closest('.chip');
+  if (!btn) return;
+  $('prompt').value = btn.dataset.p;
+  if (!$('btnGen').disabled) $('btnGen').click();
+});
 
 ['maxTok', 'temp', 'topK'].forEach((id) => {
   $(id).addEventListener('input', () => {
@@ -191,8 +592,9 @@ async function loadModelBytes(bytes, label) {
     runner = await MonarchRunner.load(bytes);
     const dt = performance.now() - t0;
     const cfg = JSON.parse(runner.config_json());
+    currentVocab = cfg.vocab;
     tokenizer = cfg.layers >= 16 ? tok21m : tokDemo;
-    $('stModel').textContent = `${label} (L=${cfg.layers}, D=${cfg.d}, H=${cfg.heads}, G=${cfg.groups})`;
+    $('stModel').textContent = `${label} (L=${cfg.layers}, D=${cfg.d}, V=${cfg.vocab}, G=${cfg.groups})`;
     $('stSize').textContent = `${(cfg.packed_bytes / 1e6).toFixed(2)} MB`;
     $('btnGen').disabled = false;
     setStatus(`Ready on WebGPU in ${dt.toFixed(0)} ms`);
@@ -202,8 +604,32 @@ async function loadModelBytes(bytes, label) {
   }
 }
 
+$('btnJsonExt').addEventListener('click', async () => {
+  setStatus('Fetching binlm_v7_json.b7m (21.35 MB)…', true);
+  const resp = await fetch('./binlm_v7_json.b7m');
+  if (!resp.ok) { setStatus('binlm_v7_json.b7m not found', true); return; }
+  const buf = new Uint8Array(await resp.arrayBuffer());
+  await loadModelBytes(buf, 'BinLM-v7-JSON-Extractor');
+});
+
+$('btnUiGen').addEventListener('click', async () => {
+  setStatus('Fetching binlm_v7_ui.b7m (21.35 MB)…', true);
+  const resp = await fetch('./binlm_v7_ui.b7m');
+  if (!resp.ok) { setStatus('binlm_v7_ui.b7m not found', true); return; }
+  const buf = new Uint8Array(await resp.arrayBuffer());
+  await loadModelBytes(buf, 'BinLM-v7-UI-Placeholders');
+});
+
+$('btnEvalJs').addEventListener('click', async () => {
+  setStatus('Fetching binlm_v7_eval_js.b7m (21.37 MB)…', true);
+  const resp = await fetch('./binlm_v7_eval_js.b7m');
+  if (!resp.ok) { setStatus('binlm_v7_eval_js.b7m not found', true); return; }
+  const buf = new Uint8Array(await resp.arrayBuffer());
+  await loadModelBytes(buf, 'BinLM-v7-Eval-JS');
+});
+
 $('btnFull').addEventListener('click', async () => {
-  setStatus('Fetching binlm_v7_21m.b7m (21.05 MB)…', true);
+  setStatus('Fetching binlm_v7_21m.b7m (21.35 MB)…', true);
   const resp = await fetch('./binlm_v7_21m.b7m');
   if (!resp.ok) { setStatus('binlm_v7_21m.b7m not found', true); return; }
   const buf = new Uint8Array(await resp.arrayBuffer());
@@ -238,31 +664,156 @@ $('btnGen').addEventListener('click', async () => {
   const maxNew = Number($('maxTok').value);
   const temp = Number($('temp').value);
   const topK = Number($('topK').value);
+  const jsonSchema = currentVocab > 8192 ? parsePromptSchema(prompt) : null;
+  jsonFallbackFields = [];
 
-  $('output').textContent = prompt;
-  setStatus('Generating on WebGPU…', true);
+  renderTokens($('output'), ids, tokenizer);
+  setStatus(jsonSchema ? 'Generating schema-guided JSON on WebGPU…' : 'Generating on WebGPU…', true);
 
-  let genCount = 0;
+  let genCount = 0, inEval = false, evalBuf = [], evalCalls = 0, lastEvalMs = 0;
   try {
     const tPre = performance.now();
     let nextId = await runner.prefill_and_sample(new Uint32Array(ids), temp, topK);
     const preMs = performance.now() - tPre;
     ids.push(nextId);
     genCount++;
-    $('output').textContent = tokenizer.decode(ids);
+    if (nextId === SP.EVAL && currentVocab > 8192) { inEval = true; evalBuf = []; }
+    renderTokens($('output'), ids, tokenizer);
 
     const tDec = performance.now();
-    for (let i = 1; i < maxNew && !stopFlag; i++) {
-      nextId = await runner.decode_and_sample(nextId, temp, topK);
-      ids.push(nextId);
-      genCount++;
-      $('output').textContent = tokenizer.decode(ids);
-      const elapsed = (performance.now() - tDec) / 1000;
-      const tps = (genCount - 1) / Math.max(elapsed, 1e-4);
-      $('stSpeed').textContent = `${tps.toFixed(1)} tok/s (${(1000 / tps).toFixed(1)} ms/tok · prefill ${preMs.toFixed(0)} ms)`;
-      await new Promise((r) => setTimeout(r, 0));
+
+    if (jsonSchema) {
+      // Phase 1: allow optional live JS <|eval|> ... <|end_eval|> until <|ans|>
+      let sawAns = (nextId === SP.ANS);
+      for (let i = 1; i < 40 && genCount < maxNew && !sawAns && !stopFlag; i++) {
+        if (nextId === SP.EOS) break;
+        if (inEval && nextId === SP.END_EVAL) {
+          inEval = false;
+          const expr = tokenizer.decode(evalBuf);
+          const ev = await safeEvalJS(expr, prompt);
+          evalCalls++;
+          lastEvalMs = ev.ms;
+          ids.push(SP.RESULT, ...tokenizer.encode(ev.out), SP.END_RESULT);
+          renderTokens($('output'), ids, tokenizer);
+          nextId = await runner.prefill_and_sample(new Uint32Array(ids), temp, topK);
+          ids.push(nextId);
+          genCount++;
+          if (nextId === SP.ANS) { sawAns = true; break; }
+          if (nextId === SP.EVAL) { inEval = true; evalBuf = []; }
+          renderTokens($('output'), ids, tokenizer);
+          continue;
+        }
+        nextId = await runner.decode_and_sample(nextId, temp, topK);
+        ids.push(nextId);
+        genCount++;
+        if (nextId === SP.ANS) { sawAns = true; break; }
+        if (nextId === SP.EVAL) { inEval = true; evalBuf = []; }
+        else if (inEval && nextId !== SP.END_EVAL && nextId < 8192) { evalBuf.push(nextId); }
+        renderTokens($('output'), ids, tokenizer);
+        await new Promise((r) => setTimeout(r, 0));
+      }
+      if (!sawAns && !stopFlag) ids.push(SP.ANS);
+
+      // Phase 2: deterministically force each schema key, let WebGPU generate only typed values
+      let completedFields = 0;
+      for (let fi = 0; fi < jsonSchema.length && genCount < maxNew && !stopFlag; fi++) {
+        const { key, type } = jsonSchema[fi];
+        const prefix = (fi === 0 ? '{"' : ',"') + key + '":';
+        ids.push(...tokenizer.encode(prefix));
+        const baseLen = ids.length;
+        renderTokens($('output'), ids, tokenizer);
+
+        let valNext = await runner.prefill_and_sample(new Uint32Array(ids), temp, topK);
+        const valIds = [];
+        let canon = null;
+        for (let vi = 0; vi < 20 && genCount < maxNew && !stopFlag; vi++) {
+          if (valNext === SP.EOS) break;
+          ids.push(valNext);
+          genCount++;
+          if (valNext < 8192) {
+            valIds.push(valNext);
+            canon = extractCompleteJsonValue(tokenizer.decode(valIds), type);
+            if (canon !== null) break;
+          }
+          renderTokens($('output'), ids, tokenizer);
+          if (genCount >= maxNew) break;
+          valNext = await runner.decode_and_sample(valNext, temp, topK);
+          await new Promise((r) => setTimeout(r, 0));
+        }
+        if (canon === null) {
+          const buf = tokenizer.decode(valIds).trimStart();
+          const parts = type.split('|').map((p) => p.trim());
+          const nullable = parts.includes('null');
+          const nonNull = parts.filter((p) => p !== 'null');
+          const base = nonNull.length ? nonNull[0] : 'null';
+          if (base === 'number') {
+            const m = buf.match(/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/);
+            if (m && valNext === SP.EOS) {
+              canon = m[0];
+            } else {
+              jsonFallbackFields.push(key);
+              canon = m ? m[0] : (nullable ? 'null' : '0');
+            }
+          } else {
+            jsonFallbackFields.push(key);
+            if (nullable) canon = 'null';
+            else if (base === 'boolean') canon = 'false';
+            else if (base === 'string[]') canon = '[]';
+            else canon = JSON.stringify(buf.replace(/^"/, '').split(',')[0].split('}')[0]);
+          }
+        }
+        ids.length = baseLen;
+        ids.push(...tokenizer.encode(canon));
+        completedFields++;
+        renderTokens($('output'), ids, tokenizer);
+        const elapsed = (performance.now() - tDec) / 1000;
+        const tps = genCount / Math.max(elapsed, 1e-4);
+        const evalInfo = evalCalls ? ` · ${evalCalls} JS eval (${lastEvalMs.toFixed(2)} ms)` : '';
+        $('stSpeed').textContent = `${tps.toFixed(1)} tok/s · schema-guided (${jsonSchema.length} keys · prefill ${preMs.toFixed(0)} ms${evalInfo})`;
+      }
+      if (!stopFlag && completedFields === jsonSchema.length) {
+        ids.push(...tokenizer.encode('}'), SP.EOS);
+        renderTokens($('output'), ids, tokenizer);
+      }
+    } else {
+      for (let i = 1; i < maxNew && !stopFlag; i++) {
+        if (nextId === SP.EOS && currentVocab > 8192) break;
+
+        if (inEval && nextId === SP.END_EVAL) {
+          inEval = false;
+          const expr = tokenizer.decode(evalBuf);
+          const ev = await safeEvalJS(expr, prompt);
+          evalCalls++;
+          lastEvalMs = ev.ms;
+          const resIds = tokenizer.encode(ev.out);
+          ids.push(SP.RESULT, ...resIds, SP.END_RESULT);
+          renderTokens($('output'), ids, tokenizer);
+          // Re-prefill WebGPU KV-cache with the injected <|result|> ... <|end_result|> tokens
+          nextId = await runner.prefill_and_sample(new Uint32Array(ids), temp, topK);
+          ids.push(nextId);
+          genCount++;
+          if (nextId === SP.EVAL) { inEval = true; evalBuf = []; }
+          renderTokens($('output'), ids, tokenizer);
+          continue;
+        }
+
+        nextId = await runner.decode_and_sample(nextId, temp, topK);
+        ids.push(nextId);
+        genCount++;
+        if (currentVocab > 8192) {
+          if (nextId === SP.EVAL) { inEval = true; evalBuf = []; }
+          else if (inEval && nextId !== SP.END_EVAL && nextId < 8192) { evalBuf.push(nextId); }
+        }
+        renderTokens($('output'), ids, tokenizer);
+
+        const elapsed = (performance.now() - tDec) / 1000;
+        const tps = (genCount - 1) / Math.max(elapsed, 1e-4);
+        const evalInfo = evalCalls ? ` · ${evalCalls} JS eval (${lastEvalMs.toFixed(2)} ms)` : '';
+        $('stSpeed').textContent = `${tps.toFixed(1)} tok/s (${(1000 / tps).toFixed(1)} ms/tok · prefill ${preMs.toFixed(0)} ms${evalInfo})`;
+        await new Promise((r) => setTimeout(r, 0));
+      }
     }
-    setStatus(`Done (${genCount} tokens)`);
+    setStatus(`Done (${genCount} tokens${jsonSchema ? ', schema-guided' : ''}${evalCalls ? `, ${evalCalls} live JS eval` : ''})`);
   } catch (err) {
     setStatus(`Generation error: ${err}`, true);
     console.error(err);
@@ -282,7 +833,7 @@ $('btnGen').addEventListener('click', async () => {
   tok21m = new BPETokenizer(await r21.json());
   tokDemo = new BPETokenizer(await rDemo.json());
   tokenizer = tok21m;
-  setStatus('WASM + WebGPU + 8k BPE tokenizers ready — click Load BinLM-v7-Monarch (21.05 MB)');
+  setStatus('WASM + WebGPU ready — click Load BinLM-v7 + JS <|eval|> (21.37 MB)');
 })();
 </script>
 </body>

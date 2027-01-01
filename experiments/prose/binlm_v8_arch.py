@@ -19,6 +19,68 @@ from tokenizers import Tokenizer
 from binlm_v6 import W2A4Linear
 from binlm_v7_monarch import MonarchW2A4Linear, _fused_swiglu
 
+# Fixed universal structural + single CodeAct builtin tool vocab (9 tokens total)
+V8_SPECIAL_TOKENS = (
+    "<|eval|>",
+    "<|end_eval|>",
+    "<|result|>",
+    "<|end_result|>",
+    "<|fork|>",
+    "<|branch|>",
+    "<|join|>",
+    "<|ans|>",
+    "<|eos|>",
+)
+
+
+class MonarchPageOperator(nn.Module):
+    """0-RTT 2-bit Monarch matrix page keyed ONLY by c_{t-1}.
+    Default d_op=128, g=8 -> 2 * (8 * 16 * 16) = 4096 2-bit weights = 1024 B (or d_op=128, g=4 -> 2048 B = 2 KB).
+    """
+
+    def __init__(self, canon_map: torch.Tensor, n_pages: int = 32768, d_op: int = 128, g: int = 4, sparse_grad: bool = False):
+        super().__init__()
+        assert d_op % g == 0
+        self.n_pages = n_pages
+        self.d_op = d_op
+        self.g = g
+        self.blk = d_op // g
+        self.sparse_grad = sparse_grad
+        self.register_buffer("canon_map", canon_map.long(), persistent=True)
+        n_w = g * self.blk * self.blk
+        self.w1 = nn.Parameter(torch.empty(n_pages, n_w).normal_(0.0, 0.04))
+        self.w2 = nn.Parameter(torch.empty(n_pages, n_w).normal_(0.0, 0.04))
+        self.register_buffer("_s1", torch.tensor(0.032, dtype=torch.float32), persistent=False)
+        self.register_buffer("_s2", torch.tensor(0.032, dtype=torch.float32), persistent=False)
+
+    def refresh_scales(self) -> None:
+        with torch.no_grad():
+            self._s1.copy_(self.w1[::16].abs().mean().clamp(min=1e-4))
+            self._s2.copy_(self.w2[::16].abs().mean().clamp(min=1e-4))
+
+    def apply_page(self, ids: torch.Tensor, u: torch.Tensor) -> torch.Tensor:
+        B, T, D = u.shape
+        c = F.embedding(ids.clamp(max=self.canon_map.numel() - 1), self.canon_map.unsqueeze(-1)).squeeze(-1)
+        c1 = F.pad(c[:, :-1], (1, 0), value=0)
+        page = (c1 * 1000081) & (self.n_pages - 1) if (self.n_pages & (self.n_pages - 1)) == 0 else (c1 % self.n_pages)
+
+        w1_raw = F.embedding(page, self.w1, sparse=self.sparse_grad)
+        w2_raw = F.embedding(page, self.w2, sparse=self.sparse_grad)
+        s1 = self.w1[::16].detach().abs().mean().clamp(min=1e-4)
+        s2 = self.w2[::16].detach().abs().mean().clamp(min=1e-4)
+        q1 = (quant_w_2plane_ste_given_scale(w1_raw, s1) * (s1 / 1.5)).view(B, T, self.g, self.blk, self.blk).to(u.dtype)
+        q2 = (quant_w_2plane_ste_given_scale(w2_raw, s2) * (s2 / 1.5)).view(B, T, self.g, self.blk, self.blk).to(u.dtype)
+
+        # Stage 1: block-diagonal matmul -> transpose permutation -> Stage 2
+        ug = u.view(B, T, self.g, self.blk)
+        h1 = torch.einsum("btgi,btgio->btgo", ug, q1)
+        h1 = h1.transpose(2, 3).contiguous().view(B, T, self.g, self.blk)
+        h2 = torch.einsum("btgi,btgio->btgo", h1, q2)
+        return h2.reshape(B, T, D)
+
+    def packed_bytes(self) -> int:
+        return ((self.w1.numel() + self.w2.numel()) * 2) // 8
+
 
 def quant_w_2plane_ste_given_scale(w: torch.Tensor, s: torch.Tensor) -> torch.Tensor:
     """2-bit STE using a precomputed mean-abs scale s (exact same math as quant_w_2plane_ste,
@@ -102,11 +164,14 @@ class Unified1PageEngramBank(nn.Module):
         self.register_buffer("shifts", torch.arange(1, 5, dtype=torch.long), persistent=False)
         self.tab = nn.Parameter(torch.empty(n_pages * slots_per_page, head_dim).normal_(0.0, 0.02))
         self.register_buffer("_cached_s", torch.tensor(0.016, dtype=torch.float32), persistent=False)
-        self._step_cnt = 0
+
+    def refresh_scales(self) -> None:
+        with torch.no_grad():
+            self._cached_s.copy_(self.tab[::16].abs().mean().clamp(min=1e-4))
 
     def lookup(self, ids: torch.Tensor) -> torch.Tensor:
         B, T = ids.shape
-        c = F.embedding(ids, self.canon_map.unsqueeze(-1)).squeeze(-1)
+        c = F.embedding(ids.clamp(max=self.canon_map.numel() - 1), self.canon_map.unsqueeze(-1)).squeeze(-1)
         c1 = F.pad(c[:, :-1], (1, 0), value=0)
         c2 = F.pad(c[:, :-2], (2, 0), value=0)
         page = (c1 * 1000081) & (self.n_pages - 1) if (self.n_pages & (self.n_pages - 1)) == 0 else (c1 % self.n_pages)
@@ -119,13 +184,7 @@ class Unified1PageEngramBank(nn.Module):
         idx3 = base + (((c2_u * self.p3) ^ (c_u * (self.p3 * 13 + 7))) & m)
         all_idx = torch.cat((idx2, idx3), dim=-1)  # [B, T, 8]
 
-        # Refresh global mean-abs scale every 32 steps (avoids scanning 537M floats every step!)
-        if not self.training or (self._step_cnt & 31) == 0:
-            with torch.no_grad():
-                # Subsample 1/16 of rows for O(1) scale estimation
-                self._cached_s.copy_(self.tab[::16].abs().mean().clamp(min=1e-4))
-        self._step_cnt += 1
-        s = self._cached_s
+        s = self.tab[::16].detach().abs().mean().clamp(min=1e-4)
         raw = F.embedding(all_idx, self.tab, sparse=self.sparse_grad)  # [B, T, 8, hd]
         q = quant_w_2plane_ste_given_scale(raw, s) * (s / 1.5)
         return q.reshape(B, T, self.e_dim)
@@ -209,7 +268,7 @@ class MonarchBlockV8(nn.Module):
 
 
 class BinLMV8Rung1(nn.Module):
-    """Rung 1 A8 Architecture: ~46.5 MB W2A4 Monarch Core + 134 MB 0-RTT 1-Page Engram."""
+    """Rung 1 Architecture: ~46.5 MB W2A4 Monarch Core + 134 MB 0-RTT B3 Same-Page Hybrid Engram + Tree-RoPE."""
 
     def __init__(
         self,
@@ -224,19 +283,29 @@ class BinLMV8Rung1(nn.Module):
         groups: int = 4,
         engram_pages: int = 32768,
         engram_layers: tuple[int, ...] = (2, 9),
+        monarch_page_layer: int = 4,
+        use_b3_monarch: bool = False,
+        max_branches: int = 16,
         eot_id: int = 0,
         use_doc_mask: bool = True,
         sparse_engram: bool = False,
+        sparse_monarch: bool = False,
     ):
         super().__init__()
         self.cfg = dict(
             vocab=vocab, d=d, layers=layers, heads=heads, kv_heads=kv_heads,
             mlp_dim=mlp_dim, max_t=max_t, groups=groups,
-            engram_pages=engram_pages, engram_layers=list(engram_layers), eot_id=eot_id,
+            engram_pages=engram_pages, engram_layers=list(engram_layers),
+            monarch_page_layer=monarch_page_layer, use_b3_monarch=use_b3_monarch,
+            max_branches=max_branches, eot_id=eot_id,
         )
         self.eot_id = eot_id
         self.use_doc_mask = use_doc_mask
+        self.monarch_page_layer = monarch_page_layer
         self.emb = nn.Parameter(torch.empty(vocab, d).uniform_(-0.08, 0.08))
+        # Zero-init branch_emb so 1D Stage-1 pretraining (branch_ids=None) is 100% identical to 1D RoPE
+        self.branch_emb = nn.Embedding(max_branches, d)
+        nn.init.zeros_(self.branch_emb.weight)
         cos, sin = _precompute_rope(d // heads, max_t)
         self.register_buffer("rope_cos", cos, persistent=False)
         self.register_buffer("rope_sin", sin, persistent=False)
@@ -244,16 +313,37 @@ class BinLMV8Rung1(nn.Module):
         self.blocks = nn.ModuleList([
             MonarchBlockV8(d, heads, kv_heads, mlp_dim, max_t, groups=groups) for _ in range(layers)
         ])
-        self.engram_bank = (
-            Unified1PageEngramBank(canon_map, n_pages=engram_pages, slots_per_page=256, head_dim=64, sparse_grad=sparse_engram)
-            if engram_pages > 0 else None
-        )
-        self.engram_gates = nn.ModuleDict({
-            str(li): EngramGate(self.engram_bank.e_dim, d) for li in engram_layers
-        }) if self.engram_bank is not None else nn.ModuleDict()
+        if engram_pages > 0:
+            # B3 Same-Page Hybrid: 2 KB Hash (256x32 @ 2b) + 2 KB Monarch (d_op=128, g=4 @ 2b) = exact 4 KB 0-RTT page!
+            eg_hd = 32 if use_b3_monarch else 64
+            self.engram_bank = Unified1PageEngramBank(
+                canon_map, n_pages=engram_pages, slots_per_page=256, head_dim=eg_hd, sparse_grad=sparse_engram
+            )
+            self.engram_gates = nn.ModuleDict({
+                str(li): EngramGate(self.engram_bank.e_dim, d) for li in engram_layers
+            })
+            if use_b3_monarch:
+                self.monarch_op = MonarchPageOperator(canon_map, n_pages=engram_pages, d_op=128, g=4, sparse_grad=sparse_monarch)
+                self.monarch_norm = FastRMSNorm(d)
+                self.monarch_in = W2A4Linear(d, 128)
+                self.monarch_out = W2A4Linear(128, d)
+                self.monarch_gate = nn.Parameter(torch.tensor(0.25))
+            else:
+                self.monarch_op = None
+        else:
+            self.engram_bank = None
+            self.engram_gates = nn.ModuleDict()
+            self.monarch_op = None
         self.norm_f = FastRMSNorm(d)
         self.head = W2A4Linear(d, vocab)
         self.head_b = nn.Parameter(torch.zeros(vocab))
+
+    def refresh_engram_scales(self) -> None:
+        """Call periodically (e.g. every 32 steps) outside torch.compile graph to keep 0 Dynamo recompiles."""
+        if self.engram_bank is not None:
+            self.engram_bank.refresh_scales()
+        if self.monarch_op is not None:
+            self.monarch_op.refresh_scales()
 
     def size_breakdown_mb(self) -> dict[str, float]:
         n_core = self.emb.numel() + self.head.weight.numel()
@@ -262,9 +352,18 @@ class BinLMV8Rung1(nn.Module):
                 n_core += m.w1.numel() + m.w2.numel()
         for g in self.engram_gates.values():
             n_core += g.wk.weight.numel() + g.wv.weight.numel()
+        if self.monarch_op is not None:
+            n_core += self.monarch_in.weight.numel() + self.monarch_out.weight.numel()
         core_mb = (n_core // 4) / 1e6
-        eg_mb = (self.engram_bank.packed_bytes() / 1e6) if self.engram_bank is not None else 0.0
-        return {"core_mb": round(core_mb, 2), "engram_mb": round(eg_mb, 2), "core_params_m": round(n_core / 1e6, 2)}
+        eg_b = self.engram_bank.packed_bytes() if self.engram_bank is not None else 0
+        mo_b = self.monarch_op.packed_bytes() if self.monarch_op is not None else 0
+        return {
+            "core_mb": round(core_mb, 2),
+            "engram_mb": round((eg_b + mo_b) / 1e6, 2),
+            "hash_mb": round(eg_b / 1e6, 2),
+            "monarch_page_mb": round(mo_b / 1e6, 2),
+            "core_params_m": round(n_core / 1e6, 2),
+        }
 
     def _build_attn_mask(self, ids: torch.Tensor) -> torch.Tensor | None:
         if not self.use_doc_mask:
@@ -275,16 +374,45 @@ class BinLMV8Rung1(nn.Module):
         same_doc = (doc_id.unsqueeze(2) == doc_id.unsqueeze(1))
         return (same_doc & self.causal_mask[:T, :T]).unsqueeze(1)
 
-    def forward(self, ids: torch.Tensor, grad_ckpt: bool = False) -> torch.Tensor:
+    def forward(
+        self,
+        ids: torch.Tensor,
+        grad_ckpt: bool = False,
+        pos_ids: torch.Tensor | None = None,
+        branch_ids: torch.Tensor | None = None,
+        attn_mask: torch.Tensor | None = None,
+    ) -> torch.Tensor:
         T = ids.shape[1]
         # Post-gather 2-bit STE: quantize ONLY the [B, T, D] active rows (~8x less memory bandwidth!)
         s_e = self.emb.detach().abs().mean().clamp(min=1e-4)
         raw_e = F.embedding(ids, self.emb)
         x = quant_w_2plane_ste_given_scale(raw_e, s_e) * (s_e / 1.5)
+        if branch_ids is not None:
+            x = x + self.branch_emb(branch_ids.clamp(max=self.branch_emb.num_embeddings - 1)).to(x.dtype)
+
+        # Prevent cross-branch c_{t-1}/c_{t-2} bleed on the first 2 tokens of any parallel Tree-RoPE branch
+        br_mask = None
+        if branch_ids is not None and (self.engram_bank is not None or self.monarch_op is not None):
+            br_prev = F.pad(branch_ids[:, :-1], (1, 0), value=0)
+            b0 = (branch_ids != br_prev) & (branch_ids > 0)
+            b1 = F.pad(b0[:, :-1], (1, 0), value=False)
+            br_mask = (~(b0 | b1)).unsqueeze(-1)
+
         e_loc = self.engram_bank.lookup(ids) if self.engram_bank is not None else None
-        cos = self.rope_cos[:, :, :T, :].to(x.dtype)
-        sin = self.rope_sin[:, :, :T, :].to(x.dtype)
-        attn_mask = self._build_attn_mask(ids)
+        if e_loc is not None and br_mask is not None:
+            e_loc = e_loc * br_mask.to(e_loc.dtype)
+
+        if pos_ids is None:
+            cos = self.rope_cos[:, :, :T, :].to(x.dtype)
+            sin = self.rope_sin[:, :, :T, :].to(x.dtype)
+        else:
+            p_clamped = pos_ids.clamp(0, self.rope_cos.shape[2] - 1)
+            cos = self.rope_cos[0, 0, p_clamped].unsqueeze(1).to(x.dtype)
+            sin = self.rope_sin[0, 0, p_clamped].unsqueeze(1).to(x.dtype)
+
+        if attn_mask is None:
+            attn_mask = self._build_attn_mask(ids)
+
         for li, blk in enumerate(self.blocks):
             if str(li) in self.engram_gates:
                 x = self.engram_gates[str(li)](x, e_loc)
@@ -292,6 +420,12 @@ class BinLMV8Rung1(nn.Module):
                 x = torch.utils.checkpoint.checkpoint(blk, x, cos, sin, attn_mask, use_reentrant=False)
             else:
                 x = blk(x, cos, sin, attn_mask)
+            if self.monarch_op is not None and li == self.monarch_page_layer:
+                u = self.monarch_in(self.monarch_norm(x))
+                y = self.monarch_op.apply_page(ids, u)
+                if br_mask is not None:
+                    y = y * br_mask.to(y.dtype)
+                x = x + self.monarch_gate * self.monarch_out(y)
         return self.head(self.norm_f(x)) + self.head_b.to(x.dtype)
 
 

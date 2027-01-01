@@ -1,0 +1,115 @@
+{
+  "model": "binlm_v7_ui.b7m",
+  "size_mb": 20.36,
+  "prose_bpb": {
+    "stories": 0.768,
+    "wiki": 1.3557,
+    "mean": 1.0619
+  },
+  "held_out_test_120": {
+    "n": 120,
+    "html_valid_pct": 96.7,
+    "slot_exact_pct": 69.2,
+    "slot_f1": 0.8279,
+    "layout_acc_pct": 84.2,
+    "title_acc_pct": 8.3,
+    "eval_valid_pct": 100.0,
+    "eval_acc_pct": 73.2,
+    "full_spec_pass_pct": 3.3,
+    "unseen_slot_pass_pct": 3.5,
+    "by_cat": {
+      "dashboard": 0.0,
+      "form": 0.0,
+      "hero": 8.0,
+      "pricing_card": 7.7,
+      "progress_card": 0.0,
+      "workspace": 0.0
+    }
+  },
+  "unseen_slot_stress_60": {
+    "n": 60,
+    "html_valid_pct": 95.0,
+    "slot_exact_pct": 48.3,
+    "slot_f1": 0.76,
+    "layout_acc_pct": 90.0,
+    "title_acc_pct": 3.3,
+    "eval_valid_pct": 100.0,
+    "eval_acc_pct": 56.5,
+    "full_spec_pass_pct": 1.7,
+    "unseen_slot_pass_pct": 1.7,
+    "by_cat": {
+      "dashboard": 0.0,
+      "form": 0.0,
+      "hero": 9.1,
+      "pricing_card": 0.0,
+      "progress_card": 0.0,
+      "workspace": 0.0
+    }
+  },
+  "samples": [
+    {
+      "cat": "hero",
+      "unseen": true,
+      "prompt": "UI: dark hero section \"Insights\" CTA \"Book Demo\" with slots {{CORE_BOX}}, {{PREVIEW_IMG}}.",
+      "eval": null,
+      "html": "<section class=\"ui dark hero\"><header><div class=\"brand\">{{CORE_BOX}}</div></header><div class=\"copy\"><h1>Forge</h1><button class=\"btn\">Book Demo</button></div><div class=\"media\">{",
+      "pass": false
+    },
+    {
+      "cat": "workspace",
+      "unseen": true,
+      "prompt": "UI: light split workspace \"Ops Center\" with slots {{TEAM_SWITCH}}, {{MAP_CANVAS}}, {{TIMELINE_BOX}}.",
+      "eval": null,
+      "html": "<div class=\"ui light split\"><aside class=\"side\">{{TEAM_SWITCH}}</aside><main class=\"main\"><header><h2>Ops</h2></header><div class=\"pane\">{{MAP_CANVAS}}</div><div class=\"pane\">{{TIM",
+      "pass": false
+    },
+    {
+      "cat": "pricing_card",
+      "unseen": true,
+      "prompt": "UI: light pricing card \"Cloud Console\" $340 with 30% off, slots {{BRAND_MARK}}, {{CUSTOM_PANEL}}.",
+      "eval": "340*(100-30)/100 -> 238",
+      "html": "<article class=\"ui light card\"><div class=\"media\">{{BRAND_MARK}}</div><h2>Cloud App</h2><div class=\"price\">$238 <span class=\"badge\">-30%</span></div><div class=\"meta\">{{CUSTOM_PANE",
+      "pass": false
+    },
+    {
+      "cat": "workspace",
+      "unseen": true,
+      "prompt": "UI: dark split workspace \"Telemetry\" with slots {{TEAM_SWITCH}}, {{MAP_CANVAS}}, {{DIFF_VIEWER}}.",
+      "eval": null,
+      "html": "<div class=\"ui dark split\"><aside class=\"side\">{{TEAM_SWIEW}}</aside><main class=\"main\"><header><h2>Tele Board</h2></header><div class=\"pane\">{{MAP_CANV}}</div><div class=\"pane\">{{",
+      "pass": false
+    },
+    {
+      "cat": "dashboard",
+      "unseen": false,
+      "prompt": "UI: light 3-col dashboard \"Studio\" slots {{DB_LINK}}, {{WEB_BTN}}, {{T40_EHY17}}, {{INVOICE_LIST}}.",
+      "eval": null,
+      "html": "<section class=\"ui light grid c3\"><h2>Starter Kit</h2><div class=\"kpi\">{{DB_LINK}}</div><div class=\"kpi\">{{WEB_LINK}}</div><div class=\"panel\">{{T40_EHY17}}</div><div class=\"panel\">",
+      "pass": false
+    },
+    {
+      "cat": "dashboard",
+      "unseen": true,
+      "prompt": "UI: dark 4-col dashboard \"Deployments\" slots {{KPI_ARPU}}, {{KPI_NPS}}, {{FUNNEL_GRAPH}}, {{DEPLOY_TABLE}}.",
+      "eval": null,
+      "html": "<section class=\"ui dark grid c4\"><h2>Dept</h2><div class=\"kpi\">{{KPI_ARP}}</div><div class=\"kpi\">{{KPI_ARPU}}</div><div class=\"panel\">{{FUNNEL_GRAPH}}</div><div class=\"panel\">{{DEP",
+      "pass": false
+    },
+    {
+      "cat": "hero",
+      "unseen": false,
+      "prompt": "UI: light hero section \"Enterprise\" CTA \"Get Started\" with slots {{LOGO}}, {{PRODUCT_IMG}}.",
+      "eval": null,
+      "html": "<section class=\"ui light hero\"><header><div class=\"brand\">{{LOGO}}</div></header><div class=\"copy\"><h1>Enter K</h1><button class=\"btn\">Get Started</button></div><div class=\"media\">",
+      "pass": false
+    },
+    {
+      "cat": "progress_card",
+      "unseen": true,
+      "prompt": "UI: dark progress card \"Access Portal\" 93/200 done, slots {{LATENCY_CHART}}, {{TIMELINE_BOX}}.",
+      "eval": "Math.round(133*100/200) -> 67",
+      "html": "<article class=\"ui dark card\"><h2>Ac Port Port</h2><div class=\"bar\"><div class=\"fill\" style=\"width:67%\">67%</div></div><div class=\"panel\">{{LATENCY_CHART}}</div><div class=\"panel\">",
+      "pass": false
+    }
+  ]
+}
