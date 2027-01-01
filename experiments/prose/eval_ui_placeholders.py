@@ -515,7 +515,7 @@ def score_ui_output(html: str, meta: dict, eval_ok: bool | None, eval_out: str |
         if meta["cat"] == "pricing_card":
             ev_acc = ev_valid and out_ok and bool(re.search(rf"\${re.escape(val_s)}(?!\d|\.\d)", html))
         else:
-            ev_acc = ev_valid and out_ok and bool(re.search(rf"width\s*:\s*{re.escape(val_s)}%(?![0-9])", html))
+            ev_acc = ev_valid and out_ok and bool(re.search(rf"(?<![a-zA-Z0-9_-])width\s*:\s*{re.escape(val_s)}%(?![0-9])", html))
     else:
         ev_valid = None
         ev_acc = None
