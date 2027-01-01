@@ -114,6 +114,8 @@ class _StrictHTMLChecker(HTMLParser):
             self.styles.append(ad["style"])
         if t == "input" and "name" in ad:
             self.input_names.add(ad["name"].lower())
+        if t not in _VOID_TAGS:
+            self.errors.append(f"invalid self-closing non-void <{t}/>")
 
     def handle_endtag(self, tag: str):
         t = tag.lower()
