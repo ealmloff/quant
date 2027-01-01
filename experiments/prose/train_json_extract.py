@@ -146,6 +146,8 @@ def main():
     f_wk = eval_prose(model, tok, docs_wk, device)
     f_test = evaluate_json_benchmark(model, tok, test_eps, run_js, device)
     f_unseen = evaluate_json_benchmark(model, tok, unseen_eps, run_js, device)
+    g_test = evaluate_json_benchmark(model, tok, test_eps, run_js, device, schema_guided=True)
+    g_unseen = evaluate_json_benchmark(model, tok, unseen_eps, run_js, device, schema_guided=True)
 
     print(f"\n[Final JSON Model] Prose Mean={0.5*(f_st+f_wk):.4f} (St={f_st:.4f}, Wk={f_wk:.4f})", flush=True)
     print(
@@ -156,14 +158,23 @@ def main():
         f"UnseenSchemaExact={f_test['unseen_schema_exact_pct']}%",
         flush=True,
     )
-    print(f"  By domain: {f_test['by_domain']}", flush=True)
     print(
-        f"[100% Unseen-Schema Stress Test (N={f_unseen['n']})] JSONValid={f_unseen['json_valid_pct']}% "
-        f"SchemaExact={f_unseen['schema_exact_pct']}% FieldF1={f_unseen['field_f1']:.4f} "
-        f"ExactRecord={f_unseen['exact_record_pct']}%",
+        f"[Schema-Guided Held-Out Test (N={g_test['n']})] JSONValid={g_test['json_valid_pct']}% "
+        f"SchemaExact={g_test['schema_exact_pct']}% TypeAcc={g_test['type_acc_pct']}% "
+        f"FieldF1={g_test['field_f1']:.4f} NullAcc={g_test['null_acc_pct']}% "
+        f"EvalAcc={g_test['eval_acc_pct']}% ExactRecord={g_test['exact_record_pct']}% "
+        f"UnseenSchemaExact={g_test['unseen_schema_exact_pct']}%",
         flush=True,
     )
-    for smp in f_test["samples"][:6]:
+    print(f"  By domain (unconstrained): {f_test['by_domain']}", flush=True)
+    print(f"  By domain (schema-guided): {g_test['by_domain']}", flush=True)
+    print(
+        f"[100% Unseen-Schema Stress Test (N={f_unseen['n']})] Unconstrained: F1={f_unseen['field_f1']:.4f} "
+        f"Exact={f_unseen['exact_record_pct']}% | Guided: F1={g_unseen['field_f1']:.4f} "
+        f"Exact={g_unseen['exact_record_pct']}%",
+        flush=True,
+    )
+    for smp in g_test["samples"][:6]:
         print(f"  [{smp['domain']}|unseen={smp['unseen_schema']}|exact={smp['exact']}] {smp['prompt']}", flush=True)
         if smp["eval"]:
             print(f"    ⚡ eval: {smp['eval']}", flush=True)
@@ -178,6 +189,9 @@ def main():
         "held_out_test_140": {k: v for k, v in f_test.items() if k != "samples"},
         "unseen_schema_stress_70": {k: v for k, v in f_unseen.items() if k != "samples"},
         "samples": f_test["samples"],
+        "schema_guided_test_140": {k: v for k, v in g_test.items() if k != "samples"},
+        "schema_guided_unseen_70": {k: v for k, v in g_unseen.items() if k != "samples"},
+        "schema_guided_samples": g_test["samples"],
     }, indent=2))
     print(f"Saved benchmark report to {OUT_BENCH_JSON}", flush=True)
 
