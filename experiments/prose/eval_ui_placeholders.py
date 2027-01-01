@@ -333,7 +333,7 @@ def make_ui_episode(rng: random.Random, split: str = "train", force_unseen_slots
         )
         meta = {
             "cat": cat, "theme": theme, "layout": "hero", "cols": None,
-            "slots": slots, "title": title, "needs_eval": False,
+            "slots": slots, "title": title, "cta": cta, "needs_eval": False,
             "expected_val": None, "unseen_slots": unseen,
         }
         return {"prompt": prompt, "eval_expr": None, "eval_res": None, "html": html, "meta": meta}
@@ -499,6 +499,9 @@ def score_ui_output(html: str, meta: dict, eval_ok: bool | None) -> dict:
         layout_ok = layout_ok and (f"c{meta['cols']}" in root_classes)
     if "fields" in meta:
         layout_ok = layout_ok and all(f.lower() in checker.input_names for f in meta["fields"])
+    if "cta" in meta:
+        cta_pat = rf"<button\b[^>]*>\s*{re.escape(meta['cta'])}\s*</button>"
+        layout_ok = layout_ok and bool(re.search(cta_pat, html))
 
     # Title exact-copy fidelity (requested title rendered inside <h1> or <h2>)
     t_str = meta["title"]
