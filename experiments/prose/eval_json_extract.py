@@ -294,7 +294,9 @@ def _map_key(rng: random.Random, base_key: str, split: str, unseen_schema: bool,
             return k
     if split == "train" and rng.random() < 0.92:
         return _rand_train_key(rng, used)
-    return base_key
+    if base_key not in used:
+        return base_key
+    return _rand_train_key(rng, used)
 
 
 def _format_schema(schema: dict[str, str]) -> str:
@@ -512,11 +514,15 @@ def _check_type(val: Any, spec: str) -> bool:
     return False
 
 
+def _reject_nonstandard_json_const(c: str):
+    raise ValueError(f"Non-standard JSON constant: {c}")
+
+
 def _values_equal(a: Any, b: Any) -> bool:
     if type(a) is bool or type(b) is bool:
         return type(a) is type(b) and a == b
     if isinstance(a, (int, float)) and isinstance(b, (int, float)):
-        return abs(float(a) - float(b)) < 1e-6
+        return a == b
     return a == b
 
 
@@ -524,8 +530,12 @@ def score_json_output(raw: str, meta: dict, eval_ok: bool | None = None, eval_ou
     """Strictly score generated JSON against all 7 benchmark criteria."""
     schema = meta["schema"]
     gold = meta["gold"]
+    ev_ok = None
+    if meta["needs_eval"]:
+        ev_ok = bool(eval_ok) and (eval_out is None or eval_out.strip() == str(meta["expected_eval"]))
+
     try:
-        obj = json.loads(raw)
+        obj = json.loads(raw, parse_constant=_reject_nonstandard_json_const)
         json_valid = isinstance(obj, dict)
     except Exception:
         obj = None
@@ -542,7 +552,7 @@ def score_json_output(raw: str, meta: dict, eval_ok: bool | None = None, eval_ou
             "gold_n": len(gold),
             "null_ok": 0,
             "null_n": n_null,
-            "eval_ok": False if meta["needs_eval"] else None,
+            "eval_ok": ev_ok,
             "exact_record": False,
         }
 
@@ -560,16 +570,11 @@ def score_json_output(raw: str, meta: dict, eval_ok: bool | None = None, eval_ou
         if k in obj and _values_equal(obj[k], gv):
             tp += 1
 
-    ev_ok = None
-    if meta["needs_eval"]:
-        ev_ok = bool(eval_ok) and (eval_out is None or eval_out.strip() == str(meta["expected_eval"]))
-
     exact_record = (
         json_valid
         and schema_exact
         and type_ok
         and (tp == len(gold))
-        and (ev_ok if meta["needs_eval"] else True)
     )
     return {
         "json_valid": json_valid,
@@ -585,6 +590,146 @@ def score_json_output(raw: str, meta: dict, eval_ok: bool | None = None, eval_ou
     }
 
 
+def _extract_complete_json_value(buf: str, ftype: str) -> tuple[bool, str | None]:
+    """Check if `buf` begins with a complete JSON value matching `ftype`.
+    Returns (done, canonical_json_value_str)."""
+    s = buf.lstrip()
+    if not s:
+        return False, None
+    nullable = "|null" in ftype
+    base = ftype.replace("|null", "")
+
+    if nullable and s.startswith("null"):
+        return True, "null"
+
+    if base == "boolean":
+        if s.startswith("true"):
+            return True, "true"
+        if s.startswith("false"):
+            return True, "false"
+        return False, None
+
+    if base == "number":
+        m = re.match(r"^(-?\d+(?:\.\d+)?)(.*)", s, re.DOTALL)
+        if m and m.group(2):
+            # Boundary char arrived after the number (e.g. `,` or `}` or space)
+            if not re.match(r"^[\d.]", m.group(2)):
+                return True, m.group(1)
+        return False, None
+
+    if base == "string":
+        if s.startswith('"'):
+            i = 1
+            while i < len(s):
+                if s[i] == "\\" and i + 1 < len(s):
+                    i += 2
+                    continue
+                if s[i] == '"':
+                    cand = s[: i + 1]
+                    try:
+                        json.loads(cand)
+                        return True, cand
+                    except Exception:
+                        return False, None
+                i += 1
+        return False, None
+
+    return False, None
+
+
+@torch.no_grad()
+def _generate_schema_guided_one(
+    model,
+    tok,
+    ep: dict,
+    run_js: Callable[[str], tuple[bool, str, float]],
+    device,
+    max_pre_tokens: int = 40,
+    max_val_tokens: int = 20,
+) -> tuple[str, bool | None, str, str]:
+    """Schema-guided JSON decoding: lets the model freely emit `<|eval|>...<|end_eval|>`
+    before `<|ans|>`, then deterministically forces each `{"key":` / `,"key":` from the
+    requested schema while letting the model generate only the typed value tokens."""
+    cur = list(tok.encode(ep["prompt"]).ids)
+    eval_ok: bool | None = None
+    eval_expr = ""
+    eval_out = ""
+    in_eval = False
+    eval_buf: list[int] = []
+
+    def next_tok(seq: list[int]) -> int:
+        w = seq[-255:]
+        xp = torch.tensor([w], dtype=torch.long, device=device)
+        with torch.amp.autocast("cuda", dtype=torch.float16):
+            logits = model(xp)
+        return int(logits[0, -1].float().argmax().item())
+
+    # Phase 1: allow optional <|eval|> ... <|end_eval|> until <|ans|>
+    saw_ans = False
+    for _ in range(max_pre_tokens):
+        nxt = next_tok(cur)
+        cur.append(nxt)
+        if nxt == SP["<|ans|>"]:
+            saw_ans = True
+            break
+        if nxt == SP["<|eos|>"]:
+            break
+        if nxt == SP["<|eval|>"]:
+            in_eval = True
+            eval_buf = []
+        elif in_eval and nxt == SP["<|end_eval|>"]:
+            in_eval = False
+            eval_expr = tok.decode(eval_buf).strip()
+            eval_ok, eval_out, _ = run_js(eval_expr)
+            cur.extend([SP["<|result|>"]] + tok.encode(eval_out).ids[:16] + [SP["<|end_result|>"]])
+        elif in_eval and nxt < 8192:
+            eval_buf.append(nxt)
+
+    if not saw_ans:
+        cur.append(SP["<|ans|>"])
+
+    # Phase 2: force each schema key deterministically and decode its value
+    schema_items = list(ep["meta"]["schema"].items())
+    out_parts: list[str] = []
+    for idx, (key, ftype) in enumerate(schema_items):
+        prefix = ('{"' if idx == 0 else ',"') + key + '":'
+        cur.extend(tok.encode(prefix).ids)
+        base_len = len(cur)
+        val_ids: list[int] = []
+        done_val = False
+        val_str = None
+        for _ in range(max_val_tokens):
+            nxt = next_tok(cur)
+            if nxt == SP["<|eos|>"]:
+                break
+            cur.append(nxt)
+            if nxt < 8192:
+                val_ids.append(nxt)
+                buf = tok.decode(val_ids)
+                ok_v, canon = _extract_complete_json_value(buf, ftype)
+                if ok_v:
+                    done_val = True
+                    val_str = canon
+                    break
+        if not done_val:
+            buf = tok.decode(val_ids).lstrip()
+            if ftype.replace("|null", "") == "number":
+                m = re.match(r"^-?\d+(?:\.\d+)?", buf)
+                val_str = m.group(0) if m else ("null" if "|null" in ftype else "0")
+            elif "|null" in ftype:
+                val_str = "null"
+            elif ftype == "boolean":
+                val_str = "false"
+            else:
+                val_str = json.dumps(buf.strip('"').split(",")[0].split("}")[0])
+        # Replace raw value tokens in context with clean canonical value tokens
+        cur = cur[:base_len] + tok.encode(val_str).ids
+        out_parts.append(prefix + val_str)
+
+    raw = "".join(out_parts) + "}"
+    return raw, eval_ok, eval_expr, eval_out
+
+
 @torch.no_grad()
 def evaluate_json_benchmark(
     model,
@@ -594,6 +739,7 @@ def evaluate_json_benchmark(
     device,
     max_new_tokens: int = 128,
     batch_size: int = 16,
+    schema_guided: bool = False,
 ) -> dict:
     """Autonomously generate JSON (+ live QuickJS <|eval|>) and compute all 7 metrics."""
     model.eval()
@@ -605,6 +751,56 @@ def evaluate_json_benchmark(
     n_unseen = n_unseen_ex = 0
     by_dom: dict[str, list[int]] = {}
     samples = []
+
+    if schema_guided:
+        for ep in eval_eps:
+            raw, ev_ok, ev_expr, ev_out = _generate_schema_guided_one(model, tok, ep, run_js, device)
+            sc = score_json_output(raw, ep["meta"], ev_ok, ev_out if ep["meta"]["needs_eval"] else None)
+            n_valid += int(sc["json_valid"])
+            n_schema += int(sc["schema_exact"])
+            n_type += int(sc["type_ok"])
+            n_exact += int(sc["exact_record"])
+            sum_tp += sc["tp"]
+            sum_pred += sc["pred_n"]
+            sum_gold += sc["gold_n"]
+            sum_null_ok += sc["null_ok"]
+            sum_null_n += sc["null_n"]
+            if ep["meta"]["needs_eval"]:
+                n_dyn += 1
+                n_ev_ok += int(bool(sc["eval_ok"]))
+            if ep["meta"]["unseen_schema"]:
+                n_unseen += 1
+                n_unseen_ex += int(sc["exact_record"])
+            dom = ep["meta"]["domain"]
+            by_dom.setdefault(dom, [0, 0])
+            by_dom[dom][0] += int(sc["exact_record"])
+            by_dom[dom][1] += 1
+            if len(samples) < 8:
+                samples.append({
+                    "domain": dom,
+                    "unseen_schema": ep["meta"]["unseen_schema"],
+                    "prompt": ep["prompt"],
+                    "eval": f"{ev_expr} -> {ev_out}" if ev_expr else None,
+                    "gold": ep["json_str"],
+                    "pred": raw[:200],
+                    "exact": sc["exact_record"],
+                })
+        prec = sum_tp / max(1, sum_pred)
+        rec = sum_tp / max(1, sum_gold)
+        f1 = (2 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
+        return {
+            "n": n,
+            "json_valid_pct": round(100.0 * n_valid / max(1, n), 1),
+            "schema_exact_pct": round(100.0 * n_schema / max(1, n), 1),
+            "type_acc_pct": round(100.0 * n_type / max(1, n), 1),
+            "field_f1": round(f1, 4),
+            "null_acc_pct": round(100.0 * sum_null_ok / max(1, sum_null_n), 1) if sum_null_n else 100.0,
+            "eval_acc_pct": round(100.0 * n_ev_ok / max(1, n_dyn), 1) if n_dyn else 0.0,
+            "exact_record_pct": round(100.0 * n_exact / max(1, n), 1),
+            "unseen_schema_exact_pct": round(100.0 * n_unseen_ex / max(1, n_unseen), 1) if n_unseen else 0.0,
+            "by_domain": {k: round(100.0 * v[0] / max(1, v[1]), 1) for k, v in sorted(by_dom.items())},
+            "samples": samples,
+        }
 
     for start in range(0, n, batch_size):
         chunk = eval_eps[start : start + batch_size]

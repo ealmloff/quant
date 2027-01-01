@@ -119,5 +119,119 @@
       "pred": "{\"name\":\"Elena Griel\",\"email\":\"alena@kestrel.io\",\"company\":\"Kestrel AI\",\"role\":\"Researcher\",\"phone\":null}",
       "exact": false
     }
+  ],
+  "schema_guided_test_140": {
+    "n": 140,
+    "json_valid_pct": 100.0,
+    "schema_exact_pct": 100.0,
+    "type_acc_pct": 100.0,
+    "field_f1": 0.7288,
+    "null_acc_pct": 96.0,
+    "eval_acc_pct": 100.0,
+    "exact_record_pct": 25.0,
+    "unseen_schema_exact_pct": 27.5,
+    "by_domain": {
+      "booking": 41.7,
+      "calendar": 23.1,
+      "contact": 5.3,
+      "freeform_kv": 4.3,
+      "invoice_eval": 77.3,
+      "shipping": 44.4,
+      "ticket": 0.0
+    }
+  },
+  "schema_guided_unseen_70": {
+    "n": 70,
+    "json_valid_pct": 100.0,
+    "schema_exact_pct": 100.0,
+    "type_acc_pct": 100.0,
+    "field_f1": 0.792,
+    "null_acc_pct": 95.0,
+    "eval_acc_pct": 100.0,
+    "exact_record_pct": 31.4,
+    "unseen_schema_exact_pct": 31.4,
+    "by_domain": {
+      "booking": 50.0,
+      "calendar": 23.1,
+      "contact": 12.5,
+      "freeform_kv": 14.3,
+      "invoice_eval": 83.3,
+      "shipping": 45.5,
+      "ticket": 0.0
+    }
+  },
+  "schema_guided_samples": [
+    {
+      "domain": "shipping",
+      "unseen_schema": true,
+      "prompt": "Extract JSON {shipment_ref: string, courier: string, parcel_no: string|null, arrived: boolean, ship_city: string} from: Order ORD-6158 via LaserShip was delivered to Raleigh. Tracking: TRK-62056.",
+      "eval": null,
+      "gold": "{\"shipment_ref\":\"ORD-6158\",\"courier\":\"LaserShip\",\"parcel_no\":\"TRK-62056\",\"arrived\":true,\"ship_city\":\"Raleigh\"}",
+      "pred": "{\"shipment_ref\":\"ORD-6158\",\"courier\":\"LaserShip\",\"parcel_no\":\"TRK-62056\",\"arrived\":true,\"ship_city\":\"Raleigh\"}",
+      "exact": true
+    },
+    {
+      "domain": "contact",
+      "unseen_schema": false,
+      "prompt": "Extract JSON {name: string, email: string, company: string, role: string, phone: string|null} from: New lead: Kiran Bennett (Counsel, Kestrel AI) - kiran@kestrel.dev. Call me at 349-300-1372.",
+      "eval": null,
+      "gold": "{\"name\":\"Kiran Bennett\",\"email\":\"kiran@kestrel.dev\",\"company\":\"Kestrel AI\",\"role\":\"Counsel\",\"phone\":\"349-300-1372\"}",
+      "pred": "{\"name\":\"Kiran AI\",\"email\":\"kiran@kestrel.dev\",\"company\":\"Kiran AI\",\"role\":\"Counute\",\"phone\":\"249-300-1372\"}",
+      "exact": false
+    },
+    {
+      "domain": "ticket",
+      "unseen_schema": false,
+      "prompt": "Extract JSON {ticket_id: string, priority: string, component: string, urgent: boolean, name: string|null} from: Ticket TKT-31841: webhooks failing, severity medium, non-urgent.",
+      "eval": null,
+      "gold": "{\"ticket_id\":\"TKT-31841\",\"priority\":\"medium\",\"component\":\"webhooks\",\"urgent\":false,\"name\":null}",
+      "pred": "{\"ticket_id\":\"TKT-31841\",\"priority\":\"medium\",\"component\":\"support\",\"urgent\":false,\"name\":null}",
+      "exact": false
+    },
+    {
+      "domain": "contact",
+      "unseen_schema": false,
+      "prompt": "Extract JSON {name: string, email: string, company: string, role: string, phone: string|null} from: New lead: Iris Nguyen (VP Sales, Driftwood) - iris31@driftwood.com. Call me at 909-758-4767.",
+      "eval": null,
+      "gold": "{\"name\":\"Iris Nguyen\",\"email\":\"iris31@driftwood.com\",\"company\":\"Driftwood\",\"role\":\"VP Sales\",\"phone\":\"909-758-4767\"}",
+      "pred": "{\"name\":\"Arabis Nguyen\",\"email\":\"gener31@driots.com\",\"company\":\"Driftwood\",\"role\":\"VPS\",\"phone\":\"5099-758-4767\"}",
+      "exact": false
+    },
+    {
+      "domain": "booking",
+      "unseen_schema": false,
+      "prompt": "Extract JSON {order_id: string, guest: string, destination: string, nights: number, paid: boolean} from: Booking BK-939 confirmed for Iris Kowalski in Omaha for 6 nights ($360, prepaid).",
+      "eval": null,
+      "gold": "{\"order_id\":\"BK-939\",\"guest\":\"Iris Kowalski\",\"destination\":\"Omaha\",\"nights\":6,\"paid\":true}",
+      "pred": "{\"order_id\":\"BK-939\",\"guest\":\"Artis Kowalski\",\"destination\":\"Omaha\",\"nights\":6,\"paid\":true}",
+      "exact": false
+    },
+    {
+      "domain": "shipping",
+      "unseen_schema": false,
+      "prompt": "Extract JSON {order_id: string, carrier: string, tracking: string|null, delivered: boolean, destination: string} from: Order ORD-98020 via LaserShip is in transit to Boulder.",
+      "eval": null,
+      "gold": "{\"order_id\":\"ORD-98020\",\"carrier\":\"LaserShip\",\"tracking\":null,\"delivered\":false,\"destination\":\"Boulder\"}",
+      "pred": "{\"order_id\":\"ORD-98020\",\"carrier\":\"LaserShip\",\"tracking\":null,\"delivered\":false,\"destination\":\"Boulder\"}",
+      "exact": true
+    },
+    {
+      "domain": "ticket",
+      "unseen_schema": false,
+      "prompt": "Extract JSON {ticket_id: string, priority: string, component: string, urgent: boolean, name: string|null} from: [BUG-87510] critical priority issue in oauth (URGENT). Reported by Caleb Bennett.",
+      "eval": null,
+      "gold": "{\"ticket_id\":\"BUG-87510\",\"priority\":\"critical\",\"component\":\"oauth\",\"urgent\":true,\"name\":\"Caleb Bennett\"}",
+      "pred": "{\"ticket_id\":\"BUG-87510\",\"priority\":\"critical\",\"component\":\"control\",\"urgent\":true,\"name\":\"CalebBennett\"}",
+      "exact": false
+    },
+    {
+      "domain": "contact",
+      "unseen_schema": false,
+      "prompt": "Extract JSON {name: string, email: string, company: string, role: string, phone: string|null} from: New lead: Elena Griffin (Researcher, Kestrel AI) - elena@kestrel.io.",
+      "eval": null,
+      "gold": "{\"name\":\"Elena Griffin\",\"email\":\"elena@kestrel.io\",\"company\":\"Kestrel AI\",\"role\":\"Researcher\",\"phone\":null}",
+      "pred": "{\"name\":\"Elena Griel\",\"email\":\"alena@kestrel.io\",\"company\":\"Kestrel AI\",\"role\":\"Researcher\",\"phone\":null}",
+      "exact": false
+    }
   ]
 }
