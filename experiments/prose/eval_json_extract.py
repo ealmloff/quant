@@ -596,8 +596,10 @@ def _extract_complete_json_value(buf: str, ftype: str) -> tuple[bool, str | None
     s = buf.lstrip()
     if not s:
         return False, None
-    nullable = "|null" in ftype
-    base = ftype.replace("|null", "")
+    parts = [p.strip() for p in ftype.split("|")]
+    nullable = "null" in parts
+    non_null = [p for p in parts if p != "null"]
+    base = non_null[0] if non_null else "null"
 
     if nullable and s.startswith("null"):
         return True, "null"
@@ -610,10 +612,10 @@ def _extract_complete_json_value(buf: str, ftype: str) -> tuple[bool, str | None
         return False, None
 
     if base == "number":
-        m = re.match(r"^(-?\d+(?:\.\d+)?)(.*)", s, re.DOTALL)
+        m = re.match(r"^(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(.*)", s, re.DOTALL)
         if m and m.group(2):
-            # Boundary char arrived after the number (e.g. `,` or `}` or space)
-            if not re.match(r"^[\d.]", m.group(2)):
+            # Boundary char arrived after the full number (not continuing digits/decimal/exponent)
+            if not re.match(r"^[\d.eE+-]", m.group(2)):
                 return True, m.group(1)
         return False, None
 
@@ -631,6 +633,32 @@ def _extract_complete_json_value(buf: str, ftype: str) -> tuple[bool, str | None
                         return True, cand
                     except Exception:
                         return False, None
+                i += 1
+        return False, None
+
+    if base == "string[]":
+        if s.startswith("["):
+            in_str = False
+            i = 0
+            while i < len(s):
+                ch = s[i]
+                if in_str:
+                    if ch == "\\" and i + 1 < len(s):
+                        i += 2
+                        continue
+                    if ch == '"':
+                        in_str = False
+                else:
+                    if ch == '"':
+                        in_str = True
+                    elif ch == "]":
+                        cand = s[: i + 1]
+                        try:
+                            arr = json.loads(cand)
+                            if isinstance(arr, list) and all(isinstance(x, str) for x in arr):
+                                return True, cand
+                        except Exception:
+                            return False, None
                 i += 1
         return False, None
 
