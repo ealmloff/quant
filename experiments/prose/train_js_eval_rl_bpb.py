@@ -466,6 +466,9 @@ def main():
     # Stage 2A: Synthetic inline-math syntax warm-up (zero GSM8K data!)
     # Teaches copying arbitrary expressions before '=' into <|eval|> and continuing seamlessly after <|end_result|>.
     rng = random.Random(args.seed)
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    torch.cuda.manual_seed_all(args.seed)
     warmup_steps = args.warmup_steps
     if warmup_steps > 0:
         opt_w = torch.optim.AdamW(model.parameters(), lr=1.6e-4, betas=(0.9, 0.95), weight_decay=0.01)
