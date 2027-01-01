@@ -492,10 +492,11 @@ def score_ui_output(html: str, meta: dict, eval_ok: bool | None) -> dict:
     rec = inter / len(req_set) if req_set else 0.0
     slot_f1 = (2 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
 
-    # Layout + theme + column + form-fields fidelity
-    layout_ok = (meta["theme"] in checker.all_classes) and (meta["layout"] in checker.all_classes)
+    # Layout + theme + column + form-fields fidelity (theme/layout/cols must be on root element)
+    root_classes = set(checker.root_attrs.get("class", "").split())
+    layout_ok = (meta["theme"] in root_classes) and (meta["layout"] in root_classes)
     if meta["cols"] is not None:
-        layout_ok = layout_ok and (f"c{meta['cols']}" in checker.all_classes)
+        layout_ok = layout_ok and (f"c{meta['cols']}" in root_classes)
     if "fields" in meta:
         layout_ok = layout_ok and all(f.lower() in checker.input_names for f in meta["fields"])
 
