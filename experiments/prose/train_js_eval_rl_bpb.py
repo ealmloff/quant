@@ -524,7 +524,7 @@ def main():
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         scaler_w.step(opt_w)
         scaler_w.update()
-        if w_step % 200 == 0:
+        if w_step % 200 == 0 or w_step == warmup_steps:
             w_val = eval_gsm8k_bpb(model, tok, val_pairs, run_js, device, lambda_tok, lambda_ms)
             print(
                 f"Warmup {w_step:3d}/{warmup_steps} | loss={w_tot.item():.3f} | "
