@@ -513,7 +513,7 @@ def score_ui_output(html: str, meta: dict, eval_ok: bool | None, eval_out: str |
         val_s = str(meta["expected_val"])
         out_ok = True if eval_out is None else (eval_out.strip() == val_s)
         if meta["cat"] == "pricing_card":
-            ev_acc = ev_valid and out_ok and bool(re.search(rf"\${re.escape(val_s)}(?![0-9.])", html))
+            ev_acc = ev_valid and out_ok and bool(re.search(rf"\${re.escape(val_s)}(?!\d|\.\d)", html))
         else:
             ev_acc = ev_valid and out_ok and bool(re.search(rf"width\s*:\s*{re.escape(val_s)}%(?![0-9])", html))
     else:
