@@ -466,7 +466,7 @@ def main():
     # Stage 2A: Synthetic inline-math syntax warm-up (zero GSM8K data!)
     # Teaches copying arbitrary expressions before '=' into <|eval|> and continuing seamlessly after <|end_result|>.
     rng = random.Random(args.seed)
-    np.random.seed(args.seed)
+    np.random.seed(args.seed % (2**32))
     torch.manual_seed(args.seed)
     torch.cuda.manual_seed_all(args.seed)
     warmup_steps = args.warmup_steps
