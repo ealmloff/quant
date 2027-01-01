@@ -189,7 +189,7 @@ struct AttnParams { heads: u32, dh: u32, pos: u32, max_t: u32, scale: f32, _p1: 
 @group(0) @binding(4) var<storage, read_write> v_cache: array<f32>;
 @group(0) @binding(5) var<storage, read_write> ctx: array<f32>;
 
-var<workgroup> sh_scores: array<f32, 256>;
+var<workgroup> sh_scores: array<f32, 1024>;
 var<workgroup> sh_red: array<f32, 64>;
 
 @compute @workgroup_size(64)

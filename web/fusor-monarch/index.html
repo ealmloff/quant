@@ -65,6 +65,9 @@
   .ui-preview-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
   .slot-badges { display: flex; flex-wrap: wrap; gap: 5px; }
   .slot-badge { background: #1e293b; color: #38bdf8; border: 1px dashed #38bdf866; border-radius: 5px; padding: 1px 7px; font-family: ui-monospace, monospace; font-size: 11px; }
+  .json-badge-ok { background: #0f2920; color: #34d399; border: 1px solid #34d39955; border-radius: 5px; padding: 2px 8px; font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700; }
+  .json-badge-err { background: #2d161b; color: #fb7185; border: 1px solid #fb718555; border-radius: 5px; padding: 2px 8px; font-family: ui-monospace, monospace; font-size: 11px; font-weight: 700; }
+  pre.json-pre { margin: 0; background: #0b1018; border: 1px solid var(--border); border-radius: 9px; padding: 12px 14px; font-family: ui-monospace, monospace; font-size: 13px; color: #e2e8f0; overflow-x: auto; line-height: 1.5; }
   iframe.ui-frame { width: 100%; min-height: 290px; border: 1px solid var(--border); border-radius: 9px; background: #0f172a; }
 </style>
 </head>
@@ -75,8 +78,9 @@
 
   <div class="card">
     <div class="row">
-      <button id="btnUiGen">Load UI Generator + Placeholders (21.35 MB)</button>
+      <button id="btnJsonExt">Load JSON Extractor (21.35 MB)</button>
       <button id="btnEvalJs" class="secondary">Load JS &lt;|eval|&gt; (21.35 MB)</button>
+      <button id="btnUiGen" class="secondary">Load UI Generator (21.35 MB)</button>
       <button id="btnFull" class="secondary">Load Base Prose (21.35 MB)</button>
       <button id="btnDemo" class="secondary">Load 3.7 MB Demo</button>
       <label class="file">
@@ -94,14 +98,14 @@
   </div>
 
   <div class="card">
-    <textarea id="prompt">UI: dark 3-col dashboard "Telemetry" slots {{KPI_UPTIME}}, {{KPI_DAU}}, {{LATENCY_CHART}}, {{DEPLOY_TABLE}}.</textarea>
+    <textarea id="prompt">Extract JSON {order_id: string, company: string, qty: number, total: number, paid: boolean} from: Invoice INV-4821 for Helios Tech: 6 units at $35 each plus $15 shipping. Status: unpaid.</textarea>
     <div class="chips" id="chips">
-      <button class="chip" data-p='UI: dark 3-col dashboard "Telemetry" slots {{KPI_UPTIME}}, {{KPI_DAU}}, {{LATENCY_CHART}}, {{DEPLOY_TABLE}}.'>UI: Dashboard (unseen)</button>
-      <button class="chip" data-p='UI: dark pricing card "Enterprise" $240 with 25% off, slots {{COVER_ART}}, {{LIVE_BADGE}}.'>UI: Pricing + eval</button>
-      <button class="chip" data-p='UI: light progress card "Deployments" 37/50 done, slots {{FUNNEL_GRAPH}}, {{TIMELINE_BOX}}.'>UI: Progress + eval</button>
-      <button class="chip" data-p='UI: dark split workspace "Ops Center" with slots {{CMD_PALETTE}}, {{DIFF_VIEWER}}, {{MAP_CANVAS}}.'>UI: Workspace</button>
-      <button class="chip" data-p='UI: light hero section "Cloud Console" CTA "Launch App" with slots {{BRAND_MARK}}, {{PREVIEW_IMG}}.'>UI: Hero</button>
-      <button class="chip" data-p='UI: dark form "Access Portal" fields [username, token, region] with slots {{BRAND_MARK}}, {{PASSKEY_BTN}}.'>UI: Auth Form</button>
+      <button class="chip" data-p='Extract JSON {order_id: string, company: string, qty: number, total: number, paid: boolean} from: Invoice INV-4821 for Helios Tech: 6 units at $35 each plus $15 shipping. Status: unpaid.'>JSON: Invoice + eval</button>
+      <button class="chip" data-p='Extract JSON {name: string, email: string, company: string, role: string, phone: string|null} from: Hi, I&apos;m Elena Brooks, Architect at Cobalt Systems. Reach me at elena@cobalt.io.'>JSON: Contact (null)</button>
+      <button class="chip" data-p='Extract JSON {issue_code: string, sev_level: string, subsystem: string, is_critical: boolean, full_name: string|null} from: [BUG-9042] critical priority issue in webhooks (URGENT). Reported by Devon Vargas.'>JSON: Unseen Schema</button>
+      <button class="chip" data-p='Extract JSON {order_id: string, carrier: string, tracking: string|null, delivered: boolean, destination: string} from: Order ORD-7712 via Purolator was delivered to Boulder. Tracking: TRK-55210.'>JSON: Shipping</button>
+      <button class="chip" data-p='Extract JSON {title: string, date: string, online: boolean, destination: string|null} from: Invite: Infra Audit on 2027-04-18 (online at Zoom) with Soren and Meera.'>JSON: Calendar</button>
+      <button class="chip" data-p='Extract JSON {order_id: string, guest: string, destination: string, nights: number, paid: boolean} from: Booking BK-3309 confirmed for Clara Reed in Madison for 4 nights ($520, prepaid).'>JSON: Booking</button>
       <button class="chip" data-p="A store has 12 apples and sells 5. How many remain?">JS: Word problem</button>
       <button class="chip" data-p='text "hi" converted to base64:'>JS: Base64</button>
     </div>
@@ -111,12 +115,22 @@
         <button id="btnStop" class="secondary" disabled>Stop</button>
       </div>
       <div class="row">
-        <span class="ctrl">Tokens <input id="maxTok" type="range" min="16" max="220" value="200" /><b id="maxTokVal">200</b></span>
+        <span class="ctrl">Tokens <input id="maxTok" type="range" min="16" max="220" value="140" /><b id="maxTokVal">140</b></span>
         <span class="ctrl">Temp <input id="temp" type="range" min="0" max="1.2" step="0.05" value="0.0" /><b id="tempVal">0.00</b></span>
         <span class="ctrl">Top-K <input id="topK" type="range" min="1" max="80" value="40" /><b id="topKVal">40</b></span>
       </div>
     </div>
-    <div id="output" class="out">Click Load UI Generator + Placeholders (21.35 MB) above to generate &amp; hydrate live UIs on WebGPU…</div>
+    <div id="output" class="out">Click Load JSON Extractor (21.35 MB) above to extract typed JSON live on WebGPU…</div>
+    <div id="jsonPreviewWrap" class="ui-preview-wrap">
+      <div class="ui-preview-head">
+        <span>Parsed &amp; Schema-Validated JSON</span>
+        <div class="row" style="gap:6px;">
+          <span id="jsonStatusBadge" class="json-badge-ok">VALID JSON</span>
+          <button id="btnCopyJson" class="secondary" style="padding:3px 9px; font-size:11px;">Copy JSON</button>
+        </div>
+      </div>
+      <pre id="jsonPre" class="json-pre"></pre>
+    </div>
     <div id="uiPreviewWrap" class="ui-preview-wrap">
       <div class="ui-preview-head">
         <span>Live Hydrated UI Preview (strict <code>sandbox=""</code> iframe)</span>
@@ -363,7 +377,59 @@ function updateUiPreview(ids, tok) {
   $('uiPreviewWrap').classList.add('visible');
 }
 
+let lastValidJsonText = '';
+
+function updateJsonPreview(ids, tok) {
+  const ansIdx = ids.indexOf(SP.ANS);
+  if (ansIdx < 0) {
+    $('jsonPreviewWrap').classList.remove('visible');
+    return;
+  }
+  const jIds = [];
+  for (let i = ansIdx + 1; i < ids.length; i++) {
+    if (ids[i] === SP.EOS) break;
+    if (ids[i] < 8192) jIds.push(ids[i]);
+  }
+  const raw = tok.decode(jIds).trim();
+  if (!raw.startsWith('{')) {
+    $('jsonPreviewWrap').classList.remove('visible');
+    return;
+  }
+  $('jsonPreviewWrap').classList.add('visible');
+  try {
+    const obj = JSON.parse(raw);
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('not object');
+    lastValidJsonText = JSON.stringify(obj, null, 2);
+    $('jsonPre').textContent = lastValidJsonText;
+    // Check schema keys from prompt if present
+    const pm = $('prompt').value.match(/Extract JSON \{([^}]+)\}/);
+    let badge = 'VALID JSON';
+    let ok = true;
+    if (pm) {
+      const reqKeys = pm[1].split(',').map((s) => s.split(':')[0].trim()).filter(Boolean);
+      const gotKeys = Object.keys(obj);
+      const match = reqKeys.length === gotKeys.length && reqKeys.every((k) => Object.prototype.hasOwnProperty.call(obj, k));
+      badge = match ? `VALID JSON · SCHEMA MATCH (${gotKeys.length}/${reqKeys.length})` : `VALID JSON · SCHEMA MISMATCH`;
+      ok = match;
+    }
+    $('jsonStatusBadge').textContent = badge;
+    $('jsonStatusBadge').className = ok ? 'json-badge-ok' : 'json-badge-err';
+  } catch {
+    lastValidJsonText = raw;
+    $('jsonPre').textContent = raw;
+    $('jsonStatusBadge').textContent = 'STREAMING / INVALID JSON';
+    $('jsonStatusBadge').className = 'json-badge-err';
+  }
+}
+
+$('btnCopyJson').addEventListener('click', () => {
+  if (lastValidJsonText && navigator.clipboard) {
+    navigator.clipboard.writeText(lastValidJsonText).catch(() => {});
+  }
+});
+
 function renderTokens(el, ids, tok) {
+  updateJsonPreview(ids, tok);
   updateUiPreview(ids, tok);
   el.textContent = '';
   let mode = 'text', buf = [];
@@ -438,6 +504,14 @@ async function loadModelBytes(bytes, label) {
     console.error(err);
   }
 }
+
+$('btnJsonExt').addEventListener('click', async () => {
+  setStatus('Fetching binlm_v7_json.b7m (21.35 MB)…', true);
+  const resp = await fetch('./binlm_v7_json.b7m');
+  if (!resp.ok) { setStatus('binlm_v7_json.b7m not found', true); return; }
+  const buf = new Uint8Array(await resp.arrayBuffer());
+  await loadModelBytes(buf, 'BinLM-v7-JSON-Extractor');
+});
 
 $('btnUiGen').addEventListener('click', async () => {
   setStatus('Fetching binlm_v7_ui.b7m (21.35 MB)…', true);
