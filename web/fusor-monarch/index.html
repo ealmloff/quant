@@ -748,11 +748,11 @@ $('btnGen').addEventListener('click', async () => {
           const base = nonNull.length ? nonNull[0] : 'null';
           if (base === 'number') {
             const m = buf.match(/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/);
-            if (m) {
+            if (m && valNext === SP.EOS) {
               canon = m[0];
             } else {
               jsonFallbackFields.push(key);
-              canon = nullable ? 'null' : '0';
+              canon = m ? m[0] : (nullable ? 'null' : '0');
             }
           } else {
             jsonFallbackFields.push(key);
