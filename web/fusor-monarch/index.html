@@ -379,10 +379,66 @@ function updateUiPreview(ids, tok) {
 
 let lastValidJsonText = '';
 
+function parsePromptSchema(promptText) {
+  const pm = promptText.match(/Extract JSON \{([^}]+)\}/);
+  if (!pm) return null;
+  const fields = [];
+  for (const part of pm[1].split(',')) {
+    const idx = part.indexOf(':');
+    if (idx < 0) continue;
+    const key = part.slice(0, idx).trim();
+    const type = part.slice(idx + 1).trim();
+    if (key && type) fields.push({ key, type });
+  }
+  return fields.length ? fields : null;
+}
+
+function checkJsonValueType(val, spec) {
+  const parts = spec.split('|').map((s) => s.trim());
+  if (val === null) return parts.includes('null');
+  for (const p of parts) {
+    if (p === 'boolean' && typeof val === 'boolean') return true;
+    if (p === 'number' && typeof val === 'number' && Number.isFinite(val)) return true;
+    if (p === 'string' && typeof val === 'string') return true;
+    if (p === 'string[]' && Array.isArray(val) && val.every((x) => typeof x === 'string')) return true;
+  }
+  return false;
+}
+
+function extractCompleteJsonValue(buf, ftype) {
+  const s = buf.trimStart();
+  if (!s) return null;
+  const nullable = ftype.includes('|null');
+  const base = ftype.replace('|null', '').trim();
+  if (nullable && s.startsWith('null')) return 'null';
+  if (base === 'boolean') {
+    if (s.startsWith('true')) return 'true';
+    if (s.startsWith('false')) return 'false';
+    return null;
+  }
+  if (base === 'number') {
+    const m = s.match(/^(-?\d+(?:\.\d+)?)([\s\S]*)/);
+    if (m && m[2] && !/^[\d.]/.test(m[2])) return m[1];
+    return null;
+  }
+  if (base === 'string' && s.startsWith('"')) {
+    for (let i = 1; i < s.length; i++) {
+      if (s[i] === '\\' && i + 1 < s.length) { i++; continue; }
+      if (s[i] === '"') {
+        const cand = s.slice(0, i + 1);
+        try { JSON.parse(cand); return cand; } catch { return null; }
+      }
+    }
+  }
+  return null;
+}
+
 function updateJsonPreview(ids, tok) {
   const ansIdx = ids.indexOf(SP.ANS);
   if (ansIdx < 0) {
     $('jsonPreviewWrap').classList.remove('visible');
+    lastValidJsonText = '';
+    $('btnCopyJson').disabled = true;
     return;
   }
   const jIds = [];
@@ -393,6 +449,8 @@ function updateJsonPreview(ids, tok) {
   const raw = tok.decode(jIds).trim();
   if (!raw.startsWith('{')) {
     $('jsonPreviewWrap').classList.remove('visible');
+    lastValidJsonText = '';
+    $('btnCopyJson').disabled = true;
     return;
   }
   $('jsonPreviewWrap').classList.add('visible');
@@ -401,21 +459,30 @@ function updateJsonPreview(ids, tok) {
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('not object');
     lastValidJsonText = JSON.stringify(obj, null, 2);
     $('jsonPre').textContent = lastValidJsonText;
-    // Check schema keys from prompt if present
-    const pm = $('prompt').value.match(/Extract JSON \{([^}]+)\}/);
+    $('btnCopyJson').disabled = false;
+    const schema = parsePromptSchema($('prompt').value);
     let badge = 'VALID JSON';
     let ok = true;
-    if (pm) {
-      const reqKeys = pm[1].split(',').map((s) => s.split(':')[0].trim()).filter(Boolean);
+    if (schema) {
       const gotKeys = Object.keys(obj);
-      const match = reqKeys.length === gotKeys.length && reqKeys.every((k) => Object.prototype.hasOwnProperty.call(obj, k));
-      badge = match ? `VALID JSON · SCHEMA MATCH (${gotKeys.length}/${reqKeys.length})` : `VALID JSON · SCHEMA MISMATCH`;
-      ok = match;
+      const keysOk = schema.length === gotKeys.length && schema.every((f) => Object.prototype.hasOwnProperty.call(obj, f.key));
+      const typesOk = keysOk && schema.every((f) => checkJsonValueType(obj[f.key], f.type));
+      if (typesOk) {
+        badge = `VALID JSON · SCHEMA + TYPES MATCH (${gotKeys.length}/${schema.length})`;
+        ok = true;
+      } else if (keysOk) {
+        badge = 'VALID JSON · TYPE MISMATCH';
+        ok = false;
+      } else {
+        badge = 'VALID JSON · SCHEMA MISMATCH';
+        ok = false;
+      }
     }
     $('jsonStatusBadge').textContent = badge;
     $('jsonStatusBadge').className = ok ? 'json-badge-ok' : 'json-badge-err';
   } catch {
-    lastValidJsonText = raw;
+    lastValidJsonText = '';
+    $('btnCopyJson').disabled = true;
     $('jsonPre').textContent = raw;
     $('jsonStatusBadge').textContent = 'STREAMING / INVALID JSON';
     $('jsonStatusBadge').className = 'json-badge-err';
@@ -565,9 +632,10 @@ $('btnGen').addEventListener('click', async () => {
   const maxNew = Number($('maxTok').value);
   const temp = Number($('temp').value);
   const topK = Number($('topK').value);
+  const jsonSchema = currentVocab > 8192 ? parsePromptSchema(prompt) : null;
 
   renderTokens($('output'), ids, tokenizer);
-  setStatus('Generating on WebGPU…', true);
+  setStatus(jsonSchema ? 'Generating schema-guided JSON on WebGPU…' : 'Generating on WebGPU…', true);
 
   let genCount = 0, inEval = false, evalBuf = [], evalCalls = 0, lastEvalMs = 0;
   try {
@@ -580,43 +648,128 @@ $('btnGen').addEventListener('click', async () => {
     renderTokens($('output'), ids, tokenizer);
 
     const tDec = performance.now();
-    for (let i = 1; i < maxNew && !stopFlag; i++) {
-      if (nextId === SP.EOS && currentVocab > 8192) break;
 
-      if (inEval && nextId === SP.END_EVAL) {
-        inEval = false;
-        const expr = tokenizer.decode(evalBuf);
-        const ev = await safeEvalJS(expr, prompt);
-        evalCalls++;
-        lastEvalMs = ev.ms;
-        const resIds = tokenizer.encode(ev.out);
-        ids.push(SP.RESULT, ...resIds, SP.END_RESULT);
-        renderTokens($('output'), ids, tokenizer);
-        // Re-prefill WebGPU KV-cache with the injected <|result|> ... <|end_result|> tokens
-        nextId = await runner.prefill_and_sample(new Uint32Array(ids), temp, topK);
+    if (jsonSchema) {
+      // Phase 1: allow optional live JS <|eval|> ... <|end_eval|> until <|ans|>
+      let sawAns = (nextId === SP.ANS);
+      for (let i = 1; i < 40 && !sawAns && !stopFlag; i++) {
+        if (nextId === SP.EOS) break;
+        if (inEval && nextId === SP.END_EVAL) {
+          inEval = false;
+          const expr = tokenizer.decode(evalBuf);
+          const ev = await safeEvalJS(expr, prompt);
+          evalCalls++;
+          lastEvalMs = ev.ms;
+          ids.push(SP.RESULT, ...tokenizer.encode(ev.out), SP.END_RESULT);
+          renderTokens($('output'), ids, tokenizer);
+          nextId = await runner.prefill_and_sample(new Uint32Array(ids), temp, topK);
+          ids.push(nextId);
+          genCount++;
+          if (nextId === SP.ANS) { sawAns = true; break; }
+          if (nextId === SP.EVAL) { inEval = true; evalBuf = []; }
+          renderTokens($('output'), ids, tokenizer);
+          continue;
+        }
+        nextId = await runner.decode_and_sample(nextId, temp, topK);
         ids.push(nextId);
         genCount++;
-        if (nextId === SP.EVAL) { inEval = true; evalBuf = []; }
-        renderTokens($('output'), ids, tokenizer);
-        continue;
-      }
-
-      nextId = await runner.decode_and_sample(nextId, temp, topK);
-      ids.push(nextId);
-      genCount++;
-      if (currentVocab > 8192) {
+        if (nextId === SP.ANS) { sawAns = true; break; }
         if (nextId === SP.EVAL) { inEval = true; evalBuf = []; }
         else if (inEval && nextId !== SP.END_EVAL && nextId < 8192) { evalBuf.push(nextId); }
+        renderTokens($('output'), ids, tokenizer);
+        await new Promise((r) => setTimeout(r, 0));
       }
-      renderTokens($('output'), ids, tokenizer);
+      if (!sawAns && !stopFlag) ids.push(SP.ANS);
 
-      const elapsed = (performance.now() - tDec) / 1000;
-      const tps = (genCount - 1) / Math.max(elapsed, 1e-4);
-      const evalInfo = evalCalls ? ` · ${evalCalls} JS eval (${lastEvalMs.toFixed(2)} ms)` : '';
-      $('stSpeed').textContent = `${tps.toFixed(1)} tok/s (${(1000 / tps).toFixed(1)} ms/tok · prefill ${preMs.toFixed(0)} ms${evalInfo})`;
-      await new Promise((r) => setTimeout(r, 0));
+      // Phase 2: deterministically force each schema key, let WebGPU generate only typed values
+      for (let fi = 0; fi < jsonSchema.length && !stopFlag; fi++) {
+        const { key, type } = jsonSchema[fi];
+        const prefix = (fi === 0 ? '{"' : ',"') + key + '":';
+        ids.push(...tokenizer.encode(prefix));
+        const baseLen = ids.length;
+        renderTokens($('output'), ids, tokenizer);
+
+        let valNext = await runner.prefill_and_sample(new Uint32Array(ids), temp, topK);
+        const valIds = [];
+        let canon = null;
+        for (let vi = 0; vi < 20 && !stopFlag; vi++) {
+          if (valNext === SP.EOS) break;
+          ids.push(valNext);
+          genCount++;
+          if (valNext < 8192) {
+            valIds.push(valNext);
+            canon = extractCompleteJsonValue(tokenizer.decode(valIds), type);
+            if (canon !== null) break;
+          }
+          renderTokens($('output'), ids, tokenizer);
+          valNext = await runner.decode_and_sample(valNext, temp, topK);
+          await new Promise((r) => setTimeout(r, 0));
+        }
+        if (canon === null) {
+          const buf = tokenizer.decode(valIds).trimStart();
+          const base = type.replace('|null', '').trim();
+          if (base === 'number') {
+            const m = buf.match(/^-?\d+(?:\.\d+)?/);
+            canon = m ? m[0] : (type.includes('|null') ? 'null' : '0');
+          } else if (type.includes('|null')) {
+            canon = 'null';
+          } else if (base === 'boolean') {
+            canon = 'false';
+          } else {
+            canon = JSON.stringify(buf.replace(/^"/, '').split(',')[0].split('}')[0]);
+          }
+        }
+        ids.length = baseLen;
+        ids.push(...tokenizer.encode(canon));
+        renderTokens($('output'), ids, tokenizer);
+        const elapsed = (performance.now() - tDec) / 1000;
+        const tps = genCount / Math.max(elapsed, 1e-4);
+        const evalInfo = evalCalls ? ` · ${evalCalls} JS eval (${lastEvalMs.toFixed(2)} ms)` : '';
+        $('stSpeed').textContent = `${tps.toFixed(1)} tok/s · schema-guided (${jsonSchema.length} keys · prefill ${preMs.toFixed(0)} ms${evalInfo})`;
+      }
+      if (!stopFlag) {
+        ids.push(...tokenizer.encode('}'), SP.EOS);
+        renderTokens($('output'), ids, tokenizer);
+      }
+    } else {
+      for (let i = 1; i < maxNew && !stopFlag; i++) {
+        if (nextId === SP.EOS && currentVocab > 8192) break;
+
+        if (inEval && nextId === SP.END_EVAL) {
+          inEval = false;
+          const expr = tokenizer.decode(evalBuf);
+          const ev = await safeEvalJS(expr, prompt);
+          evalCalls++;
+          lastEvalMs = ev.ms;
+          const resIds = tokenizer.encode(ev.out);
+          ids.push(SP.RESULT, ...resIds, SP.END_RESULT);
+          renderTokens($('output'), ids, tokenizer);
+          // Re-prefill WebGPU KV-cache with the injected <|result|> ... <|end_result|> tokens
+          nextId = await runner.prefill_and_sample(new Uint32Array(ids), temp, topK);
+          ids.push(nextId);
+          genCount++;
+          if (nextId === SP.EVAL) { inEval = true; evalBuf = []; }
+          renderTokens($('output'), ids, tokenizer);
+          continue;
+        }
+
+        nextId = await runner.decode_and_sample(nextId, temp, topK);
+        ids.push(nextId);
+        genCount++;
+        if (currentVocab > 8192) {
+          if (nextId === SP.EVAL) { inEval = true; evalBuf = []; }
+          else if (inEval && nextId !== SP.END_EVAL && nextId < 8192) { evalBuf.push(nextId); }
+        }
+        renderTokens($('output'), ids, tokenizer);
+
+        const elapsed = (performance.now() - tDec) / 1000;
+        const tps = (genCount - 1) / Math.max(elapsed, 1e-4);
+        const evalInfo = evalCalls ? ` · ${evalCalls} JS eval (${lastEvalMs.toFixed(2)} ms)` : '';
+        $('stSpeed').textContent = `${tps.toFixed(1)} tok/s (${(1000 / tps).toFixed(1)} ms/tok · prefill ${preMs.toFixed(0)} ms${evalInfo})`;
+        await new Promise((r) => setTimeout(r, 0));
+      }
     }
-    setStatus(`Done (${genCount} tokens${evalCalls ? `, ${evalCalls} live JS eval` : ''})`);
+    setStatus(`Done (${genCount} tokens${jsonSchema ? ', schema-guided' : ''}${evalCalls ? `, ${evalCalls} live JS eval` : ''})`);
   } catch (err) {
     setStatus(`Generation error: ${err}`, true);
     console.error(err);
